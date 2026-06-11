@@ -1,0 +1,53 @@
+// ── ระบบสัปดาห์ผูกกับรอบรีเซ็ตบอส ────────────────────────────────
+// บอสรีเซ็ตทุกวันพฤหัส — หนึ่งสัปดาห์เริ่มวันพฤหัส 00:00 เวลาไทย (UTC+7)
+// ไฟล์นี้เป็น pure function ใช้ได้ทั้งฝั่ง server และ client
+
+const TZ = 7 * 60 * 60 * 1000; // Asia/Bangkok offset
+const DAY = 24 * 60 * 60 * 1000;
+const THURSDAY = 4; // 0=Sun ... 4=Thu
+
+/** instant (UTC) ของวันพฤหัส 00:00 เวลาไทย ของสัปดาห์ที่ `date` อยู่ */
+export function getWeekStart(date: Date): Date {
+  const shifted = new Date(date.getTime() + TZ); // อ่านฟิลด์เป็นเวลาไทย
+  const since = (shifted.getUTCDay() - THURSDAY + 7) % 7; // กี่วันนับจากพฤหัสที่แล้ว
+  const thaiMidnight =
+    Date.UTC(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth(),
+      shifted.getUTCDate(),
+    ) -
+    since * DAY;
+  return new Date(thaiMidnight - TZ);
+}
+
+function toDate(w: Date | string): Date {
+  return typeof w === "string" ? new Date(w) : w;
+}
+
+/** weekStart นี้คือสัปดาห์ปัจจุบันไหม (now อยู่ในช่วงสัปดาห์นั้น) */
+export function isCurrentWeek(weekStart: Date | string): boolean {
+  return toDate(weekStart).getTime() === getWeekStart(new Date()).getTime();
+}
+
+/** วันสิ้นสุดสัปดาห์ (วันพุธ) */
+export function getWeekEnd(weekStart: Date | string): Date {
+  return new Date(toDate(weekStart).getTime() + 7 * DAY - 1);
+}
+
+/** label ภาษาไทย: "12 มิ.ย. – 18 มิ.ย." */
+export function formatWeekLabel(weekStart: Date | string): string {
+  const ws = toDate(weekStart);
+  const end = new Date(ws.getTime() + 6 * DAY);
+  const fmt = (d: Date) =>
+    d.toLocaleDateString("th-TH", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Asia/Bangkok",
+    });
+  return `${fmt(ws)} – ${fmt(end)}`;
+}
+
+/** ISO string ของสัปดาห์ปัจจุบัน (ใช้เป็น key เริ่มต้น) */
+export function currentWeekKey(): string {
+  return getWeekStart(new Date()).toISOString();
+}

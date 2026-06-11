@@ -1,0 +1,239 @@
+"use client";
+
+import { readIdentity } from "./identity";
+import type { GuildCard, GuildDetail } from "./serialize";
+
+// แนบ header สิทธิ์จัดการให้อัตโนมัติจาก identity ฝั่ง client
+function manageHeaders(guildId?: string): HeadersInit {
+  const id = readIdentity();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (id.isAdmin) {
+    // admin ส่งรหัสมาสเตอร์ที่เก็บไว้หลังยืนยัน
+    const code = window.localStorage.getItem("gm.adminCode");
+    if (code) headers["x-admin-code"] = code;
+  }
+  if (guildId && id.leaderKeys[guildId]) {
+    headers["x-leader-key"] = id.leaderKeys[guildId];
+  }
+  return headers;
+}
+
+async function parse<T>(res: Response): Promise<T> {
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `ผิดพลาด (${res.status})`);
+  }
+  return data as T;
+}
+
+export async function fetchGuilds(): Promise<GuildCard[]> {
+  const res = await fetch("/api/guilds", { cache: "no-store" });
+  const data = await parse<{ guilds: GuildCard[] }>(res);
+  return data.guilds;
+}
+
+export async function fetchGuild(id: string): Promise<GuildDetail> {
+  const res = await fetch(`/api/guilds/${id}`, { cache: "no-store" });
+  const data = await parse<{ guild: GuildDetail }>(res);
+  return data.guild;
+}
+
+export async function createGuild(input: {
+  name: string;
+  world?: string;
+  emblem?: string;
+  username: string;
+  password: string;
+  viewerPassword: string;
+}) {
+  const res = await fetch("/api/guilds", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  return parse<{
+    guild: { id: string; name: string; emblem: string };
+    accessCode: string;
+    leaderKey: string;
+  }>(res);
+}
+
+// login หัวกิลด์ด้วย username + password → ได้ guildId + leaderKey
+export async function loginLeader(username: string, password: string) {
+  const res = await fetch("/api/guilds/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  return parse<{ guildId: string; name: string; leaderKey: string }>(res);
+}
+
+export async function verifyGuildCode(guildId: string, code: string) {
+  const res = await fetch(`/api/guilds/${guildId}/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  return parse<{ ok: boolean; role?: string; leaderKey?: string; error?: string }>(
+    res,
+  );
+}
+
+export async function addMember(
+  guildId: string,
+  input: { ign: string; job?: string },
+) {
+  const res = await fetch(`/api/guilds/${guildId}/members`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parse<{ member: unknown }>(res);
+}
+
+export async function removeMember(guildId: string, memberId: string) {
+  const res = await fetch(`/api/guilds/${guildId}/members/${memberId}`, {
+    method: "DELETE",
+    headers: manageHeaders(guildId),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+export async function createActivity(
+  guildId: string,
+  input: {
+    title: string;
+    bosses?: string[];
+    partyCount?: number;
+    partySize?: number;
+    scheduledAt?: string;
+  },
+) {
+  const res = await fetch(`/api/guilds/${guildId}/activities`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parse<{ activity: { id: string } }>(res);
+}
+
+// ลบกิลด์ (admin เท่านั้น)
+export async function deleteGuild(guildId: string) {
+  const res = await fetch(`/api/guilds/${guildId}`, {
+    method: "DELETE",
+    headers: manageHeaders(guildId),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+export type GuildSettings = {
+  name: string;
+  world: string;
+  username: string;
+  accessCode: string;
+};
+
+// อ่านค่าตั้งกิลด์ (สำหรับ prefill หน้าแก้ไข)
+export async function getGuildSettings(guildId: string) {
+  const res = await fetch(`/api/guilds/${guildId}/settings`, {
+    headers: manageHeaders(guildId),
+    cache: "no-store",
+  });
+  return parse<GuildSettings>(res);
+}
+
+// แก้ไขกิลด์ (password เว้นว่าง = ไม่เปลี่ยน)
+export async function updateGuildSettings(
+  guildId: string,
+  input: {
+    name: string;
+    world: string;
+    username: string;
+    password?: string;
+    accessCode: string;
+  },
+) {
+  const res = await fetch(`/api/guilds/${guildId}/settings`, {
+    method: "PATCH",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// คัดลอกกิจกรรม+ปาร์ตี้จากสัปดาห์ก่อนหน้า มาแทนที่สัปดาห์ปัจจุบัน
+export async function copyWeek(guildId: string, fromWeek: string) {
+  const res = await fetch(`/api/guilds/${guildId}/copy-week`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ fromWeek }),
+  });
+  return parse<{ ok: boolean; copied: number }>(res);
+}
+
+// แก้ไขกิจกรรม (หัวกิลด์/admin, สัปดาห์ปัจจุบัน)
+export async function updateActivity(
+  guildId: string,
+  activityId: string,
+  input: {
+    title: string;
+    bosses: string[];
+    partyCount: number;
+    partySize: number;
+  },
+) {
+  const res = await fetch(`/api/activities/${activityId}`, {
+    method: "PATCH",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// ลบกิจกรรม (หัวกิลด์/admin, สัปดาห์ปัจจุบัน)
+export async function deleteActivity(guildId: string, activityId: string) {
+  const res = await fetch(`/api/activities/${activityId}`, {
+    method: "DELETE",
+    headers: manageHeaders(guildId),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// ตั้ง/ลบ หมายเหตุของปาร์ตี้ (note ว่าง = ลบ)
+export async function setPartyNote(
+  guildId: string,
+  activityId: string,
+  partyNo: number,
+  note: string,
+) {
+  const res = await fetch(`/api/activities/${activityId}/note`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ partyNo, note }),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+export async function assignSlot(
+  guildId: string,
+  activityId: string,
+  input:
+    | { action: "assign"; memberId: string; partyNo: number; slotNo: number }
+    | { action: "clear"; partyNo: number; slotNo: number }
+    | {
+        action: "move";
+        fromParty: number;
+        fromSlot: number;
+        toParty: number;
+        toSlot: number;
+      },
+) {
+  const res = await fetch(`/api/activities/${activityId}/assign`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parse<{ ok: boolean }>(res);
+}

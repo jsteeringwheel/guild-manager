@@ -1,0 +1,354 @@
+@import "tailwindcss";
+
+/* ── Maplestory M palette — สดใส โทนกระดาษ/ไม้ อ่านง่าย ──────── */
+:root {
+  --sky-top: #8fd6ff;
+  --sky-bot: #d8f3ff;
+  --paper: #fff8ea; /* พาเนลกระดาษครีม */
+  --paper-2: #ffeccb; /* inset ครีมเข้มขึ้น */
+  --paper-3: #fffdf7; /* การ์ดในสุด/ขาวนวล */
+  --wood: #7a4a21; /* ขอบไม้น้ำตาลเข้ม */
+  --wood-soft: #b9824e; /* ไม้อ่อน */
+  --ink: #4a3526; /* ตัวหนังสือ น้ำตาลเข้ม อ่านง่าย */
+  --ink-soft: #8a6f57; /* ตัวหนังสือรอง */
+
+  --orange: #ff922e; /* ส้ม Maple — primary */
+  --orange-deep: #ef6f17;
+  --blue: #34a6e6;
+  --blue-deep: #1f86c4;
+  --green: #5fbf4a;
+  --green-deep: #46a233;
+  --gold: #ffc94d;
+  --red: #ec5b4f;
+  --red-deep: #d23f33;
+  --purple: #9b6dd6;
+  --teal: #2bb6c4;
+
+  /* ตัวแปรที่ธีมมืดต้อง override (เลี่ยง hardcode) */
+  --heading: #6b4422;
+  --badge-ink: var(--wood);
+  --slot-fill: linear-gradient(#fff6e0, #ffedca);
+  --slot-hover: #fff3dc;
+  --overlay: rgba(20, 24, 40, 0.55);
+}
+
+/* ── ธีมมืด — กลางคืนสไตล์ Maple (นาวีเข้ม ม่วง ตัวอักษรครีม) ─── */
+:root[data-theme="dark"] {
+  --sky-top: #14182c;
+  --sky-bot: #20273f;
+  --paper: #2c2a40;
+  --paper-2: #232134;
+  --paper-3: #383551;
+  --wood: #524c6e;
+  --wood-soft: #6f6890;
+  --ink: #f3eee2;
+  --ink-soft: #b6afca;
+
+  --orange: #ff9d3f;
+  --orange-deep: #e07a1e;
+  --blue: #49b0f0;
+  --blue-deep: #2b8ccb;
+  --green: #6ccb56;
+  --green-deep: #4ba637;
+  --gold: #ffcf5c;
+  --red: #f16a5f;
+  --red-deep: #d2473b;
+  --purple: #b083e0;
+  --teal: #3cc6d4;
+
+  --heading: #ffe0a8;
+  --badge-ink: #211c33;
+  --slot-fill: linear-gradient(#3b3556, #332f4a);
+  --slot-hover: #403a5e;
+  --overlay: rgba(0, 0, 0, 0.62);
+}
+
+/* token → utility ของ Tailwind v4 (bg-paper, text-ink, ฯลฯ) */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-wood: var(--wood);
+  --color-wood-soft: var(--wood-soft);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-orange: var(--orange);
+  --color-blue: var(--blue);
+  --color-green: var(--green);
+  --color-gold: var(--gold);
+  --color-red: var(--red);
+  --color-purple: var(--purple);
+  --color-teal: var(--teal);
+
+  --font-display: var(--font-mitr);
+  --font-body: var(--font-itim);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/* ขยายฟอนต์ทั้งเว็บ — rem (หัวข้อ/ปุ่ม/badge/input) โตตาม root นี้ */
+html {
+  font-size: 18px;
+}
+
+body {
+  margin: 0;
+  /* light: ภาพพื้นหลัง + scrim สว่าง ให้พาเนลเด่น/อ่านง่าย */
+  background:
+    linear-gradient(rgba(250, 248, 240, 0.5), rgba(232, 240, 255, 0.56)),
+    url("/bg.png") center center / cover no-repeat fixed,
+    var(--sky-bot);
+  color: var(--ink);
+  font-family: var(--font-body), "Sarabun", system-ui, sans-serif;
+  font-size: 1.2rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  transition: color 0.25s ease;
+}
+
+/* dark: ภาพพื้นหลังเดียวกัน + scrim เข้ม */
+:root[data-theme="dark"] body {
+  background:
+    linear-gradient(rgba(12, 14, 30, 0.62), rgba(16, 18, 38, 0.68)),
+    url("/bg.png") center center / cover no-repeat fixed,
+    linear-gradient(var(--sky-top), var(--sky-bot));
+}
+
+/* ── typography — ฟอนต์ไทยกลม อ่านง่าย ───────────────────────── */
+.font-display {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+/* ตัวหนังสือที่อยู่บนพื้นหลัง wallpaper (ไม่ได้อยู่บนพาเนล) — ขาว+ขอบดำ อ่านง่ายทุกพื้น */
+.text-onbg {
+  color: #fff;
+  text-shadow:
+    -1.5px -1.5px 0 rgba(0, 0, 0, 0.55),
+    1.5px -1.5px 0 rgba(0, 0, 0, 0.55),
+    -1.5px 1.5px 0 rgba(0, 0, 0, 0.55),
+    1.5px 1.5px 0 rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.5);
+}
+h1.text-onbg,
+h2.text-onbg,
+h3.text-onbg {
+  color: #fff;
+}
+
+h1,
+h2,
+h3,
+.heading {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 0;
+  color: var(--heading);
+}
+h1 {
+  font-size: 1.9rem;
+}
+h2 {
+  font-size: 1.35rem;
+}
+h3 {
+  font-size: 1.15rem;
+}
+
+a {
+  color: var(--blue-deep);
+}
+
+/* ── panel: การ์ดกระดาษมุมโค้ง ขอบไม้ เงานุ่ม ────────────────── */
+.panel {
+  background: var(--paper);
+  border: 3px solid var(--wood);
+  border-radius: 18px;
+  box-shadow:
+    0 6px 0 0 rgba(122, 74, 33, 0.18),
+    0 12px 24px rgba(40, 60, 90, 0.14);
+}
+
+.panel-inset {
+  background: var(--paper-2);
+  border: 2px solid var(--wood-soft);
+  border-radius: 14px;
+  box-shadow: inset 0 2px 6px rgba(122, 74, 33, 0.18);
+}
+
+/* ── ปุ่ม Maple: มน นูน กดแล้วยุบ ────────────────────────────── */
+.btn-pixel {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #fff;
+  background: var(--orange);
+  border: 2px solid rgba(0, 0, 0, 0.18);
+  border-radius: 12px;
+  padding: 10px 18px;
+  cursor: pointer;
+  box-shadow:
+    0 4px 0 0 var(--orange-deep),
+    0 6px 16px rgba(0, 0, 0, 0.32);
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s,
+    filter 0.1s;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+.btn-pixel:hover {
+  filter: brightness(1.05);
+}
+.btn-pixel:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 var(--orange-deep);
+}
+.btn-pixel:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+.btn-green {
+  background: var(--green);
+  box-shadow:
+    0 4px 0 0 var(--green-deep),
+    0 6px 16px rgba(0, 0, 0, 0.32);
+}
+.btn-blue {
+  background: var(--blue);
+  box-shadow:
+    0 4px 0 0 var(--blue-deep),
+    0 6px 16px rgba(0, 0, 0, 0.32);
+}
+.btn-red {
+  background: var(--red);
+  box-shadow:
+    0 4px 0 0 var(--red-deep),
+    0 6px 16px rgba(0, 0, 0, 0.32);
+}
+.btn-ghost {
+  background: var(--paper-3);
+  color: var(--ink);
+  border-color: var(--wood-soft);
+  box-shadow:
+    0 4px 0 0 rgba(122, 74, 33, 0.25),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+  text-shadow: none;
+}
+
+/* ── input ───────────────────────────────────────────────────── */
+.input-pixel {
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-size: 1.05rem;
+  color: var(--ink);
+  background: var(--paper-3);
+  border: 2px solid var(--wood-soft);
+  border-radius: 12px;
+  padding: 9px 14px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.1s;
+}
+.input-pixel:focus {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(255, 146, 46, 0.25);
+}
+.input-pixel::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.7;
+}
+
+/* ── badge ───────────────────────────────────────────────────── */
+.badge {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 3px 11px;
+  border-radius: 999px;
+  border: 2px solid rgba(0, 0, 0, 0.14);
+  color: var(--badge-ink); /* ตัวอักษรเข้ม อ่านง่ายบนพิลสีสด */
+  line-height: 1.5;
+  display: inline-block;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25);
+  white-space: nowrap;
+}
+
+/* ── slot ปาร์ตี้ ────────────────────────────────────────────── */
+.slot {
+  border: 2px dashed var(--wood-soft);
+  background: var(--paper-3);
+  border-radius: 12px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  transition:
+    border-color 0.1s,
+    background 0.1s;
+}
+.slot--filled {
+  border-style: solid;
+  border-color: var(--wood-soft);
+  background: var(--slot-fill);
+}
+.slot--clickable {
+  cursor: pointer;
+}
+.slot--clickable:hover {
+  border-color: var(--orange);
+  background: var(--slot-hover);
+}
+
+/* ── เส้นแบ่ง ────────────────────────────────────────────────── */
+.divider {
+  height: 2px;
+  background: var(--wood-soft);
+  opacity: 0.4;
+  border: 0;
+  border-radius: 2px;
+}
+
+/* คงคลาสเดิมไว้ไม่ให้พัง แต่ปิด effect ที่ทำให้อ่านยาก */
+.scanlines::after {
+  content: none;
+}
+
+@keyframes blink {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.3;
+  }
+}
+.blink {
+  animation: blink 1.1s steps(1) infinite;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--wood-soft);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}

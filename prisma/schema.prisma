@@ -1,0 +1,78 @@
+// guild-manager — Maplestory M guild roster
+// SQLite for iteration 1: real persistence, zero external service.
+// SQLite ไม่รองรับ enum ของ Prisma จึงใช้ String + คอมเมนต์กำกับค่าที่ยอมรับ
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// ห้องกิลด์ — หนึ่งกิลด์ = หนึ่งห้องที่หัวกิลด์สร้าง
+model Guild {
+  id         String   @id @default(cuid())
+  name       String
+  tag        String? // ป้ายกิลด์สั้น ๆ เช่น [JUNE]
+  world      String? // เซิร์ฟเวอร์/เวิลด์ใน Maplestory M
+  emblem     String   @default("⚔️") // ไอคอน 8-bit ของห้อง (emoji)
+  accessCode String // รหัสผ่านเข้าห้องสำหรับผู้ชม (ลูกกิลด์) — ดูอย่างเดียว
+  leaderUsername String? @unique // username หัวกิลด์ (ใช้ login จัดการ)
+  leaderPassword String? // password หัวกิลด์ (เก็บแบบ hash: salt:hash)
+  leaderKey      String // token ภายในของหัวกิลด์ (ได้หลัง login) ใช้ยืนยันสิทธิ์จัดการ
+  createdAt  DateTime @default(now())
+
+  members    Member[]
+  activities Activity[]
+}
+
+/// สมาชิกในกิลด์
+model Member {
+  id        String   @id @default(cuid())
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  ign       String // ชื่อตัวละครในเกม
+  job       String? // อาชีพ/คลาส
+  level     Int      @default(1)
+  role      String   @default("member") // "leader" | "member"
+  createdAt DateTime @default(now())
+
+  signups Signup[]
+
+  @@index([guildId])
+}
+
+/// กิจกรรม เช่น "ลงบอส Zakum รอบ 20:00"
+model Activity {
+  id          String    @id @default(cuid())
+  guildId     String
+  guild       Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  title       String
+  boss        String? // ชื่อบอส
+  partyCount  Int       @default(1) // จำนวนปาร์ตี้
+  partySize   Int       @default(6) // ที่นั่งต่อปาร์ตี้
+  scheduledAt DateTime?
+  weekStart   DateTime? // วันพฤหัส 00:00 เวลาไทย ของสัปดาห์ที่กิจกรรมนี้สังกัด (รอบบอส)
+  partyNotes  String? // หมายเหตุต่อปาร์ตี้ — JSON map { "1": "...", "2": "..." }
+  createdAt   DateTime  @default(now())
+
+  signups Signup[]
+
+  @@index([guildId, weekStart])
+}
+
+/// การลงชื่อสมาชิกเข้าช่องปาร์ตี้ของกิจกรรม
+model Signup {
+  id         String   @id @default(cuid())
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  memberId   String
+  member     Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  partyNo    Int // ปาร์ตี้ที่เท่าไหร่ (1-based)
+  slotNo     Int // ช่องที่เท่าไหร่ในปาร์ตี้ (1-based)
+
+  @@unique([activityId, partyNo, slotNo]) // หนึ่งช่อง = หนึ่งคน
+  @@index([activityId, memberId]) // คนซ้ำหลายช่องได้ (ไม่ unique แล้ว)
+}

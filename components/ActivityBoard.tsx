@@ -1,0 +1,700 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  assignSlot,
+  copyWeek,
+  createActivity,
+  deleteActivity,
+  setPartyNote,
+} from "@/lib/api";
+import { BOSSES } from "@/lib/game";
+import type { GuildDetail, PublicActivity } from "@/lib/serialize";
+import { currentWeekKey, formatWeekLabel } from "@/lib/week";
+import { ConfirmModal } from "./ConfirmModal";
+import { Mushroom } from "./Mushroom";
+import { EditActivityModal } from "./EditActivityModal";
+
+type SlotRef = { activityId: string; partyNo: number; slotNo: number };
+
+// ดูย้อนหลังได้ไม่เกิน 8 สัปดาห์
+const MAX_PAST_WEEKS = 8;
+
+export function ActivityBoard({
+  guild,
+  canManage,
+  onChanged,
+}: {
+  guild: GuildDetail;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [picking, setPicking] = useState<SlotRef | null>(null);
+  const curKey = currentWeekKey();
+
+  // รายการสัปดาห์ = สัปดาห์ปัจจุบัน (บนสุดเสมอ) + สัปดาห์ที่ผ่านมาที่มีข้อมูล
+  // ดูย้อนหลังได้ไม่เกิน 10 สัปดาห์
+  const weeks = useMemo(() => {
+    const WEEK = 7 * 24 * 60 * 60 * 1000;
+    const cutoff = new Date(curKey).getTime() - MAX_PAST_WEEKS * WEEK;
+    const set = new Set<string>([curKey]);
+    for (const a of guild.activities) {
+      if (new Date(a.weekStart).getTime() >= cutoff) set.add(a.weekStart);
+    }
+    return Array.from(set).sort((x, y) => (x < y ? 1 : -1)); // ใหม่→เก่า
+  }, [guild.activities, curKey]);
+
+  const [selectedWeek, setSelectedWeek] = useState(curKey);
+  // ถ้าสัปดาห์ที่เลือกหายไป (เช่นรีเฟรช) ให้ fallback เป็นปัจจุบัน
+  const activeWeek = weeks.includes(selectedWeek) ? selectedWeek : curKey;
+  const isCurrent = activeWeek === curKey;
+  const canEdit = canManage && isCurrent; // แก้ได้เฉพาะสัปดาห์ปัจจุบัน
+
+  const weekActivities = guild.activities.filter(
+    (a) => a.weekStart === activeWeek,
+  );
+
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState("");
+  async function doCopy() {
+    setCopying(true);
+    setCopyError("");
+    try {
+      await copyWeek(guild.id, activeWeek);
+      setCopyOpen(false);
+      setSelectedWeek(curKey);
+      onChanged();
+    } catch (e) {
+      setCopyError(e instanceof Error ? e.message : "คัดลอกไม่สำเร็จ");
+    } finally {
+      setCopying(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-onbg">กิจกรรม &amp; ปาร์ตี้ลงบอส</h2>
+
+      {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
+      <div className="panel p-3">
+        <div className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
+          เลือกสัปดาห์ (รอบบอส · รีเซ็ตทุกพฤหัส)
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {weeks.map((w) => {
+            const cur = w === curKey;
+            const on = w === activeWeek;
+            return (
+              <button
+                key={w}
+                className={`btn-pixel w-full justify-center ${on ? "" : "btn-ghost"}`}
+                style={
+                  on
+                    ? cur
+                      ? { background: "var(--green)" }
+                      : { background: "var(--purple)", color: "#fff" }
+                    : undefined
+                }
+                onClick={() => setSelectedWeek(w)}
+              >
+                {cur ? "● สัปดาห์นี้ · " : ""}
+                {formatWeekLabel(w)}
+              </button>
+            );
+          })}
+        </div>
+        {!isCurrent && (
+          <p className="mt-2 text-red" style={{ fontSize: 15 }}>
+            🔒 สัปดาห์ที่ผ่านมา — ดูได้อย่างเดียว แก้ไขไม่ได้
+          </p>
+        )}
+      </div>
+
+      {canEdit && (
+        <CreateActivityForm guildId={guild.id} onCreated={onChanged} />
+      )}
+
+      {!isCurrent && canManage && weekActivities.length > 0 && (
+        <button
+          className="btn-pixel self-start"
+          onClick={() => {
+            setCopyError("");
+            setCopyOpen(true);
+          }}
+        >
+          📋 คัดลอกไปสัปดาห์ล่าสุด
+        </button>
+      )}
+
+      {weekActivities.length === 0 ? (
+        <div className="panel p-6 text-center text-ink-soft">
+          {isCurrent
+            ? `ยังไม่มีกิจกรรมสัปดาห์นี้${canManage ? " — สร้างปาร์ตี้ลงบอสได้เลย" : ""}`
+            : "ไม่มีกิจกรรมในสัปดาห์นี้"}
+        </div>
+      ) : (
+        weekActivities.map((a) => (
+          <ActivityCard
+            key={a.id}
+            activity={a}
+            guild={guild}
+            canManage={canEdit}
+            picking={picking}
+            setPicking={setPicking}
+            onChanged={onChanged}
+          />
+        ))
+      )}
+
+      <ConfirmModal
+        open={copyOpen}
+        title="คัดลอกไปสัปดาห์ล่าสุด"
+        message={`คัดลอกกิจกรรมจากสัปดาห์ ${formatWeekLabel(activeWeek)} มาแทนที่สัปดาห์ปัจจุบันทั้งหมด?`}
+        confirmLabel="คัดลอก"
+        confirmClass=""
+        busy={copying}
+        error={copyError}
+        onConfirm={doCopy}
+        onCancel={() => setCopyOpen(false)}
+      />
+    </section>
+  );
+}
+
+function ActivityCard({
+  activity,
+  guild,
+  canManage,
+  picking,
+  setPicking,
+  onChanged,
+}: {
+  activity: PublicActivity;
+  guild: GuildDetail;
+  canManage: boolean;
+  picking: SlotRef | null;
+  setPicking: (s: SlotRef | null) => void;
+  onChanged: () => void;
+}) {
+  // map "party:slot" -> signup
+  const bySlot = new Map<string, { memberId: string; ign: string }>();
+  for (const s of activity.signups) {
+    bySlot.set(`${s.partyNo}:${s.slotNo}`, { memberId: s.memberId, ign: s.ign });
+  }
+
+  // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=สลับคน)
+  function handleSlot(partyNo: number, slotNo: number) {
+    if (!canManage) return;
+    setPicking({ activityId: activity.id, partyNo, slotNo });
+  }
+
+  // เอาคนออกจากช่อง (ปุ่มกากบาท)
+  async function clearSlot(partyNo: number, slotNo: number) {
+    await assignSlot(guild.id, activity.id, {
+      action: "clear",
+      partyNo,
+      slotNo,
+    });
+    onChanged();
+  }
+
+  async function pick(memberId: string) {
+    if (!picking) return;
+    await assignSlot(guild.id, activity.id, {
+      action: "assign",
+      memberId,
+      partyNo: picking.partyNo,
+      slotNo: picking.slotNo,
+    });
+    setPicking(null);
+    onChanged();
+  }
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  async function doDelete() {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteActivity(guild.id, activity.id);
+      setDeleteOpen(false);
+      onChanged();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "ลบไม่สำเร็จ");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  // เลือกได้ทุกคน (คนซ้ำหลายช่องได้)
+  const pickList = guild.members;
+
+  // ลากวางสลับ/ย้ายช่อง
+  const [dragFrom, setDragFrom] = useState<{
+    partyNo: number;
+    slotNo: number;
+  } | null>(null);
+  async function moveSlot(
+    from: { partyNo: number; slotNo: number },
+    to: { partyNo: number; slotNo: number },
+  ) {
+    if (from.partyNo === to.partyNo && from.slotNo === to.slotNo) return;
+    await assignSlot(guild.id, activity.id, {
+      action: "move",
+      fromParty: from.partyNo,
+      fromSlot: from.slotNo,
+      toParty: to.partyNo,
+      toSlot: to.slotNo,
+    });
+    onChanged();
+  }
+
+  return (
+    <article className="panel p-4">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span style={{ fontSize: 20 }}>⚔️</span>
+        <h3 className="text-ink">{activity.title}</h3>
+        {canManage && (
+          <span className="ml-auto flex gap-2">
+            <button
+              className="btn-pixel btn-ghost"
+              style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+              onClick={() => setEditOpen(true)}
+            >
+              ✏️ แก้ไข
+            </button>
+            <button
+              className="btn-pixel btn-red"
+              style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+              onClick={() => {
+                setDeleteError("");
+                setDeleteOpen(true);
+              }}
+            >
+              🗑
+            </button>
+          </span>
+        )}
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {activity.bosses.map((b) => (
+          <span
+            key={b}
+            className="badge"
+            style={{ background: "var(--red)", color: "#fff" }}
+          >
+            {b}
+          </span>
+        ))}
+      </div>
+
+      <div
+        className="grid gap-3"
+        style={{
+          gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, 220px), 1fr))`,
+        }}
+      >
+        {Array.from({ length: activity.partyCount }, (_, p) => {
+          const partyNo = p + 1;
+          return (
+            <div key={partyNo} className="panel-inset p-2">
+              <div
+                className="mb-2 text-center font-display text-ink-soft"
+                style={{ fontSize: 15, fontWeight: 600 }}
+              >
+                ปาร์ตี้ {partyNo}
+              </div>
+              <PartyNote
+                guildId={guild.id}
+                activityId={activity.id}
+                partyNo={partyNo}
+                note={activity.partyNotes[String(partyNo)] ?? ""}
+                canManage={canManage}
+                onChanged={onChanged}
+              />
+              <div className="flex flex-col gap-1">
+                {Array.from({ length: activity.partySize }, (_, s) => {
+                  const slotNo = s + 1;
+                  const filled = bySlot.get(`${partyNo}:${slotNo}`);
+                  return (
+                    <div
+                      key={slotNo}
+                      className={`slot ${filled ? "slot--filled" : ""} ${
+                        canManage ? "slot--clickable" : ""
+                      }`}
+                      style={{ minHeight: 34, padding: "3px 10px" }}
+                      onClick={() => handleSlot(partyNo, slotNo)}
+                      draggable={canManage && !!filled}
+                      onDragStart={() =>
+                        canManage && filled && setDragFrom({ partyNo, slotNo })
+                      }
+                      onDragOver={(e) => canManage && e.preventDefault()}
+                      onDrop={(e) => {
+                        if (!canManage || !dragFrom) return;
+                        e.preventDefault();
+                        moveSlot(dragFrom, { partyNo, slotNo });
+                        setDragFrom(null);
+                      }}
+                      onDragEnd={() => setDragFrom(null)}
+                      title={
+                        canManage
+                          ? filled
+                            ? "ลากเพื่อสลับ · คลิกเพื่อเปลี่ยนคน"
+                            : "คลิกเพื่อใส่คน · ลากคนมาวาง"
+                          : undefined
+                      }
+                    >
+                      <span
+                        className="font-display text-ink-soft"
+                        style={{ fontSize: 14, width: 18, fontWeight: 600 }}
+                      >
+                        {slotNo}
+                      </span>
+                      {filled ? (
+                        <>
+                          <span
+                            className="truncate flex-1"
+                            style={{ fontSize: 18, color: "var(--ink)" }}
+                          >
+                            {filled.ign}
+                          </span>
+                          {canManage && (
+                            <button
+                              className="badge"
+                              style={{
+                                cursor: "pointer",
+                                background: "var(--red)",
+                                color: "#fff",
+                              }}
+                              title="เอาออก"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                clearSlot(partyNo, slotNo);
+                              }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-ink-soft" style={{ fontSize: 16 }}>
+                          {canManage ? "+ ว่าง" : "ว่าง"}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ตัวเลือกสมาชิกตอนจัดเข้า slot */}
+      {canManage &&
+        picking &&
+        picking.activityId === activity.id &&
+        (() => {
+          return (
+            <div
+              className="fixed inset-0 z-40 flex items-center justify-center p-4"
+              style={{ background: "rgba(0,0,0,0.7)" }}
+              onClick={() => setPicking(null)}
+            >
+              <div
+                className="panel max-h-[80vh] w-full max-w-sm overflow-auto p-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3 className="mb-1 text-orange">
+                  เลือกคนลง
+                </h3>
+                <p className="mb-3 text-ink-soft" style={{ fontSize: 15 }}>
+                  ปาร์ตี้ {picking.partyNo} · ช่อง {picking.slotNo}
+                </p>
+                {pickList.length === 0 ? (
+                  <p className="text-ink-soft">ยังไม่มีสมาชิกในกิลด์</p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {pickList.map((m) => (
+                      <li
+                        key={m.id}
+                        className="slot slot--clickable"
+                        onClick={() => pick(m.id)}
+                      >
+                        {m.role === "leader" ? (
+                          <span style={{ fontSize: 16 }}>👑</span>
+                        ) : (
+                          <Mushroom size={20} />
+                        )}
+                        <span style={{ fontSize: 18 }}>{m.ign}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button
+                  className="btn-pixel btn-ghost mt-3"
+                  onClick={() => setPicking(null)}
+                >
+                  ปิด
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+      {editOpen && (
+        <EditActivityModal
+          guildId={guild.id}
+          activity={activity}
+          onClose={() => setEditOpen(false)}
+          onSaved={onChanged}
+        />
+      )}
+
+      <ConfirmModal
+        open={deleteOpen}
+        title="ลบกิจกรรม"
+        message={`ลบกิจกรรม "${activity.title}" และการจัดปาร์ตี้ทั้งหมด?`}
+        confirmLabel="ลบ"
+        confirmClass="btn-red"
+        busy={deleting}
+        error={deleteError}
+        onConfirm={doDelete}
+        onCancel={() => setDeleteOpen(false)}
+      />
+    </article>
+  );
+}
+
+function CreateActivityForm({
+  guildId,
+  onCreated,
+}: {
+  guildId: string;
+  onCreated: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [bosses, setBosses] = useState<string[]>([]);
+  const [partyCount, setPartyCount] = useState(1);
+  const [partySize, setPartySize] = useState(6);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  function toggleBoss(b: string) {
+    setBosses((cur) =>
+      cur.includes(b) ? cur.filter((x) => x !== b) : [...cur, b],
+    );
+  }
+
+  async function submit() {
+    if (!title.trim()) return setError("ใส่ชื่อกิจกรรม");
+    setBusy(true);
+    setError("");
+    try {
+      await createActivity(guildId, {
+        title: title.trim(),
+        bosses,
+        partyCount,
+        partySize,
+      });
+      setTitle("");
+      setBosses([]);
+      setPartyCount(1);
+      setPartySize(6);
+      setOpen(false);
+      onCreated();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "สร้างไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button className="btn-pixel self-start" onClick={() => setOpen(true)}>
+        + สร้างกิจกรรม
+      </button>
+    );
+  }
+
+  return (
+    <div className="panel p-4">
+      <h3 className="mb-3 text-orange">
+        สร้างกิจกรรมใหม่
+      </h3>
+      <label className="mb-1 block text-ink-soft">ชื่อกิจกรรม</label>
+      <input
+        className="input-pixel mb-3"
+        placeholder="เช่น ลงบอส Zakum รอบ 20:00"
+        value={title}
+        maxLength={50}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+
+      <label className="mb-1 block text-ink-soft">บอส (เลือกได้หลายตัว)</label>
+      <div className="mb-3 flex flex-wrap gap-1">
+        {BOSSES.map((b) => {
+          const on = bosses.includes(b);
+          return (
+            <button
+              key={b}
+              className="badge"
+              style={{
+                cursor: "pointer",
+                background: on ? "var(--red)" : "var(--paper-2)",
+                color: on ? "#fff" : "var(--ink)",
+              }}
+              onClick={() => toggleBoss(b)}
+            >
+              {b}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mb-3 flex gap-4">
+        <label className="flex items-center gap-2 text-ink-soft">
+          ปาร์ตี้
+          <input
+            className="input-pixel"
+            style={{ width: 64 }}
+            inputMode="numeric"
+            value={partyCount}
+            onChange={(e) =>
+              setPartyCount(clampInt(e.target.value, 1, 10))
+            }
+          />
+        </label>
+        <label className="flex items-center gap-2 text-ink-soft">
+          ที่นั่ง/ปาร์ตี้
+          <input
+            className="input-pixel"
+            style={{ width: 64 }}
+            inputMode="numeric"
+            value={partySize}
+            onChange={(e) => setPartySize(clampInt(e.target.value, 1, 12))}
+          />
+        </label>
+      </div>
+
+      {error && (
+        <p className="mb-3 text-red" style={{ fontSize: 15 }}>
+          ⚠ {error}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        <button className="btn-pixel btn-ghost" onClick={() => setOpen(false)}>
+          ยกเลิก
+        </button>
+        <button className="btn-pixel" disabled={busy} onClick={submit}>
+          {busy ? "..." : "สร้าง"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function clampInt(raw: string, min: number, max: number): number {
+  const n = parseInt(raw.replace(/[^0-9]/g, ""), 10);
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+// หมายเหตุต่อปาร์ตี้ — แสดง + แก้ไข (auto-save ตอน blur)
+function PartyNote({
+  guildId,
+  activityId,
+  partyNo,
+  note,
+  canManage,
+  onChanged,
+}: {
+  guildId: string;
+  activityId: string;
+  partyNo: number;
+  note: string;
+  canManage: boolean;
+  onChanged: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [val, setVal] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (val.trim() !== note) {
+        await setPartyNote(guildId, activityId, partyNo, val.trim());
+        onChanged();
+      }
+    } catch {
+      // เงียบไว้
+    } finally {
+      setBusy(false);
+      setEditing(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <input
+        className="input-pixel mb-2"
+        style={{ fontSize: 15, padding: "4px 8px" }}
+        value={val}
+        maxLength={300}
+        autoFocus
+        disabled={busy}
+        placeholder="หมายเหตุปาร์ตี้..."
+        onChange={(e) => setVal(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+        }}
+      />
+    );
+  }
+
+  if (!canManage) {
+    return note ? (
+      <p
+        className="mb-2 text-center text-ink-soft"
+        style={{ fontSize: 15, lineHeight: 1.3 }}
+      >
+        📝 {note}
+      </p>
+    ) : null;
+  }
+
+  return note ? (
+    <p
+      className="mb-2 cursor-pointer text-center text-ink-soft"
+      style={{ fontSize: 15, lineHeight: 1.3 }}
+      title="คลิกเพื่อแก้หมายเหตุ"
+      onClick={() => {
+        setVal(note);
+        setEditing(true);
+      }}
+    >
+      📝 {note}
+    </p>
+  ) : (
+    <button
+      className="mb-2 block w-full text-center text-ink-soft"
+      style={{ fontSize: 14, opacity: 0.65 }}
+      onClick={() => {
+        setVal("");
+        setEditing(true);
+      }}
+    >
+      + เพิ่มหมายเหตุ
+    </button>
+  );
+}
