@@ -1,7 +1,18 @@
 "use client";
 
 import { readIdentity } from "./identity";
+import { beginLoading, endLoading } from "./loading";
 import type { GuildCard, GuildDetail } from "./serialize";
+
+// fetch ที่นับ loading ให้อัตโนมัติ (โชว์ overlay ทั้งจอ)
+async function apiFetch(input: RequestInfo | URL, init?: RequestInit) {
+  beginLoading();
+  try {
+    return await fetch(input, init);
+  } finally {
+    endLoading();
+  }
+}
 
 // แนบ header สิทธิ์จัดการให้อัตโนมัติจาก identity ฝั่ง client
 function manageHeaders(guildId?: string): HeadersInit {
@@ -29,13 +40,13 @@ async function parse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchGuilds(): Promise<GuildCard[]> {
-  const res = await fetch("/api/guilds", { cache: "no-store" });
+  const res = await apiFetch("/api/guilds", { cache: "no-store" });
   const data = await parse<{ guilds: GuildCard[] }>(res);
   return data.guilds;
 }
 
 export async function fetchGuild(id: string): Promise<GuildDetail> {
-  const res = await fetch(`/api/guilds/${id}`, { cache: "no-store" });
+  const res = await apiFetch(`/api/guilds/${id}`, { cache: "no-store" });
   const data = await parse<{ guild: GuildDetail }>(res);
   return data.guild;
 }
@@ -48,7 +59,7 @@ export async function createGuild(input: {
   password: string;
   viewerPassword: string;
 }) {
-  const res = await fetch("/api/guilds", {
+  const res = await apiFetch("/api/guilds", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -62,7 +73,7 @@ export async function createGuild(input: {
 
 // login หัวกิลด์ด้วย username + password → ได้ guildId + leaderKey
 export async function loginLeader(username: string, password: string) {
-  const res = await fetch("/api/guilds/login", {
+  const res = await apiFetch("/api/guilds/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username, password }),
@@ -71,7 +82,7 @@ export async function loginLeader(username: string, password: string) {
 }
 
 export async function verifyGuildCode(guildId: string, code: string) {
-  const res = await fetch(`/api/guilds/${guildId}/verify`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code }),
@@ -83,7 +94,7 @@ export async function verifyGuildCode(guildId: string, code: string) {
 
 // เพิ่มสมาชิกได้ทีละหลายชื่อ
 export async function addMembers(guildId: string, igns: string[]) {
-  const res = await fetch(`/api/guilds/${guildId}/members`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/members`, {
     method: "POST",
     headers: manageHeaders(guildId),
     body: JSON.stringify({ igns }),
@@ -92,7 +103,7 @@ export async function addMembers(guildId: string, igns: string[]) {
 }
 
 export async function removeMember(guildId: string, memberId: string) {
-  const res = await fetch(`/api/guilds/${guildId}/members/${memberId}`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/members/${memberId}`, {
     method: "DELETE",
     headers: manageHeaders(guildId),
   });
@@ -109,7 +120,7 @@ export async function createActivity(
     scheduledAt?: string;
   },
 ) {
-  const res = await fetch(`/api/guilds/${guildId}/activities`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/activities`, {
     method: "POST",
     headers: manageHeaders(guildId),
     body: JSON.stringify(input),
@@ -119,7 +130,7 @@ export async function createActivity(
 
 // ลบกิลด์ (admin เท่านั้น)
 export async function deleteGuild(guildId: string) {
-  const res = await fetch(`/api/guilds/${guildId}`, {
+  const res = await apiFetch(`/api/guilds/${guildId}`, {
     method: "DELETE",
     headers: manageHeaders(guildId),
   });
@@ -136,7 +147,7 @@ export type GuildSettings = {
 
 // อ่านค่าตั้งกิลด์ (สำหรับ prefill หน้าแก้ไข)
 export async function getGuildSettings(guildId: string) {
-  const res = await fetch(`/api/guilds/${guildId}/settings`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/settings`, {
     headers: manageHeaders(guildId),
     cache: "no-store",
   });
@@ -155,7 +166,7 @@ export async function updateGuildSettings(
     accessCode: string;
   },
 ) {
-  const res = await fetch(`/api/guilds/${guildId}/settings`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/settings`, {
     method: "PATCH",
     headers: manageHeaders(guildId),
     body: JSON.stringify(input),
@@ -165,12 +176,22 @@ export async function updateGuildSettings(
 
 // คัดลอกกิจกรรม+ปาร์ตี้จากสัปดาห์ก่อนหน้า มาแทนที่สัปดาห์ปัจจุบัน
 export async function copyWeek(guildId: string, fromWeek: string) {
-  const res = await fetch(`/api/guilds/${guildId}/copy-week`, {
+  const res = await apiFetch(`/api/guilds/${guildId}/copy-week`, {
     method: "POST",
     headers: manageHeaders(guildId),
     body: JSON.stringify({ fromWeek }),
   });
   return parse<{ ok: boolean; copied: number }>(res);
+}
+
+// จัดลำดับกิจกรรม (ids เรียงตามลำดับที่ต้องการให้แสดง)
+export async function reorderActivities(guildId: string, ids: string[]) {
+  const res = await apiFetch(`/api/guilds/${guildId}/activities/order`, {
+    method: "PUT",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ ids }),
+  });
+  return parse<{ ok: boolean }>(res);
 }
 
 // แก้ไขกิจกรรม (หัวกิลด์/admin, สัปดาห์ปัจจุบัน)
@@ -184,7 +205,7 @@ export async function updateActivity(
     partySize: number;
   },
 ) {
-  const res = await fetch(`/api/activities/${activityId}`, {
+  const res = await apiFetch(`/api/activities/${activityId}`, {
     method: "PATCH",
     headers: manageHeaders(guildId),
     body: JSON.stringify(input),
@@ -194,7 +215,7 @@ export async function updateActivity(
 
 // ลบกิจกรรม (หัวกิลด์/admin, สัปดาห์ปัจจุบัน)
 export async function deleteActivity(guildId: string, activityId: string) {
-  const res = await fetch(`/api/activities/${activityId}`, {
+  const res = await apiFetch(`/api/activities/${activityId}`, {
     method: "DELETE",
     headers: manageHeaders(guildId),
   });
@@ -208,12 +229,26 @@ export async function setPartyNote(
   partyNo: number,
   note: string,
 ) {
-  const res = await fetch(`/api/activities/${activityId}/note`, {
+  const res = await apiFetch(`/api/activities/${activityId}/note`, {
     method: "POST",
     headers: manageHeaders(guildId),
     body: JSON.stringify({ partyNo, note }),
   });
   return parse<{ ok: boolean }>(res);
+}
+
+// บันทึกการจัดสมาชิกทั้งกิจกรรมทีเดียว (จาก draft)
+export async function setSignups(
+  guildId: string,
+  activityId: string,
+  slots: { partyNo: number; slotNo: number; memberId: string }[],
+) {
+  const res = await apiFetch(`/api/activities/${activityId}/signups`, {
+    method: "PUT",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ slots }),
+  });
+  return parse<{ ok: boolean; count: number }>(res);
 }
 
 export async function assignSlot(
@@ -230,7 +265,7 @@ export async function assignSlot(
         toSlot: number;
       },
 ) {
-  const res = await fetch(`/api/activities/${activityId}/assign`, {
+  const res = await apiFetch(`/api/activities/${activityId}/assign`, {
     method: "POST",
     headers: manageHeaders(guildId),
     body: JSON.stringify(input),

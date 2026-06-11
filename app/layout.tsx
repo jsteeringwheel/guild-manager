@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Mitr, Itim } from "next/font/google";
 import "./globals.css";
+import { LoadingOverlay } from "@/components/LoadingOverlay";
 
 // ฟอนต์หัวเรื่อง/ปุ่ม — กลม หนา สไตล์ Maple, รองรับไทย
 const mitr = Mitr({
@@ -38,7 +39,10 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <LoadingOverlay />
+      </body>
     </html>
   );
 }

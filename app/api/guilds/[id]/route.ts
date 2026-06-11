@@ -15,7 +15,7 @@ export async function GET(
     include: {
       members: { orderBy: [{ role: "asc" }, { createdAt: "asc" }] },
       activities: {
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
         include: {
           signups: { include: { member: { select: { ign: true } } } },
         },

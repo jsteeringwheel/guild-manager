@@ -67,7 +67,7 @@ export function EditActivityModal({
         <input
           className="input-pixel mb-3"
           value={title}
-          maxLength={50}
+          maxLength={120}
           onChange={(e) => setTitle(e.target.value)}
         />
 

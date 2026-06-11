@@ -1,0 +1,88 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { authorizeManage } from "@/lib/auth";
+import { getWeekStart, isCurrentWeek } from "@/lib/week";
+
+// PUT /api/activities/[id]/signups
+// แทนที่การจัดสมาชิกทั้งหมดของกิจกรรมในครั้งเดียว (กดบันทึกจาก draft)
+// body: { slots: { partyNo, slotNo, memberId }[] }  (หัวกิลด์/admin, สัปดาห์ปัจจุบัน)
+export async function PUT(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+
+  const activity = await prisma.activity.findUnique({
+    where: { id },
+    select: {
+      guildId: true,
+      weekStart: true,
+      createdAt: true,
+      partyCount: true,
+      partySize: true,
+    },
+  });
+  if (!activity) {
+    return NextResponse.json({ error: "ไม่พบกิจกรรม" }, { status: 404 });
+  }
+
+  const auth = await authorizeManage(activity.guildId, request.headers);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.reason }, { status: 403 });
+  }
+
+  const weekStart = activity.weekStart ?? getWeekStart(activity.createdAt);
+  if (!isCurrentWeek(weekStart)) {
+    return NextResponse.json(
+      { error: "สัปดาห์นี้ผ่านไปแล้ว แก้ไขไม่ได้ (ดูได้อย่างเดียว)" },
+      { status: 403 },
+    );
+  }
+
+  let body: {
+    slots?: { partyNo?: number; slotNo?: number; memberId?: string }[];
+  };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "body ไม่ถูกต้อง" }, { status: 400 });
+  }
+  const slotsIn = Array.isArray(body.slots) ? body.slots : [];
+
+  // สมาชิกที่มีจริงในกิลด์
+  const members = await prisma.member.findMany({
+    where: { guildId: activity.guildId },
+    select: { id: true },
+  });
+  const memberIds = new Set(members.map((m) => m.id));
+
+  // clean: ในขอบเขต, สมาชิกมีจริง, หนึ่งช่อง=หนึ่งคน (ช่องซ้ำเอาอันท้าย)
+  // คนซ้ำหลายช่องได้ (ไม่ dedup ตาม member)
+  const bySlot = new Map<string, string>();
+  for (const s of slotsIn) {
+    const p = Number(s?.partyNo);
+    const sl = Number(s?.slotNo);
+    const mid = String(s?.memberId ?? "");
+    if (!Number.isInteger(p) || p < 1 || p > activity.partyCount) continue;
+    if (!Number.isInteger(sl) || sl < 1 || sl > activity.partySize) continue;
+    if (!memberIds.has(mid)) continue;
+    bySlot.set(`${p}:${sl}`, mid);
+  }
+
+  const data = [...bySlot.entries()].map(([k, memberId]) => {
+    const [p, sl] = k.split(":");
+    return {
+      activityId: id,
+      memberId,
+      partyNo: Number(p),
+      slotNo: Number(sl),
+    };
+  });
+
+  await prisma.$transaction([
+    prisma.signup.deleteMany({ where: { activityId: id } }),
+    ...(data.length ? [prisma.signup.createMany({ data })] : []),
+  ]);
+
+  return NextResponse.json({ ok: true, count: data.length });
+}

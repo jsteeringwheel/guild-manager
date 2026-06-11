@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import {
-  assignSlot,
   copyWeek,
   createActivity,
   deleteActivity,
+  reorderActivities,
   setPartyNote,
+  setSignups,
 } from "@/lib/api";
 import { BOSSES } from "@/lib/game";
 import type { GuildDetail, PublicActivity } from "@/lib/serialize";
@@ -53,6 +54,16 @@ export function ActivityBoard({
   const weekActivities = guild.activities.filter(
     (a) => a.weekStart === activeWeek,
   );
+
+  // สลับลำดับกิจกรรมในสัปดาห์ (ขึ้น/ลง)
+  async function moveActivity(index: number, dir: -1 | 1) {
+    const ids = weekActivities.map((a) => a.id);
+    const j = index + dir;
+    if (j < 0 || j >= ids.length) return;
+    [ids[index], ids[j]] = [ids[j], ids[index]];
+    await reorderActivities(guild.id, ids);
+    onChanged();
+  }
 
   const [copyOpen, setCopyOpen] = useState(false);
   const [copying, setCopying] = useState(false);
@@ -134,12 +145,15 @@ export function ActivityBoard({
             : "ไม่มีกิจกรรมในสัปดาห์นี้"}
         </div>
       ) : (
-        weekActivities.map((a) => (
+        weekActivities.map((a, i) => (
           <ActivityCard
             key={a.id}
             activity={a}
             guild={guild}
             canManage={canEdit}
+            index={i}
+            total={weekActivities.length}
+            onMove={(dir) => moveActivity(i, dir)}
             picking={picking}
             setPicking={setPicking}
             onChanged={onChanged}
@@ -166,6 +180,9 @@ function ActivityCard({
   activity,
   guild,
   canManage,
+  index,
+  total,
+  onMove,
   picking,
   setPicking,
   onChanged,
@@ -173,42 +190,93 @@ function ActivityCard({
   activity: PublicActivity;
   guild: GuildDetail;
   canManage: boolean;
+  index: number;
+  total: number;
+  onMove: (dir: -1 | 1) => void;
   picking: SlotRef | null;
   setPicking: (s: SlotRef | null) => void;
   onChanged: () => void;
 }) {
-  // map "party:slot" -> signup
-  const bySlot = new Map<string, { memberId: string; ign: string }>();
-  for (const s of activity.signups) {
-    bySlot.set(`${s.partyNo}:${s.slotNo}`, { memberId: s.memberId, ign: s.ign });
+  // id สมาชิก -> ข้อมูล (ไว้โชว์ชื่อในช่อง)
+  const memberById = useMemo(
+    () => new Map(guild.members.map((m) => [m.id, m])),
+    [guild.members],
+  );
+
+  // ── draft การจัดช่อง: "party:slot" -> memberId ──
+  // แก้ในเครื่องก่อน ค่อยกด "บันทึก" ทีเดียวจึงเขียน DB จริง
+  function mapFromSignups() {
+    const m = new Map<string, string>();
+    for (const s of activity.signups) m.set(`${s.partyNo}:${s.slotNo}`, s.memberId);
+    return m;
+  }
+  // ลายเซ็นของ server (ไว้ตรวจว่าเปลี่ยนไหม)
+  const serverSig = activity.signups
+    .map((s) => `${s.partyNo}:${s.slotNo}=${s.memberId}`)
+    .sort()
+    .join("|");
+
+  const [draft, setDraft] = useState<Map<string, string>>(mapFromSignups);
+  const [syncedSig, setSyncedSig] = useState(serverSig);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  // sync draft เมื่อ server เปลี่ยน (refetch/หลังบันทึก) — ปรับ state ระหว่าง render
+  // ตามแนวทาง React (https://react.dev/learn/you-might-not-need-an-effect)
+  if (serverSig !== syncedSig) {
+    setSyncedSig(serverSig);
+    setDraft(mapFromSignups());
   }
 
-  // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=สลับคน)
+  // มีการเปลี่ยนแปลงที่ยังไม่บันทึก?
+  const draftSig = [...draft.entries()]
+    .map(([k, v]) => `${k}=${v}`)
+    .sort()
+    .join("|");
+  const dirty = serverSig !== draftSig;
+
+  // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=เปลี่ยนคน)
   function handleSlot(partyNo: number, slotNo: number) {
     if (!canManage) return;
     setPicking({ activityId: activity.id, partyNo, slotNo });
   }
 
-  // เอาคนออกจากช่อง (ปุ่มกากบาท)
-  async function clearSlot(partyNo: number, slotNo: number) {
-    await assignSlot(guild.id, activity.id, {
-      action: "clear",
-      partyNo,
-      slotNo,
+  // เอาคนออกจากช่อง (แก้ draft อย่างเดียว)
+  function clearSlot(partyNo: number, slotNo: number) {
+    setDraft((d) => {
+      const n = new Map(d);
+      n.delete(`${partyNo}:${slotNo}`);
+      return n;
     });
-    onChanged();
   }
 
-  async function pick(memberId: string) {
+  function pick(memberId: string) {
     if (!picking) return;
-    await assignSlot(guild.id, activity.id, {
-      action: "assign",
-      memberId,
-      partyNo: picking.partyNo,
-      slotNo: picking.slotNo,
-    });
+    const key = `${picking.partyNo}:${picking.slotNo}`;
+    setDraft((d) => new Map(d).set(key, memberId));
     setPicking(null);
-    onChanged();
+  }
+
+  async function saveDraft() {
+    setSaving(true);
+    setSaveError("");
+    try {
+      const slots = [...draft.entries()].map(([k, memberId]) => {
+        const [p, s] = k.split(":");
+        return { partyNo: Number(p), slotNo: Number(s), memberId };
+      });
+      await setSignups(guild.id, activity.id, slots);
+      onChanged(); // refetch → effect จะ sync draft = ค่าที่บันทึกแล้ว
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function resetDraft() {
+    setSaveError("");
+    setDraft(mapFromSignups());
   }
 
   const [editOpen, setEditOpen] = useState(false);
@@ -233,24 +301,28 @@ function ActivityCard({
   // เลือกได้ทุกคน (คนซ้ำหลายช่องได้)
   const pickList = guild.members;
 
-  // ลากวางสลับ/ย้ายช่อง
+  // ลากวางสลับ/ย้ายช่อง (แก้ draft อย่างเดียว)
   const [dragFrom, setDragFrom] = useState<{
     partyNo: number;
     slotNo: number;
   } | null>(null);
-  async function moveSlot(
+  function moveSlot(
     from: { partyNo: number; slotNo: number },
     to: { partyNo: number; slotNo: number },
   ) {
     if (from.partyNo === to.partyNo && from.slotNo === to.slotNo) return;
-    await assignSlot(guild.id, activity.id, {
-      action: "move",
-      fromParty: from.partyNo,
-      fromSlot: from.slotNo,
-      toParty: to.partyNo,
-      toSlot: to.slotNo,
+    const fk = `${from.partyNo}:${from.slotNo}`;
+    const tk = `${to.partyNo}:${to.slotNo}`;
+    setDraft((d) => {
+      const src = d.get(fk);
+      if (!src) return d;
+      const n = new Map(d);
+      const dst = n.get(tk);
+      n.set(tk, src);
+      if (dst !== undefined) n.set(fk, dst);
+      else n.delete(fk);
+      return n;
     });
-    onChanged();
   }
 
   return (
@@ -260,6 +332,28 @@ function ActivityCard({
         <h3 className="text-ink">{activity.title}</h3>
         {canManage && (
           <span className="ml-auto flex gap-2">
+            {total > 1 && (
+              <>
+                <button
+                  className="btn-pixel btn-ghost"
+                  style={{ padding: "6px 9px", fontSize: "0.85rem" }}
+                  disabled={index === 0}
+                  title="เลื่อนขึ้น"
+                  onClick={() => onMove(-1)}
+                >
+                  ▲
+                </button>
+                <button
+                  className="btn-pixel btn-ghost"
+                  style={{ padding: "6px 9px", fontSize: "0.85rem" }}
+                  disabled={index === total - 1}
+                  title="เลื่อนลง"
+                  onClick={() => onMove(1)}
+                >
+                  ▼
+                </button>
+              </>
+            )}
             <button
               className="btn-pixel btn-ghost"
               style={{ padding: "6px 10px", fontSize: "0.85rem" }}
@@ -292,6 +386,41 @@ function ActivityCard({
         ))}
       </div>
 
+      {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
+      {canManage && dirty && (
+        <div
+          className="panel-inset mb-3 flex flex-wrap items-center gap-2 p-2"
+          style={{ borderColor: "var(--orange)" }}
+        >
+          <span className="text-ink" style={{ fontSize: 15 }}>
+            ● มีการจัดสมาชิกที่ยังไม่บันทึก
+          </span>
+          <span className="ml-auto flex gap-2">
+            <button
+              className="btn-pixel btn-ghost"
+              style={{ padding: "6px 12px", fontSize: "0.9rem" }}
+              disabled={saving}
+              onClick={resetDraft}
+            >
+              ↩ รีเซ็ต
+            </button>
+            <button
+              className="btn-pixel btn-green"
+              style={{ padding: "6px 12px", fontSize: "0.9rem" }}
+              disabled={saving}
+              onClick={saveDraft}
+            >
+              {saving ? "กำลังบันทึก..." : "💾 บันทึก"}
+            </button>
+          </span>
+          {saveError && (
+            <p className="w-full text-red" style={{ fontSize: 14 }}>
+              ⚠ {saveError}
+            </p>
+          )}
+        </div>
+      )}
+
       <div
         className="grid gap-3"
         style={{
@@ -319,7 +448,10 @@ function ActivityCard({
               <div className="flex flex-col gap-1">
                 {Array.from({ length: activity.partySize }, (_, s) => {
                   const slotNo = s + 1;
-                  const filled = bySlot.get(`${partyNo}:${slotNo}`);
+                  const memberId = draft.get(`${partyNo}:${slotNo}`);
+                  const filled = memberId
+                    ? memberById.get(memberId)
+                    : undefined;
                   return (
                     <div
                       key={slotNo}
@@ -531,9 +663,8 @@ function CreateActivityForm({
       <label className="mb-1 block text-ink-soft">ชื่อกิจกรรม</label>
       <input
         className="input-pixel mb-3"
-        placeholder="เช่น ลงบอส Zakum รอบ 20:00"
         value={title}
-        maxLength={50}
+        maxLength={120}
         onChange={(e) => setTitle(e.target.value)}
       />
 
