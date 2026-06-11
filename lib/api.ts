@@ -83,7 +83,7 @@ export async function verifyGuildCode(guildId: string, code: string) {
 
 export async function addMember(
   guildId: string,
-  input: { ign: string; job?: string },
+  input: { ign: string },
 ) {
   const res = await fetch(`/api/guilds/${guildId}/members`, {
     method: "POST",

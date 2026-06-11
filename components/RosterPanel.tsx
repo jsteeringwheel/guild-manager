@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { addMember, removeMember } from "@/lib/api";
-import { JOBS } from "@/lib/game";
 import type { GuildDetail } from "@/lib/serialize";
-import { JobBadge } from "./JobBadge";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 
@@ -19,7 +17,6 @@ export function RosterPanel({
 }) {
   const [adding, setAdding] = useState(false);
   const [ign, setIgn] = useState("");
-  const [job, setJob] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,12 +31,8 @@ export function RosterPanel({
     setBusy(true);
     setError("");
     try {
-      await addMember(guild.id, {
-        ign: ign.trim(),
-        job: job || undefined,
-      });
+      await addMember(guild.id, { ign: ign.trim() });
       setIgn("");
-      setJob("");
       setAdding(false);
       onChanged();
     } catch (e) {
@@ -88,25 +81,10 @@ export function RosterPanel({
               placeholder="ชื่อตัวละคร"
               value={ign}
               maxLength={20}
+              autoFocus
               onChange={(e) => setIgn(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && submitAdd()}
             />
-          </div>
-          <div className="mb-2 flex flex-wrap gap-1">
-            {JOBS.map((j) => (
-              <button
-                key={j}
-                className="badge"
-                style={{
-                  cursor: "pointer",
-                  background: job === j ? "var(--gold)" : "var(--paper-2)",
-                  color: job === j ? "var(--wood)" : "var(--ink)",
-                }}
-                onClick={() => setJob(job === j ? "" : j)}
-              >
-                {j}
-              </button>
-            ))}
           </div>
           {error && (
             <p className="mb-2 text-red" style={{ fontSize: 15 }}>
@@ -136,19 +114,9 @@ export function RosterPanel({
               ) : (
                 <Mushroom size={22} />
               )}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="truncate" style={{ fontSize: 19 }}>
-                    {m.ign}
-                  </span>
-                </div>
-                <div
-                  className="flex items-center gap-2 text-ink-soft"
-                  style={{ fontSize: 14 }}
-                >
-                  <JobBadge job={m.job} />
-                </div>
-              </div>
+              <span className="min-w-0 flex-1 truncate" style={{ fontSize: 19 }}>
+                {m.ign}
+              </span>
               {canManage && m.role !== "leader" && (
                 <button
                   className="badge"

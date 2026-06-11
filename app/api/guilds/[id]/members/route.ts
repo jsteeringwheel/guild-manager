@@ -15,7 +15,7 @@ export async function POST(
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
 
-  let body: { ign?: string; job?: string };
+  let body: { ign?: string };
   try {
     body = await request.json();
   } catch {
@@ -31,7 +31,6 @@ export async function POST(
     data: {
       guildId: id,
       ign,
-      job: body.job?.trim() || null,
       role: ROLES.MEMBER,
     },
   });
@@ -41,7 +40,6 @@ export async function POST(
       member: {
         id: member.id,
         ign: member.ign,
-        job: member.job,
         role: member.role,
       },
     },

@@ -17,7 +17,6 @@ export type GuildCard = {
 export type PublicMember = {
   id: string;
   ign: string;
-  job: string | null;
   role: string;
 };
 
@@ -85,7 +84,6 @@ export function toGuildDetail(
     members: guild.members.map((m) => ({
       id: m.id,
       ign: m.ign,
-      job: m.job,
       role: m.role,
     })),
     activities: guild.activities.map((a) => ({
