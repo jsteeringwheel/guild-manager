@@ -6,6 +6,8 @@ import type { GuildDetail } from "@/lib/serialize";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 
+const MAX_ADD = 40; // เพิ่มได้สูงสุดกี่ช่องต่อครั้ง
+
 export function RosterPanel({
   guild,
   canManage,
@@ -16,7 +18,7 @@ export function RosterPanel({
   onChanged: () => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const [ign, setIgn] = useState("");
+  const [names, setNames] = useState<string[]>([""]); // ช่องละชื่อ
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -26,15 +28,23 @@ export function RosterPanel({
   const [kicking, setKicking] = useState(false);
   const [kickError, setKickError] = useState("");
 
-  // แยกชื่อด้วยขึ้นบรรทัดใหม่หรือคอมมา → ตัดช่องว่าง/ซ้ำ
-  const parsedNames = [
-    ...new Set(
-      ign
-        .split(/[\n,]/)
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  ];
+  // ตัดช่องว่าง/ชื่อซ้ำ
+  const parsedNames = [...new Set(names.map((s) => s.trim()).filter(Boolean))];
+
+  function openAdd() {
+    setNames([""]);
+    setError("");
+    setAdding(true);
+  }
+  function setNameAt(i: number, v: string) {
+    setNames((a) => a.map((x, idx) => (idx === i ? v : x)));
+  }
+  function addField() {
+    setNames((a) => (a.length >= MAX_ADD ? a : [...a, ""]));
+  }
+  function removeField(i: number) {
+    setNames((a) => (a.length <= 1 ? [""] : a.filter((_, idx) => idx !== i)));
+  }
 
   async function submitAdd() {
     if (parsedNames.length === 0) return setError("ใส่ชื่อตัวละคร");
@@ -42,7 +52,7 @@ export function RosterPanel({
     setError("");
     try {
       await addMembers(guild.id, parsedNames);
-      setIgn("");
+      setNames([""]);
       setAdding(false);
       onChanged();
     } catch (e) {
@@ -76,7 +86,7 @@ export function RosterPanel({
         {canManage && (
           <button
             className="btn-pixel btn-green"
-            onClick={() => setAdding((v) => !v)}
+            onClick={() => (adding ? setAdding(false) : openAdd())}
           >
             {adding ? "ปิด" : "+ เพิ่ม"}
           </button>
@@ -85,23 +95,60 @@ export function RosterPanel({
 
       {canManage && adding && (
         <div className="panel-inset mb-3 p-3">
-          <div className="mb-1">
-            <textarea
-              className="input-pixel"
-              style={{ minHeight: 120, resize: "vertical", lineHeight: 1.5 }}
-              placeholder={"ใส่ชื่อตัวละคร — หลายคนได้ บรรทัดละชื่อ\nเช่น\nอัศวิน\nนักธนู\nจอมเวท"}
-              value={ign}
-              autoFocus
-              onChange={(e) => setIgn(e.target.value)}
-              onKeyDown={(e) => {
-                // Ctrl/Cmd+Enter = บันทึก
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submitAdd();
-              }}
-            />
+          <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {names.map((n, i) => (
+              <div key={i} className="flex items-center gap-1">
+                <span
+                  className="text-ink-soft"
+                  style={{ fontSize: 14, width: 22, textAlign: "right" }}
+                >
+                  {i + 1}
+                </span>
+                <input
+                  className="input-pixel"
+                  style={{ flex: 1, minWidth: 0 }}
+                  placeholder="ชื่อตัวละคร"
+                  value={n}
+                  maxLength={20}
+                  autoFocus={i === names.length - 1}
+                  onChange={(e) => setNameAt(i, e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (names.length < MAX_ADD) addField();
+                      else submitAdd();
+                    }
+                  }}
+                />
+                {names.length > 1 && (
+                  <button
+                    className="badge"
+                    style={{
+                      cursor: "pointer",
+                      background: "var(--red)",
+                      color: "#fff",
+                    }}
+                    title="ลบช่องนี้"
+                    onClick={() => removeField(i)}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
-          <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
-            บรรทัดละชื่อ (หรือคั่นด้วย comma) · กด Ctrl/⌘+Enter เพื่อบันทึก
-          </p>
+          <div className="mb-2 flex items-center gap-2">
+            <button
+              className="btn-pixel btn-ghost"
+              disabled={names.length >= MAX_ADD}
+              onClick={addField}
+            >
+              + เพิ่มช่อง
+            </button>
+            <span className="text-ink-soft" style={{ fontSize: 14 }}>
+              {names.length}/{MAX_ADD}
+            </span>
+          </div>
           {error && (
             <p className="mb-2 text-red" style={{ fontSize: 15 }}>
               ⚠ {error}
