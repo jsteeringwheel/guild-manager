@@ -131,6 +131,7 @@ export async function deleteGuild(guildId: string) {
 export type GuildSettings = {
   name: string;
   world: string;
+  emblem: string;
   username: string;
   accessCode: string;
 };
@@ -150,6 +151,7 @@ export async function updateGuildSettings(
   input: {
     name: string;
     world: string;
+    emblem: string;
     username: string;
     password?: string;
     accessCode: string;

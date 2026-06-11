@@ -56,7 +56,10 @@ prisma/
 - **Activity** → กิจกรรม/ปาร์ตี้ลงบอส: `partyCount` × `partySize` = จำนวนช่อง, `weekStart` (วันพฤหัส 00:00 เวลาไทย) = รอบบอสที่สังกัด, `partyNotes` (JSON map `{partyNo: note}` หมายเหตุต่อปาร์ตี้)
 - **Signup** → จับคู่ member ↔ ช่อง (`partyNo`,`slotNo`) — unique แค่ที่ช่อง (1 ช่อง=1 คน) แต่ **คนซ้ำหลายช่องได้**
   - assign action `move` = ลากวางสลับ/ย้ายช่อง (drag-and-drop ที่ slot), picker โชว์สมาชิกทุกคน
-- SQLite **ไม่รองรับ enum** → ใช้ String + คอมเมนต์กำกับ
+- **DB = Supabase Postgres** (ย้ายจาก SQLite แล้ว) — `provider = "postgresql"` + `directUrl` (DIRECT_URL session pooler สำหรับ migration, DATABASE_URL transaction pooler `?pgbouncer=true` สำหรับ runtime)
+  - region **ap-southeast-2**, ref `elorvployvcjfxeowokq` — env อยู่ใน `.env` (gitignored)
+  - `dev.db` เดิมยังอยู่บนดิสก์แต่ไม่ใช้แล้ว
+- เดิมใช้ String แทน enum (เพราะ SQLite) — คงไว้เหมือนเดิม
 - password hash: `lib/auth.ts` `hashPassword`/`verifyPassword` (node:crypto scrypt)
 
 ### API endpoints (app/api)

@@ -15,7 +15,13 @@ export async function GET(
   }
   const guild = await prisma.guild.findUnique({
     where: { id },
-    select: { name: true, world: true, leaderUsername: true, accessCode: true },
+    select: {
+      name: true,
+      world: true,
+      emblem: true,
+      leaderUsername: true,
+      accessCode: true,
+    },
   });
   if (!guild) {
     return NextResponse.json({ error: "ไม่พบห้องกิลด์" }, { status: 404 });
@@ -23,6 +29,7 @@ export async function GET(
   return NextResponse.json({
     name: guild.name,
     world: guild.world ?? "",
+    emblem: guild.emblem,
     username: guild.leaderUsername ?? "",
     accessCode: guild.accessCode,
   });
@@ -43,6 +50,7 @@ export async function PATCH(
   let body: {
     name?: string;
     world?: string;
+    emblem?: string;
     username?: string;
     password?: string;
     accessCode?: string;
@@ -65,6 +73,14 @@ export async function PATCH(
 
   if (body.world !== undefined) {
     data.world = body.world.trim() || null;
+  }
+
+  if (body.emblem !== undefined) {
+    const emblem = body.emblem || "⚔️";
+    if (emblem.length > 100000) {
+      return NextResponse.json({ error: "รูปตราใหญ่เกินไป" }, { status: 400 });
+    }
+    data.emblem = emblem;
   }
 
   if (body.username !== undefined) {

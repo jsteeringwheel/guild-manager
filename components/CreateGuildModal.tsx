@@ -1,45 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { createGuild } from "@/lib/api";
 import { useIdentity } from "@/lib/identity";
 import { EMBLEMS } from "@/lib/game";
+import { resizeToDataUrl } from "@/lib/image";
 import { Emblem } from "./Emblem";
 
 type Step = "form" | "done";
 
-// ย่อ/ครอบรูปให้เป็นจัตุรัส size×size แล้วคืน data URL (PNG)
-function resizeToDataUrl(file: File, size: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return reject(new Error("no canvas"));
-      // crop แบบ cover (เต็มกรอบ ไม่บีบรูป)
-      const scale = Math.max(size / img.width, size / img.height);
-      const w = img.width * scale;
-      const h = img.height * scale;
-      ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("โหลดรูปไม่ได้"));
-    };
-    img.src = url;
-  });
-}
-
 export function CreateGuildModal({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const { addLeaderKey } = useIdentity();
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>("form");
   const [name, setGuildName] = useState("");
@@ -161,20 +134,18 @@ export function CreateGuildModal({ onClose }: { onClose: () => void }) {
                     </button>
                   ))}
                 </div>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => onPickImage(e.target.files?.[0])}
-                />
-                <button
-                  type="button"
+                <label
                   className="btn-pixel btn-blue"
-                  onClick={() => fileInput.current?.click()}
+                  style={{ cursor: "pointer" }}
                 >
                   ⬆ อัปโหลดรูป
-                </button>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => onPickImage(e.target.files?.[0])}
+                  />
+                </label>
                 <p className="mt-1 text-ink-soft" style={{ fontSize: 14 }}>
                   รูปจะถูกย่อเป็น 56×56 อัตโนมัติ
                 </p>

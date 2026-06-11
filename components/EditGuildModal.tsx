@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { getGuildSettings, updateGuildSettings } from "@/lib/api";
+import { EMBLEMS } from "@/lib/game";
+import { resizeToDataUrl } from "@/lib/image";
+import { Emblem } from "./Emblem";
 
 // modal แก้ไขข้อมูลกิลด์ (หัวกิลด์/admin)
 export function EditGuildModal({
@@ -16,11 +19,23 @@ export function EditGuildModal({
   const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState("");
   const [world, setWorld] = useState("");
+  const [emblem, setEmblem] = useState("⚔️");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [accessCode, setAccessCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  async function onPickImage(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setError("ต้องเป็นไฟล์รูป");
+    try {
+      setEmblem(await resizeToDataUrl(file, 56));
+      setError("");
+    } catch {
+      setError("อัปโหลดรูปไม่สำเร็จ");
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -29,6 +44,7 @@ export function EditGuildModal({
         if (!active) return;
         setName(s.name);
         setWorld(s.world);
+        setEmblem(s.emblem);
         setUsername(s.username);
         setAccessCode(s.accessCode);
         setLoaded(true);
@@ -57,6 +73,7 @@ export function EditGuildModal({
       await updateGuildSettings(guildId, {
         name: name.trim(),
         world: world.trim(),
+        emblem,
         username: username.trim(),
         password: password || undefined,
         accessCode: accessCode.trim(),
@@ -105,6 +122,51 @@ export function EditGuildModal({
               placeholder="เช่น Scania"
               onChange={(e) => setWorld(e.target.value)}
             />
+
+            <label className="mb-1 block text-ink-soft">ตรากิลด์</label>
+            <div className="mb-3 flex items-start gap-3">
+              <div
+                className="panel-inset flex shrink-0 items-center justify-center overflow-hidden"
+                style={{ width: 56, height: 56 }}
+              >
+                <Emblem value={emblem} size={56} />
+              </div>
+              <div className="flex-1">
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {EMBLEMS.map((e) => (
+                    <button
+                      key={e}
+                      type="button"
+                      onClick={() => setEmblem(e)}
+                      className="slot slot--clickable"
+                      style={{
+                        width: 40,
+                        minHeight: 40,
+                        justifyContent: "center",
+                        borderColor:
+                          emblem === e ? "var(--orange)" : undefined,
+                        background:
+                          emblem === e ? "var(--paper-2)" : "var(--paper-3)",
+                      }}
+                    >
+                      <span style={{ fontSize: 20 }}>{e}</span>
+                    </button>
+                  ))}
+                </div>
+                <label
+                  className="btn-pixel btn-blue"
+                  style={{ cursor: "pointer" }}
+                >
+                  ⬆ อัปโหลดรูป
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => onPickImage(e.target.files?.[0])}
+                  />
+                </label>
+              </div>
+            </div>
 
             <hr className="divider my-4" />
             <p className="mb-3 text-ink-soft">บัญชีหัวกิลด์</p>
