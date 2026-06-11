@@ -81,16 +81,14 @@ export async function verifyGuildCode(guildId: string, code: string) {
   );
 }
 
-export async function addMember(
-  guildId: string,
-  input: { ign: string },
-) {
+// เพิ่มสมาชิกได้ทีละหลายชื่อ
+export async function addMembers(guildId: string, igns: string[]) {
   const res = await fetch(`/api/guilds/${guildId}/members`, {
     method: "POST",
     headers: manageHeaders(guildId),
-    body: JSON.stringify(input),
+    body: JSON.stringify({ igns }),
   });
-  return parse<{ member: unknown }>(res);
+  return parse<{ ok: boolean; count: number }>(res);
 }
 
 export async function removeMember(guildId: string, memberId: string) {

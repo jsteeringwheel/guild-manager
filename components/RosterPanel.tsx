@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addMember, removeMember } from "@/lib/api";
+import { addMembers, removeMember } from "@/lib/api";
 import type { GuildDetail } from "@/lib/serialize";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
@@ -26,12 +26,22 @@ export function RosterPanel({
   const [kicking, setKicking] = useState(false);
   const [kickError, setKickError] = useState("");
 
+  // แยกชื่อด้วยขึ้นบรรทัดใหม่หรือคอมมา → ตัดช่องว่าง/ซ้ำ
+  const parsedNames = [
+    ...new Set(
+      ign
+        .split(/[\n,]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ];
+
   async function submitAdd() {
-    if (!ign.trim()) return setError("ใส่ชื่อตัวละคร");
+    if (parsedNames.length === 0) return setError("ใส่ชื่อตัวละคร");
     setBusy(true);
     setError("");
     try {
-      await addMember(guild.id, { ign: ign.trim() });
+      await addMembers(guild.id, parsedNames);
       setIgn("");
       setAdding(false);
       onChanged();
@@ -75,17 +85,23 @@ export function RosterPanel({
 
       {canManage && adding && (
         <div className="panel-inset mb-3 p-3">
-          <div className="mb-2">
-            <input
+          <div className="mb-1">
+            <textarea
               className="input-pixel"
-              placeholder="ชื่อตัวละคร"
+              style={{ minHeight: 120, resize: "vertical", lineHeight: 1.5 }}
+              placeholder={"ใส่ชื่อตัวละคร — หลายคนได้ บรรทัดละชื่อ\nเช่น\nอัศวิน\nนักธนู\nจอมเวท"}
               value={ign}
-              maxLength={20}
               autoFocus
               onChange={(e) => setIgn(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && submitAdd()}
+              onKeyDown={(e) => {
+                // Ctrl/Cmd+Enter = บันทึก
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submitAdd();
+              }}
             />
           </div>
+          <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
+            บรรทัดละชื่อ (หรือคั่นด้วย comma) · กด Ctrl/⌘+Enter เพื่อบันทึก
+          </p>
           {error && (
             <p className="mb-2 text-red" style={{ fontSize: 15 }}>
               ⚠ {error}
@@ -93,10 +109,14 @@ export function RosterPanel({
           )}
           <button
             className="btn-pixel btn-green"
-            disabled={busy}
+            disabled={busy || parsedNames.length === 0}
             onClick={submitAdd}
           >
-            {busy ? "..." : "บันทึก"}
+            {busy
+              ? "..."
+              : parsedNames.length > 1
+                ? `บันทึก ${parsedNames.length} คน`
+                : "บันทึก"}
           </button>
         </div>
       )}
