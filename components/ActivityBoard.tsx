@@ -97,6 +97,57 @@ export function ActivityBoard({
     <section className="flex flex-col gap-4">
       <h2 className="text-onbg">กิจกรรม &amp; ปาร์ตี้ลงบอส</h2>
 
+      {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
+      <div className="panel p-3">
+        <div className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
+          เลือกสัปดาห์ (รอบบอส · รีเซ็ตทุกพฤหัส)
+        </div>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+          {weeks.map((w) => {
+            const cur = w === curKey;
+            const on = w === activeWeek;
+            return (
+              <button
+                key={w}
+                className={`btn-pixel w-full justify-center ${on ? "" : "btn-ghost"}`}
+                style={
+                  on
+                    ? cur
+                      ? { background: "var(--green)" }
+                      : { background: "var(--purple)", color: "#fff" }
+                    : undefined
+                }
+                onClick={() => setSelectedWeek(w)}
+              >
+                {cur ? "● สัปดาห์นี้ · " : ""}
+                {formatWeekLabel(w)}
+              </button>
+            );
+          })}
+        </div>
+        {!isCurrent && (
+          <p className="mt-2 text-red" style={{ fontSize: 15 }}>
+            🔒 สัปดาห์ที่ผ่านมา — ดูได้อย่างเดียว แก้ไขไม่ได้
+          </p>
+        )}
+      </div>
+
+      {canEdit && (
+        <CreateActivityForm guildId={guild.id} onCreated={onChanged} />
+      )}
+
+      {!isCurrent && canManage && weekActivities.length > 0 && (
+        <button
+          className="btn-pixel self-start"
+          onClick={() => {
+            setCopyError("");
+            setCopyOpen(true);
+          }}
+        >
+          📋 คัดลอกไปสัปดาห์ล่าสุด
+        </button>
+      )}
+
       {/* ── ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง ── */}
       {memberNames.length > 0 && (
         <div className="panel flex flex-wrap items-center gap-2 p-3">
@@ -157,57 +208,6 @@ export function ActivityBoard({
             </button>
           )}
         </div>
-      )}
-
-      {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
-      <div className="panel p-3">
-        <div className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
-          เลือกสัปดาห์ (รอบบอส · รีเซ็ตทุกพฤหัส)
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-          {weeks.map((w) => {
-            const cur = w === curKey;
-            const on = w === activeWeek;
-            return (
-              <button
-                key={w}
-                className={`btn-pixel w-full justify-center ${on ? "" : "btn-ghost"}`}
-                style={
-                  on
-                    ? cur
-                      ? { background: "var(--green)" }
-                      : { background: "var(--purple)", color: "#fff" }
-                    : undefined
-                }
-                onClick={() => setSelectedWeek(w)}
-              >
-                {cur ? "● สัปดาห์นี้ · " : ""}
-                {formatWeekLabel(w)}
-              </button>
-            );
-          })}
-        </div>
-        {!isCurrent && (
-          <p className="mt-2 text-red" style={{ fontSize: 15 }}>
-            🔒 สัปดาห์ที่ผ่านมา — ดูได้อย่างเดียว แก้ไขไม่ได้
-          </p>
-        )}
-      </div>
-
-      {canEdit && (
-        <CreateActivityForm guildId={guild.id} onCreated={onChanged} />
-      )}
-
-      {!isCurrent && canManage && weekActivities.length > 0 && (
-        <button
-          className="btn-pixel self-start"
-          onClick={() => {
-            setCopyError("");
-            setCopyOpen(true);
-          }}
-        >
-          📋 คัดลอกไปสัปดาห์ล่าสุด
-        </button>
       )}
 
       {weekActivities.length === 0 ? (
