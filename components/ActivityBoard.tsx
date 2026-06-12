@@ -17,8 +17,8 @@ import { EditActivityModal } from "./EditActivityModal";
 
 type SlotRef = { activityId: string; partyNo: number; slotNo: number };
 
-// ดูย้อนหลังได้ไม่เกิน 8 สัปดาห์
-const MAX_PAST_WEEKS = 8;
+// ดูย้อนหลังได้ไม่เกิน 3 สัปดาห์ (+ สัปดาห์ปัจจุบัน = 4)
+const MAX_PAST_WEEKS = 3;
 
 export function ActivityBoard({
   guild,
@@ -164,7 +164,7 @@ export function ActivityBoard({
         <div className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
           เลือกสัปดาห์ (รอบบอส · รีเซ็ตทุกพฤหัส)
         </div>
-        <div className="grid grid-cols-1 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
           {weeks.map((w) => {
             const cur = w === curKey;
             const on = w === activeWeek;
