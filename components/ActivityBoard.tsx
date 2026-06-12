@@ -337,6 +337,7 @@ function ActivityCard({
   // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=เปลี่ยนคน)
   function handleSlot(partyNo: number, slotNo: number) {
     if (!canManage) return;
+    setPickQuery("");
     setPicking({ activityId: activity.id, partyNo, slotNo });
   }
 
@@ -401,8 +402,14 @@ function ActivityCard({
     }
   }
 
-  // เลือกได้ทุกคน (คนซ้ำหลายช่องได้)
-  const pickList = guild.members;
+  // กันเลือกซ้ำในกิจกรรมเดียวกัน — ตัดคนที่อยู่ใน draft ออกจากตัวเลือก
+  const assignedInDraft = new Set(draft.values());
+  const pickList = guild.members.filter((m) => !assignedInDraft.has(m.id));
+  const [pickQuery, setPickQuery] = useState("");
+  const pickQ = pickQuery.trim().toLowerCase();
+  const shownPick = pickQ
+    ? pickList.filter((m) => m.ign.toLowerCase().includes(pickQ))
+    : pickList;
 
   // ลากวางสลับ/ย้ายช่อง (แก้ draft อย่างเดียว)
   const [dragFrom, setDragFrom] = useState<{
@@ -554,6 +561,7 @@ function ActivityCard({
                     : undefined;
                   const hl =
                     !!highlightName && filled?.ign === highlightName;
+                  const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
                   return (
                     <div
                       key={slotNo}
@@ -569,7 +577,12 @@ function ActivityCard({
                               borderColor: "var(--orange)",
                               boxShadow: "0 0 0 2px var(--orange)",
                             }
-                          : null),
+                          : isLeader
+                            ? {
+                                borderColor: "var(--gold)",
+                                boxShadow: "inset 4px 0 0 var(--gold)",
+                              }
+                            : null),
                       }}
                       onClick={() => handleSlot(partyNo, slotNo)}
                       draggable={canManage && !!filled}
@@ -595,8 +608,9 @@ function ActivityCard({
                       <span
                         className="font-display text-ink-soft"
                         style={{ fontSize: 14, width: 18, fontWeight: 600 }}
+                        title={isLeader ? "หัวหน้าปาร์ตี้" : undefined}
                       >
-                        {slotNo}
+                        {isLeader ? "👑" : slotNo}
                       </span>
                       {filled ? (
                         <>
@@ -661,14 +675,26 @@ function ActivityCard({
                 <h3 className="mb-1 text-orange">
                   เลือกคนลง
                 </h3>
-                <p className="mb-3 text-ink-soft" style={{ fontSize: 15 }}>
+                <p className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
                   ปาร์ตี้ {picking.partyNo} · ช่อง {picking.slotNo}
                 </p>
+                <input
+                  className="input-pixel mb-3"
+                  style={{ width: "100%" }}
+                  placeholder="🔍 ค้นหาชื่อ..."
+                  value={pickQuery}
+                  autoFocus
+                  onChange={(e) => setPickQuery(e.target.value)}
+                />
                 {pickList.length === 0 ? (
-                  <p className="text-ink-soft">ยังไม่มีสมาชิกในกิลด์</p>
+                  <p className="text-ink-soft">
+                    ทุกคนถูกจัดลงกิจกรรมนี้แล้ว
+                  </p>
+                ) : shownPick.length === 0 ? (
+                  <p className="text-ink-soft">ไม่พบชื่อที่ค้นหา</p>
                 ) : (
                   <ul className="flex flex-col gap-2">
-                    {pickList.map((m) => (
+                    {shownPick.map((m) => (
                       <li
                         key={m.id}
                         className="slot slot--clickable"

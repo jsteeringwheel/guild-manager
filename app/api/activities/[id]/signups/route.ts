@@ -57,9 +57,9 @@ export async function PUT(
   });
   const memberIds = new Set(members.map((m) => m.id));
 
-  // clean: ในขอบเขต, สมาชิกมีจริง, หนึ่งช่อง=หนึ่งคน (ช่องซ้ำเอาอันท้าย)
-  // คนซ้ำหลายช่องได้ (ไม่ dedup ตาม member)
+  // clean: ในขอบเขต, สมาชิกมีจริง, หนึ่งช่อง=หนึ่งคน, และ "หนึ่งคนต่อกิจกรรม" (กันซ้ำ)
   const bySlot = new Map<string, string>();
+  const usedMembers = new Set<string>();
   for (const s of slotsIn) {
     const p = Number(s?.partyNo);
     const sl = Number(s?.slotNo);
@@ -67,7 +67,9 @@ export async function PUT(
     if (!Number.isInteger(p) || p < 1 || p > activity.partyCount) continue;
     if (!Number.isInteger(sl) || sl < 1 || sl > activity.partySize) continue;
     if (!memberIds.has(mid)) continue;
+    if (usedMembers.has(mid)) continue; // คนนี้ถูกจัดในกิจกรรมนี้แล้ว
     bySlot.set(`${p}:${sl}`, mid);
+    usedMembers.add(mid);
   }
 
   const data = [...bySlot.entries()].map(([k, memberId]) => {
