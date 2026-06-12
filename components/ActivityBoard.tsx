@@ -6,7 +6,6 @@ import {
   createActivity,
   deleteActivity,
   reorderActivities,
-  setPartyNote,
   setSignups,
 } from "@/lib/api";
 import { BOSSES } from "@/lib/game";
@@ -46,6 +45,12 @@ export function ActivityBoard({
   }, [guild.activities, curKey]);
 
   const [selectedWeek, setSelectedWeek] = useState(curKey);
+  // ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง (มีประโยชน์กับผู้ชมหาตัวเองง่าย)
+  const [highlightName, setHighlightName] = useState("");
+  const memberNames = useMemo(
+    () => [...new Set(guild.members.map((m) => m.ign))],
+    [guild.members],
+  );
   // ถ้าสัปดาห์ที่เลือกหายไป (เช่นรีเฟรช) ให้ fallback เป็นปัจจุบัน
   const activeWeek = weeks.includes(selectedWeek) ? selectedWeek : curKey;
   const isCurrent = activeWeek === curKey;
@@ -86,6 +91,34 @@ export function ActivityBoard({
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-onbg">กิจกรรม &amp; ปาร์ตี้ลงบอส</h2>
+
+      {/* ── ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง ── */}
+      {memberNames.length > 0 && (
+        <div className="panel flex flex-wrap items-center gap-2 p-3">
+          <span style={{ fontSize: 18 }}>🔍</span>
+          <input
+            className="input-pixel"
+            style={{ flex: 1, minWidth: 150 }}
+            list="gm-member-names"
+            placeholder="ค้นหา/เลือกชื่อ — ไฮไลต์ในตาราง"
+            value={highlightName}
+            onChange={(e) => setHighlightName(e.target.value)}
+          />
+          <datalist id="gm-member-names">
+            {memberNames.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+          {highlightName && (
+            <button
+              className="btn-pixel btn-ghost"
+              onClick={() => setHighlightName("")}
+            >
+              ✕ ล้าง
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
       <div className="panel p-3">
@@ -154,6 +187,7 @@ export function ActivityBoard({
             index={i}
             total={weekActivities.length}
             onMove={(dir) => moveActivity(i, dir)}
+            highlightName={highlightName}
             picking={picking}
             setPicking={setPicking}
             onChanged={onChanged}
@@ -183,6 +217,7 @@ function ActivityCard({
   index,
   total,
   onMove,
+  highlightName,
   picking,
   setPicking,
   onChanged,
@@ -193,6 +228,7 @@ function ActivityCard({
   index: number;
   total: number;
   onMove: (dir: -1 | 1) => void;
+  highlightName: string;
   picking: SlotRef | null;
   setPicking: (s: SlotRef | null) => void;
   onChanged: () => void;
@@ -210,30 +246,54 @@ function ActivityCard({
     for (const s of activity.signups) m.set(`${s.partyNo}:${s.slotNo}`, s.memberId);
     return m;
   }
-  // ลายเซ็นของ server (ไว้ตรวจว่าเปลี่ยนไหม)
-  const serverSig = activity.signups
-    .map((s) => `${s.partyNo}:${s.slotNo}=${s.memberId}`)
-    .sort()
-    .join("|");
+  function notesFromActivity() {
+    return new Map<string, string>(Object.entries(activity.partyNotes));
+  }
+
+  // ลายเซ็นของ prop (signups + notes) — ตรวจว่ามี refetch จากภายนอกไหม
+  const serverSig =
+    activity.signups
+      .map((s) => `${s.partyNo}:${s.slotNo}=${s.memberId}`)
+      .sort()
+      .join("|") +
+    "||" +
+    JSON.stringify(activity.partyNotes);
 
   const [draft, setDraft] = useState<Map<string, string>>(mapFromSignups);
-  const [syncedSig, setSyncedSig] = useState(serverSig);
+  const [baseline, setBaseline] = useState<Map<string, string>>(mapFromSignups); // ช่องที่บันทึกล่าสุด
+  const [noteDraft, setNoteDraft] = useState<Map<string, string>>(notesFromActivity);
+  const [noteBaseline, setNoteBaseline] =
+    useState<Map<string, string>>(notesFromActivity);
+  const [lastPropSig, setLastPropSig] = useState(serverSig);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
 
-  // sync draft เมื่อ server เปลี่ยน (refetch/หลังบันทึก) — ปรับ state ระหว่าง render
-  // ตามแนวทาง React (https://react.dev/learn/you-might-not-need-an-effect)
-  if (serverSig !== syncedSig) {
-    setSyncedSig(serverSig);
-    setDraft(mapFromSignups());
+  // ยึด server เป็นหลัก "เฉพาะเมื่อ prop เปลี่ยน" (refetch จากภายนอก) — ไม่ชนกับการแก้ในเครื่อง
+  if (serverSig !== lastPropSig) {
+    setLastPropSig(serverSig);
+    const m = mapFromSignups();
+    setBaseline(m);
+    setDraft(m);
+    const nm = notesFromActivity();
+    setNoteBaseline(nm);
+    setNoteDraft(nm);
   }
 
-  // มีการเปลี่ยนแปลงที่ยังไม่บันทึก?
-  const draftSig = [...draft.entries()]
-    .map(([k, v]) => `${k}=${v}`)
-    .sort()
-    .join("|");
-  const dirty = serverSig !== draftSig;
+  // แก้หมายเหตุปาร์ตี้ใน draft (ว่าง = ลบ)
+  function setNoteAt(partyNo: number, text: string) {
+    setNoteDraft((d) => {
+      const n = new Map(d);
+      if (text.trim()) n.set(String(partyNo), text);
+      else n.delete(String(partyNo));
+      return n;
+    });
+  }
+
+  // มีการเปลี่ยนแปลงที่ยังไม่บันทึก? (ช่อง หรือ หมายเหตุ)
+  const sigOf = (m: Map<string, string>) =>
+    [...m.entries()].map(([k, v]) => `${k}=${v.trim()}`).sort().join("|");
+  const dirty =
+    sigOf(draft) !== sigOf(baseline) || sigOf(noteDraft) !== sigOf(noteBaseline);
 
   // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=เปลี่ยนคน)
   function handleSlot(partyNo: number, slotNo: number) {
@@ -265,8 +325,11 @@ function ActivityCard({
         const [p, s] = k.split(":");
         return { partyNo: Number(p), slotNo: Number(s), memberId };
       });
-      await setSignups(guild.id, activity.id, slots);
-      onChanged(); // refetch → effect จะ sync draft = ค่าที่บันทึกแล้ว
+      const notesObj = Object.fromEntries(noteDraft);
+      await setSignups(guild.id, activity.id, slots, notesObj);
+      // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
+      setBaseline(new Map(draft));
+      setNoteBaseline(new Map(noteDraft));
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
     } finally {
@@ -276,7 +339,8 @@ function ActivityCard({
 
   function resetDraft() {
     setSaveError("");
-    setDraft(mapFromSignups());
+    setDraft(new Map(baseline));
+    setNoteDraft(new Map(noteBaseline));
   }
 
   const [editOpen, setEditOpen] = useState(false);
@@ -359,7 +423,7 @@ function ActivityCard({
               style={{ padding: "6px 10px", fontSize: "0.85rem" }}
               onClick={() => setEditOpen(true)}
             >
-              ✏️ แก้ไข
+              ✏️<span className="hidden sm:inline"> แก้ไข</span>
             </button>
             <button
               className="btn-pixel btn-red"
@@ -438,12 +502,9 @@ function ActivityCard({
                 ปาร์ตี้ {partyNo}
               </div>
               <PartyNote
-                guildId={guild.id}
-                activityId={activity.id}
-                partyNo={partyNo}
-                note={activity.partyNotes[String(partyNo)] ?? ""}
+                value={noteDraft.get(String(partyNo)) ?? ""}
                 canManage={canManage}
-                onChanged={onChanged}
+                onChange={(t) => setNoteAt(partyNo, t)}
               />
               <div className="flex flex-col gap-1">
                 {Array.from({ length: activity.partySize }, (_, s) => {
@@ -452,13 +513,25 @@ function ActivityCard({
                   const filled = memberId
                     ? memberById.get(memberId)
                     : undefined;
+                  const hl =
+                    !!highlightName && filled?.ign === highlightName;
                   return (
                     <div
                       key={slotNo}
                       className={`slot ${filled ? "slot--filled" : ""} ${
                         canManage ? "slot--clickable" : ""
                       }`}
-                      style={{ minHeight: 34, padding: "3px 10px" }}
+                      style={{
+                        minHeight: 34,
+                        padding: "3px 10px",
+                        ...(hl
+                          ? {
+                              background: "var(--gold)",
+                              borderColor: "var(--orange)",
+                              boxShadow: "0 0 0 2px var(--orange)",
+                            }
+                          : null),
+                      }}
                       onClick={() => handleSlot(partyNo, slotNo)}
                       draggable={canManage && !!filled}
                       onDragStart={() =>
@@ -490,8 +563,13 @@ function ActivityCard({
                         <>
                           <span
                             className="truncate flex-1"
-                            style={{ fontSize: 18, color: "var(--ink)" }}
+                            style={{
+                              fontSize: 18,
+                              color: hl ? "var(--wood)" : "var(--ink)",
+                              fontWeight: hl ? 700 : undefined,
+                            }}
                           >
+                            {hl ? "⭐ " : ""}
                             {filled.ign}
                           </span>
                           {canManage && (
@@ -613,7 +691,7 @@ function CreateActivityForm({
   const [title, setTitle] = useState("");
   const [bosses, setBosses] = useState<string[]>([]);
   const [partyCount, setPartyCount] = useState(1);
-  const [partySize, setPartySize] = useState(6);
+  const [partySize, setPartySize] = useState(10);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -738,54 +816,29 @@ function clampInt(raw: string, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-// หมายเหตุต่อปาร์ตี้ — แสดง + แก้ไข (auto-save ตอน blur)
+// หมายเหตุต่อปาร์ตี้ — controlled (แก้ใน draft เฉยๆ บันทึกพร้อมปุ่ม "บันทึก" ของการ์ด)
 function PartyNote({
-  guildId,
-  activityId,
-  partyNo,
-  note,
+  value,
   canManage,
-  onChanged,
+  onChange,
 }: {
-  guildId: string;
-  activityId: string;
-  partyNo: number;
-  note: string;
+  value: string;
   canManage: boolean;
-  onChanged: () => void;
+  onChange: (text: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [val, setVal] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  async function save() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      if (val.trim() !== note) {
-        await setPartyNote(guildId, activityId, partyNo, val.trim());
-        onChanged();
-      }
-    } catch {
-      // เงียบไว้
-    } finally {
-      setBusy(false);
-      setEditing(false);
-    }
-  }
-
-  if (editing) {
+  if (editing && canManage) {
     return (
       <input
         className="input-pixel mb-2"
         style={{ fontSize: 15, padding: "4px 8px" }}
-        value={val}
+        value={value}
         maxLength={300}
         autoFocus
-        disabled={busy}
         placeholder="หมายเหตุปาร์ตี้..."
-        onChange={(e) => setVal(e.target.value)}
-        onBlur={save}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => setEditing(false)}
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
         }}
@@ -794,36 +847,30 @@ function PartyNote({
   }
 
   if (!canManage) {
-    return note ? (
+    return value ? (
       <p
         className="mb-2 text-center text-ink-soft"
         style={{ fontSize: 15, lineHeight: 1.3 }}
       >
-        📝 {note}
+        📝 {value}
       </p>
     ) : null;
   }
 
-  return note ? (
+  return value ? (
     <p
       className="mb-2 cursor-pointer text-center text-ink-soft"
       style={{ fontSize: 15, lineHeight: 1.3 }}
       title="คลิกเพื่อแก้หมายเหตุ"
-      onClick={() => {
-        setVal(note);
-        setEditing(true);
-      }}
+      onClick={() => setEditing(true)}
     >
-      📝 {note}
+      📝 {value}
     </p>
   ) : (
     <button
       className="mb-2 block w-full text-center text-ink-soft"
       style={{ fontSize: 14, opacity: 0.65 }}
-      onClick={() => {
-        setVal("");
-        setEditing(true);
-      }}
+      onClick={() => setEditing(true)}
     >
       + เพิ่มหมายเหตุ
     </button>

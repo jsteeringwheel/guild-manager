@@ -98,6 +98,21 @@ html {
   font-size: 18px;
 }
 
+/* มือถือ: ย่อ root font + ปุ่มกระชับ ให้ทุก grid/ปุ่มพอดีจอเล็ก */
+@media (max-width: 640px) {
+  html {
+    font-size: 15.5px;
+  }
+  .btn-pixel {
+    padding: 8px 12px;
+    border-radius: 10px;
+    gap: 6px;
+    box-shadow:
+      0 3px 0 0 var(--orange-deep),
+      0 4px 10px rgba(0, 0, 0, 0.28);
+  }
+}
+
 body {
   margin: 0;
   /* light: ภาพพื้นหลัง + scrim สว่าง ให้พาเนลเด่น/อ่านง่าย */

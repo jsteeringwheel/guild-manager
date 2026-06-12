@@ -237,16 +237,17 @@ export async function setPartyNote(
   return parse<{ ok: boolean }>(res);
 }
 
-// บันทึกการจัดสมาชิกทั้งกิจกรรมทีเดียว (จาก draft)
+// บันทึกการจัดสมาชิก + หมายเหตุปาร์ตี้ ทั้งกิจกรรมทีเดียว (จาก draft)
 export async function setSignups(
   guildId: string,
   activityId: string,
   slots: { partyNo: number; slotNo: number; memberId: string }[],
+  notes: Record<string, string>,
 ) {
   const res = await apiFetch(`/api/activities/${activityId}/signups`, {
     method: "PUT",
     headers: manageHeaders(guildId),
-    body: JSON.stringify({ slots }),
+    body: JSON.stringify({ slots, notes }),
   });
   return parse<{ ok: boolean; count: number }>(res);
 }
