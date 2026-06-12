@@ -12,6 +12,17 @@ export const BOSSES = [
   "Azazelle",
 ] as const;
 
+// ไอคอนรูปบอส (โชว์หน้าชื่อใน tag) — ใส่เพิ่มได้ที่นี่
+export const BOSS_ICON: Record<string, string> = {
+  Damien: "/boss/damien.png",
+  Lucid: "/boss/lucid.png",
+  Gloom: "/boss/gloom.png",
+  Archon: "/boss/archon.png",
+  Will: "/boss/will.png",
+  "Verus Hilla": "/boss/verus-hilla.png",
+  Azazelle: "/boss/azazelle.png",
+};
+
 // ไอคอน 8-bit ให้เลือกตอนสร้างห้อง
 export const EMBLEMS = [
   "⚔️",

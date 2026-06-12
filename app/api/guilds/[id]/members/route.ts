@@ -43,8 +43,8 @@ export async function POST(
   return NextResponse.json({ ok: true, count: names.length }, { status: 201 });
 }
 
-// PATCH /api/guilds/[id]/members — แก้ชื่อสมาชิกหลายคนพร้อมกัน (หัวกิลด์/admin)
-// body: { updates: { id, ign }[] }
+// PATCH /api/guilds/[id]/members — แก้ชื่อ + จัดลำดับสมาชิก (หัวกิลด์/admin)
+// body: { updates?: { id, ign }[], order?: string[] }
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -56,33 +56,42 @@ export async function PATCH(
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
 
-  let body: { updates?: { id?: string; ign?: string }[] };
+  let body: { updates?: { id?: string; ign?: string }[]; order?: string[] };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "body ไม่ถูกต้อง" }, { status: 400 });
   }
 
-  // clean: id มีจริง, ชื่อไม่ว่าง (cap 20)
+  // clean ชื่อ: id มีจริง, ชื่อไม่ว่าง (cap 20)
   const valid: { id: string; ign: string }[] = [];
   for (const u of Array.isArray(body.updates) ? body.updates : []) {
     const mid = String(u?.id ?? "");
     const ign = String(u?.ign ?? "").trim().slice(0, 20);
     if (mid && ign) valid.push({ id: mid, ign });
   }
-  if (valid.length === 0) {
-    return NextResponse.json({ ok: true, count: 0 });
-  }
 
-  // อัปเดตเฉพาะสมาชิกที่อยู่ในกิลด์นี้จริง
-  await prisma.$transaction(
-    valid.map((u) =>
+  // ลำดับ: ตั้ง sortOrder = index ตามที่ส่งมา
+  const order = (Array.isArray(body.order) ? body.order : []).filter(
+    (x) => typeof x === "string",
+  );
+
+  const ops = [
+    ...valid.map((u) =>
       prisma.member.updateMany({
         where: { id: u.id, guildId: id },
         data: { ign: u.ign },
       }),
     ),
-  );
+    ...order.map((mid, index) =>
+      prisma.member.updateMany({
+        where: { id: mid, guildId: id },
+        data: { sortOrder: index },
+      }),
+    ),
+  ];
+
+  if (ops.length > 0) await prisma.$transaction(ops);
 
   return NextResponse.json({ ok: true, count: valid.length });
 }

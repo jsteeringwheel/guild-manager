@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useMemo, useState } from "react";
 import {
@@ -8,7 +9,7 @@ import {
   reorderActivities,
   setSignups,
 } from "@/lib/api";
-import { BOSSES } from "@/lib/game";
+import { BOSSES, BOSS_ICON } from "@/lib/game";
 import type { GuildDetail, PublicActivity } from "@/lib/serialize";
 import { currentWeekKey, formatWeekLabel } from "@/lib/week";
 import { ConfirmModal } from "./ConfirmModal";
@@ -288,21 +289,29 @@ function ActivityCard({
   function notesFromActivity() {
     return new Map<string, string>(Object.entries(activity.partyNotes));
   }
+  function clearedFromActivity() {
+    return new Set<number>(activity.clearedParties);
+  }
 
-  // ลายเซ็นของ prop (signups + notes) — ตรวจว่ามี refetch จากภายนอกไหม
+  // ลายเซ็นของ prop (signups + notes + cleared) — ตรวจว่ามี refetch จากภายนอกไหม
   const serverSig =
     activity.signups
       .map((s) => `${s.partyNo}:${s.slotNo}=${s.memberId}`)
       .sort()
       .join("|") +
     "||" +
-    JSON.stringify(activity.partyNotes);
+    JSON.stringify(activity.partyNotes) +
+    "||" +
+    JSON.stringify([...activity.clearedParties].sort());
 
   const [draft, setDraft] = useState<Map<string, string>>(mapFromSignups);
   const [baseline, setBaseline] = useState<Map<string, string>>(mapFromSignups); // ช่องที่บันทึกล่าสุด
   const [noteDraft, setNoteDraft] = useState<Map<string, string>>(notesFromActivity);
   const [noteBaseline, setNoteBaseline] =
     useState<Map<string, string>>(notesFromActivity);
+  const [clearedDraft, setClearedDraft] = useState<Set<number>>(clearedFromActivity);
+  const [clearedBaseline, setClearedBaseline] =
+    useState<Set<number>>(clearedFromActivity);
   const [lastPropSig, setLastPropSig] = useState(serverSig);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -316,6 +325,9 @@ function ActivityCard({
     const nm = notesFromActivity();
     setNoteBaseline(nm);
     setNoteDraft(nm);
+    const cl = clearedFromActivity();
+    setClearedBaseline(cl);
+    setClearedDraft(cl);
   }
 
   // แก้หมายเหตุปาร์ตี้ใน draft (ว่าง = ลบ)
@@ -328,11 +340,24 @@ function ActivityCard({
     });
   }
 
-  // มีการเปลี่ยนแปลงที่ยังไม่บันทึก? (ช่อง หรือ หมายเหตุ)
+  // toggle เคลียร์แล้วของปาร์ตี้ (draft)
+  function toggleCleared(partyNo: number) {
+    setClearedDraft((s) => {
+      const n = new Set(s);
+      if (n.has(partyNo)) n.delete(partyNo);
+      else n.add(partyNo);
+      return n;
+    });
+  }
+
+  // มีการเปลี่ยนแปลงที่ยังไม่บันทึก? (ช่อง / หมายเหตุ / เคลียร์)
   const sigOf = (m: Map<string, string>) =>
     [...m.entries()].map(([k, v]) => `${k}=${v.trim()}`).sort().join("|");
+  const setSig = (s: Set<number>) => [...s].sort().join(",");
   const dirty =
-    sigOf(draft) !== sigOf(baseline) || sigOf(noteDraft) !== sigOf(noteBaseline);
+    sigOf(draft) !== sigOf(baseline) ||
+    sigOf(noteDraft) !== sigOf(noteBaseline) ||
+    setSig(clearedDraft) !== setSig(clearedBaseline);
 
   // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=เปลี่ยนคน)
   function handleSlot(partyNo: number, slotNo: number) {
@@ -366,10 +391,11 @@ function ActivityCard({
         return { partyNo: Number(p), slotNo: Number(s), memberId };
       });
       const notesObj = Object.fromEntries(noteDraft);
-      await setSignups(guild.id, activity.id, slots, notesObj);
+      await setSignups(guild.id, activity.id, slots, notesObj, [...clearedDraft]);
       // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
       setBaseline(new Map(draft));
       setNoteBaseline(new Map(noteDraft));
+      setClearedBaseline(new Set(clearedDraft));
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
     } finally {
@@ -381,6 +407,7 @@ function ActivityCard({
     setSaveError("");
     setDraft(new Map(baseline));
     setNoteDraft(new Map(noteBaseline));
+    setClearedDraft(new Set(clearedBaseline));
   }
 
   const [editOpen, setEditOpen] = useState(false);
@@ -531,13 +558,33 @@ function ActivityCard({
       >
         {Array.from({ length: activity.partyCount }, (_, p) => {
           const partyNo = p + 1;
+          const isCleared = clearedDraft.has(partyNo);
           return (
-            <div key={partyNo} className="panel-inset p-2">
+            <div
+              key={partyNo}
+              className="panel-inset p-2"
+              style={
+                isCleared
+                  ? {
+                      borderColor: "var(--green)",
+                      boxShadow: "inset 0 0 0 2px var(--green)",
+                    }
+                  : undefined
+              }
+            >
               <div
                 className="mb-2 text-center font-display text-ink-soft"
                 style={{ fontSize: 15, fontWeight: 600 }}
               >
                 ปาร์ตี้ {partyNo}
+                {isCleared && (
+                  <span
+                    className="badge ml-2"
+                    style={{ background: "var(--green)", color: "#fff" }}
+                  >
+                    ✓ เคลียร์แล้ว
+                  </span>
+                )}
               </div>
               <PartyNote
                 value={noteDraft.get(String(partyNo)) ?? ""}
@@ -550,12 +597,40 @@ function ActivityCard({
                     <span
                       key={b}
                       className="badge"
-                      style={{ background: "var(--red)", color: "#fff" }}
+                      style={{
+                        background: "var(--red)",
+                        color: "#fff",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
                     >
+                      {BOSS_ICON[b] && (
+                        <img
+                          src={BOSS_ICON[b]}
+                          alt=""
+                          style={{
+                            width: 20,
+                            height: 20,
+                            borderRadius: 5,
+                            objectFit: "cover",
+                            objectPosition: "top",
+                          }}
+                        />
+                      )}
                       {b}
                     </span>
                   ))}
                 </div>
+              )}
+              {canManage && (
+                <button
+                  className={`btn-pixel mb-2 w-full ${isCleared ? "btn-ghost" : "btn-green"}`}
+                  style={{ padding: "5px 10px", fontSize: "0.85rem" }}
+                  onClick={() => toggleCleared(partyNo)}
+                >
+                  {isCleared ? "↺ ยกเลิกเคลียร์" : "✓ ยืนยันเคลียร์"}
+                </button>
               )}
               <div className="flex flex-col gap-1">
                 {Array.from({ length: activity.partySize }, (_, s) => {

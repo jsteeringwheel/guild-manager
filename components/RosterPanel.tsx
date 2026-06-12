@@ -28,18 +28,34 @@ export function RosterPanel({
   const [kicking, setKicking] = useState(false);
   const [kickError, setKickError] = useState("");
 
-  // ── โหมดแก้ชื่อสมาชิก (draft หลายคน บันทึกทีเดียว) ──
+  // ── โหมดแก้ชื่อ + จัดลำดับสมาชิก (draft หลายคน บันทึกทีเดียว) ──
   const [editMode, setEditMode] = useState(false);
   const [nameDraft, setNameDraft] = useState<Record<string, string>>({});
+  const [orderDraft, setOrderDraft] = useState<string[]>([]); // ลำดับ id
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [savingNames, setSavingNames] = useState(false);
   const [nameError, setNameError] = useState("");
+
+  const byId = new Map(guild.members.map((m) => [m.id, m]));
 
   function enterEdit() {
     setNameError("");
     setAdding(false);
     setNameDraft(Object.fromEntries(guild.members.map((m) => [m.id, m.ign])));
+    setOrderDraft(guild.members.map((m) => m.id));
     setEditMode(true);
   }
+
+  // ลากสลับตำแหน่งใน orderDraft
+  function swapOrder(i: number, j: number) {
+    if (i === j) return;
+    setOrderDraft((a) => {
+      const n = [...a];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  }
+
   // สมาชิกที่ชื่อถูกแก้ (ไม่ว่าง และต่างจากเดิม)
   const nameUpdates = guild.members
     .filter((m) => {
@@ -47,16 +63,25 @@ export function RosterPanel({
       return v && v !== m.ign;
     })
     .map((m) => ({ id: m.id, ign: nameDraft[m.id].trim() }));
+  const orderChanged =
+    orderDraft.join(",") !== guild.members.map((m) => m.id).join(",");
+
+  // รายชื่อที่แสดง — โหมดแก้ไขใช้ลำดับ draft, ปกติใช้ลำดับจาก server
+  const displayMembers = editMode
+    ? orderDraft
+        .map((id) => byId.get(id))
+        .filter((m): m is (typeof guild.members)[number] => !!m)
+    : guild.members;
 
   async function saveNames() {
-    if (nameUpdates.length === 0) {
+    if (nameUpdates.length === 0 && !orderChanged) {
       setEditMode(false);
       return;
     }
     setSavingNames(true);
     setNameError("");
     try {
-      await renameMembers(guild.id, nameUpdates);
+      await renameMembers(guild.id, nameUpdates, orderChanged ? orderDraft : []);
       setEditMode(false);
       onChanged();
     } catch (e) {
@@ -150,7 +175,7 @@ export function RosterPanel({
           style={{ borderColor: "var(--orange)" }}
         >
           <span className="text-ink" style={{ fontSize: 15 }}>
-            ✏️ แก้ชื่อสมาชิก — กดบันทึกเมื่อเสร็จ
+            ✏️ แก้ชื่อ · 🖐 ลากสลับตำแหน่งได้ — กดบันทึกเมื่อเสร็จ
           </span>
           {nameError && (
             <span className="text-red" style={{ fontSize: 14 }}>
@@ -165,8 +190,8 @@ export function RosterPanel({
           >
             {savingNames
               ? "กำลังบันทึก..."
-              : nameUpdates.length > 0
-                ? `💾 บันทึก ${nameUpdates.length} ชื่อ`
+              : nameUpdates.length > 0 || orderChanged
+                ? "💾 บันทึก"
                 : "เสร็จ"}
           </button>
         </div>
@@ -248,13 +273,37 @@ export function RosterPanel({
       )}
 
       <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {guild.members.map((m) => {
+        {displayMembers.map((m, i) => {
           return (
             <li
               key={m.id}
               className="slot"
-              style={{ borderStyle: "solid" }}
+              style={{
+                borderStyle: "solid",
+                ...(editMode && dragIdx === i
+                  ? { borderColor: "var(--orange)" }
+                  : null),
+              }}
+              onDragOver={(e) => editMode && e.preventDefault()}
+              onDrop={(e) => {
+                if (!editMode || dragIdx === null) return;
+                e.preventDefault();
+                swapOrder(dragIdx, i);
+                setDragIdx(null);
+              }}
             >
+              {editMode && (
+                <span
+                  className="text-ink-soft"
+                  style={{ fontSize: 16, cursor: "grab" }}
+                  title="ลากเพื่อสลับตำแหน่ง"
+                  draggable
+                  onDragStart={() => setDragIdx(i)}
+                  onDragEnd={() => setDragIdx(null)}
+                >
+                  ⠿
+                </span>
+              )}
               {m.role === "leader" ? (
                 <span style={{ fontSize: 18 }}>👑</span>
               ) : (

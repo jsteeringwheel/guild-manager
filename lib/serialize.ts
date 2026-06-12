@@ -30,6 +30,7 @@ export type PublicActivity = {
   weekStart: string; // ISO ของวันพฤหัสเริ่มสัปดาห์ (รอบบอส)
   updatedAt: string; // ISO เวลาแก้ไขล่าสุด
   partyNotes: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
+  clearedParties: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว เช่น [1, 3]
   signups: {
     memberId: string;
     ign: string;
@@ -70,6 +71,20 @@ function parsePartyNotes(raw: string | null): Record<string, string> {
   return {};
 }
 
+// แปลง JSON array ของปาร์ตี้ที่เคลียร์แล้ว → number[]
+function parseClearedParties(raw: string | null): number[] {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      return [...new Set(arr.map(Number).filter((n) => Number.isInteger(n) && n >= 1))];
+    }
+  } catch {
+    // ใช้ค่าว่าง
+  }
+  return [];
+}
+
 export function toGuildDetail(
   guild: Guild & {
     members: Member[];
@@ -102,6 +117,7 @@ export function toGuildDetail(
       weekStart: (a.weekStart ?? getWeekStart(a.createdAt)).toISOString(),
       updatedAt: a.updatedAt.toISOString(),
       partyNotes: parsePartyNotes(a.partyNotes),
+      clearedParties: parseClearedParties(a.clearedParties),
       signups: a.signups.map((s) => ({
         memberId: s.memberId,
         ign: s.member.ign,

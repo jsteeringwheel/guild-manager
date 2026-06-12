@@ -102,15 +102,16 @@ export async function addMembers(guildId: string, igns: string[]) {
   return parse<{ ok: boolean; count: number }>(res);
 }
 
-// แก้ชื่อสมาชิกหลายคนพร้อมกัน
+// แก้ชื่อ + จัดลำดับสมาชิก พร้อมกัน
 export async function renameMembers(
   guildId: string,
   updates: { id: string; ign: string }[],
+  order: string[] = [],
 ) {
   const res = await apiFetch(`/api/guilds/${guildId}/members`, {
     method: "PATCH",
     headers: manageHeaders(guildId),
-    body: JSON.stringify({ updates }),
+    body: JSON.stringify({ updates, order }),
   });
   return parse<{ ok: boolean; count: number }>(res);
 }
@@ -256,11 +257,12 @@ export async function setSignups(
   activityId: string,
   slots: { partyNo: number; slotNo: number; memberId: string }[],
   notes: Record<string, string>,
+  cleared: number[],
 ) {
   const res = await apiFetch(`/api/activities/${activityId}/signups`, {
     method: "PUT",
     headers: manageHeaders(guildId),
-    body: JSON.stringify({ slots, notes }),
+    body: JSON.stringify({ slots, notes, cleared }),
   });
   return parse<{ ok: boolean; count: number }>(res);
 }

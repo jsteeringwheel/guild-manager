@@ -42,6 +42,7 @@ export async function PUT(
   let body: {
     slots?: { partyNo?: number; slotNo?: number; memberId?: string }[];
     notes?: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
+    cleared?: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว
   };
   try {
     body = await request.json();
@@ -93,10 +94,25 @@ export async function PUT(
   }
   const partyNotes = Object.keys(notes).length ? JSON.stringify(notes) : null;
 
+  // clean ปาร์ตี้ที่เคลียร์แล้ว (ในขอบเขต)
+  const clearedSet = new Set<number>();
+  for (const n of Array.isArray(body.cleared) ? body.cleared : []) {
+    const pn = Number(n);
+    if (Number.isInteger(pn) && pn >= 1 && pn <= activity.partyCount) {
+      clearedSet.add(pn);
+    }
+  }
+  const clearedParties = clearedSet.size
+    ? JSON.stringify([...clearedSet])
+    : null;
+
   await prisma.$transaction([
     prisma.signup.deleteMany({ where: { activityId: id } }),
     ...(data.length ? [prisma.signup.createMany({ data })] : []),
-    prisma.activity.update({ where: { id }, data: { partyNotes } }),
+    prisma.activity.update({
+      where: { id },
+      data: { partyNotes, clearedParties },
+    }),
   ]);
 
   return NextResponse.json({ ok: true, count: data.length });
