@@ -1,8 +1,11 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
 import { useState } from "react";
 import { addMembers, removeMember, renameMembers } from "@/lib/api";
+import { BOSSES, BOSS_ICON } from "@/lib/game";
 import type { GuildDetail } from "@/lib/serialize";
+import { BossTags } from "./BossTags";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 
@@ -28,9 +31,10 @@ export function RosterPanel({
   const [kicking, setKicking] = useState(false);
   const [kickError, setKickError] = useState("");
 
-  // ── โหมดแก้ชื่อ + จัดลำดับสมาชิก (draft หลายคน บันทึกทีเดียว) ──
+  // ── โหมดแก้ชื่อ/บอส + จัดลำดับสมาชิก (draft หลายคน บันทึกทีเดียว) ──
   const [editMode, setEditMode] = useState(false);
   const [nameDraft, setNameDraft] = useState<Record<string, string>>({});
+  const [bossDraft, setBossDraft] = useState<Record<string, string[]>>({});
   const [orderDraft, setOrderDraft] = useState<string[]>([]); // ลำดับ id
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [savingNames, setSavingNames] = useState(false);
@@ -42,6 +46,9 @@ export function RosterPanel({
     setNameError("");
     setAdding(false);
     setNameDraft(Object.fromEntries(guild.members.map((m) => [m.id, m.ign])));
+    setBossDraft(
+      Object.fromEntries(guild.members.map((m) => [m.id, [...m.bosses]])),
+    );
     setOrderDraft(guild.members.map((m) => m.id));
     setEditMode(true);
   }
@@ -56,13 +63,32 @@ export function RosterPanel({
     });
   }
 
-  // สมาชิกที่ชื่อถูกแก้ (ไม่ว่าง และต่างจากเดิม)
-  const nameUpdates = guild.members
+  // toggle บอสของสมาชิกใน draft
+  function toggleBoss(memberId: string, boss: string) {
+    setBossDraft((d) => {
+      const cur = d[memberId] ?? [];
+      const next = cur.includes(boss)
+        ? cur.filter((b) => b !== boss)
+        : [...cur, boss];
+      return { ...d, [memberId]: next };
+    });
+  }
+
+  // สมาชิกที่ชื่อ หรือ บอส ถูกแก้ → ส่งทั้ง ign + bosses
+  const memberUpdates = guild.members
     .filter((m) => {
-      const v = (nameDraft[m.id] ?? "").trim();
-      return v && v !== m.ign;
+      const name = (nameDraft[m.id] ?? "").trim();
+      const nameChanged = name !== "" && name !== m.ign;
+      const bossChanged =
+        (bossDraft[m.id] ?? []).slice().sort().join(",") !==
+        [...m.bosses].sort().join(",");
+      return nameChanged || bossChanged;
     })
-    .map((m) => ({ id: m.id, ign: nameDraft[m.id].trim() }));
+    .map((m) => ({
+      id: m.id,
+      ign: (nameDraft[m.id] ?? "").trim() || m.ign,
+      bosses: bossDraft[m.id] ?? [],
+    }));
   const orderChanged =
     orderDraft.join(",") !== guild.members.map((m) => m.id).join(",");
 
@@ -74,14 +100,18 @@ export function RosterPanel({
     : guild.members;
 
   async function saveNames() {
-    if (nameUpdates.length === 0 && !orderChanged) {
+    if (memberUpdates.length === 0 && !orderChanged) {
       setEditMode(false);
       return;
     }
     setSavingNames(true);
     setNameError("");
     try {
-      await renameMembers(guild.id, nameUpdates, orderChanged ? orderDraft : []);
+      await renameMembers(
+        guild.id,
+        memberUpdates,
+        orderChanged ? orderDraft : [],
+      );
       setEditMode(false);
       onChanged();
     } catch (e) {
@@ -190,7 +220,7 @@ export function RosterPanel({
           >
             {savingNames
               ? "กำลังบันทึก..."
-              : nameUpdates.length > 0 || orderChanged
+              : memberUpdates.length > 0 || orderChanged
                 ? "💾 บันทึก"
                 : "เสร็จ"}
           </button>
@@ -279,6 +309,9 @@ export function RosterPanel({
               key={m.id}
               className="slot"
               style={{
+                flexDirection: "column",
+                alignItems: "stretch",
+                gap: 5,
                 borderStyle: "solid",
                 ...(editMode && dragIdx === i
                   ? { borderColor: "var(--orange)" }
@@ -292,62 +325,115 @@ export function RosterPanel({
                 setDragIdx(null);
               }}
             >
-              {editMode && (
-                <span
-                  className="text-ink-soft"
-                  style={{ fontSize: 16, cursor: "grab" }}
-                  title="ลากเพื่อสลับตำแหน่ง"
-                  draggable
-                  onDragStart={() => setDragIdx(i)}
-                  onDragEnd={() => setDragIdx(null)}
-                >
-                  ⠿
-                </span>
-              )}
-              {m.role === "leader" ? (
-                <span style={{ fontSize: 18 }}>👑</span>
-              ) : (
-                <Mushroom size={22} />
-              )}
+              {/* แถวบน: handle + ไอคอน + ชื่อ + เตะ */}
+              <div className="flex min-w-0 items-center gap-2">
+                {editMode && (
+                  <span
+                    className="text-ink-soft"
+                    style={{ fontSize: 16, cursor: "grab" }}
+                    title="ลากเพื่อสลับตำแหน่ง"
+                    draggable
+                    onDragStart={() => setDragIdx(i)}
+                    onDragEnd={() => setDragIdx(null)}
+                  >
+                    ⠿
+                  </span>
+                )}
+                {m.role === "leader" ? (
+                  <span style={{ fontSize: 18 }}>👑</span>
+                ) : (
+                  <Mushroom size={22} />
+                )}
+                {editMode ? (
+                  <input
+                    className="input-pixel"
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 17,
+                      padding: "3px 8px",
+                    }}
+                    value={nameDraft[m.id] ?? m.ign}
+                    maxLength={20}
+                    onChange={(e) =>
+                      setNameDraft((d) => ({ ...d, [m.id]: e.target.value }))
+                    }
+                  />
+                ) : (
+                  <span
+                    className="min-w-0 flex-1 truncate"
+                    style={{ fontSize: 19 }}
+                  >
+                    {m.ign}
+                  </span>
+                )}
+                {!editMode && canManage && m.role !== "leader" && (
+                  <button
+                    className="badge"
+                    style={{
+                      cursor: "pointer",
+                      background: "var(--red)",
+                      color: "#fff",
+                    }}
+                    onClick={() => {
+                      setKickError("");
+                      setKickTarget({ id: m.id, ign: m.ign });
+                    }}
+                    title="เตะออก"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* แถวล่าง: บอสของสมาชิก (โหมดแก้ไข = กดเลือกบอส) */}
               {editMode ? (
-                <input
-                  className="input-pixel"
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    fontSize: 17,
-                    padding: "3px 8px",
-                  }}
-                  value={nameDraft[m.id] ?? m.ign}
-                  maxLength={20}
-                  onChange={(e) =>
-                    setNameDraft((d) => ({ ...d, [m.id]: e.target.value }))
-                  }
-                />
+                <div className="flex flex-wrap gap-1 pl-1">
+                  {BOSSES.map((b) => {
+                    const on = (bossDraft[m.id] ?? []).includes(b);
+                    return (
+                      <button
+                        key={b}
+                        type="button"
+                        title={b}
+                        onClick={() => toggleBoss(m.id, b)}
+                        style={{
+                          padding: 0,
+                          border: "none",
+                          background: "none",
+                          cursor: "pointer",
+                          lineHeight: 0,
+                          opacity: on ? 1 : 0.3,
+                        }}
+                      >
+                        {BOSS_ICON[b] ? (
+                          <img
+                            src={BOSS_ICON[b]}
+                            alt={b}
+                            style={{
+                              width: 26,
+                              height: 26,
+                              borderRadius: 6,
+                              objectFit: "cover",
+                              objectPosition: "top",
+                              outline: on ? "2px solid var(--orange)" : "none",
+                            }}
+                          />
+                        ) : (
+                          <span className="badge" style={{ fontSize: 11 }}>
+                            {b}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               ) : (
-                <span
-                  className="min-w-0 flex-1 truncate"
-                  style={{ fontSize: 19 }}
-                >
-                  {m.ign}
-                </span>
-              )}
-              {!editMode && canManage && m.role !== "leader" && (
-                <button
-                  className="badge"
-                  style={{
-                    cursor: "pointer",
-                    background: "var(--red)",
-                    color: "#fff",
-                  }}
-                  onClick={() => {
-                    setKickError("");
-                    setKickTarget({ id: m.id, ign: m.ign });
-                  }}
-                  title="เตะออก"
-                >
-                  ✕
-                </button>
+                m.bosses.length > 0 && (
+                  <div className="pl-1">
+                    <BossTags bosses={m.bosses} size={18} />
+                  </div>
+                )
               )}
             </li>
           );

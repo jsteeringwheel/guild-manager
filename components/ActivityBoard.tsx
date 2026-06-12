@@ -12,6 +12,7 @@ import {
 import { BOSSES, BOSS_ICON } from "@/lib/game";
 import type { GuildDetail, PublicActivity } from "@/lib/serialize";
 import { currentWeekKey, formatWeekLabel } from "@/lib/week";
+import { BossTags } from "./BossTags";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 import { EditActivityModal } from "./EditActivityModal";
@@ -429,9 +430,14 @@ function ActivityCard({
     }
   }
 
-  // กันเลือกซ้ำในกิจกรรมเดียวกัน — ตัดคนที่อยู่ใน draft ออกจากตัวเลือก
+  // ตัวเลือกสมาชิก: ตัดคนที่อยู่ใน draft (กันซ้ำ) + ต้องมี boss tag ตรงกับกิจกรรม
   const assignedInDraft = new Set(draft.values());
-  const pickList = guild.members.filter((m) => !assignedInDraft.has(m.id));
+  const pickList = guild.members.filter(
+    (m) =>
+      !assignedInDraft.has(m.id) &&
+      (activity.bosses.length === 0 ||
+        m.bosses.some((b) => activity.bosses.includes(b))),
+  );
   const [pickQuery, setPickQuery] = useState("");
   const pickQ = pickQuery.trim().toLowerCase();
   const shownPick = pickQ
@@ -566,8 +572,9 @@ function ActivityCard({
               style={
                 isCleared
                   ? {
-                      borderColor: "var(--green)",
-                      boxShadow: "inset 0 0 0 2px var(--green)",
+                      // เคลียร์แล้ว = โทนเทาเหมือนล็อค
+                      filter: "grayscale(0.92)",
+                      opacity: 0.7,
                     }
                   : undefined
               }
@@ -785,7 +792,10 @@ function ActivityCard({
                         ) : (
                           <Mushroom size={20} />
                         )}
-                        <span style={{ fontSize: 18 }}>{m.ign}</span>
+                        <span className="min-w-0 flex-1" style={{ fontSize: 18 }}>
+                          {m.ign}
+                        </span>
+                        <BossTags bosses={m.bosses} size={18} />
                       </li>
                     ))}
                   </ul>

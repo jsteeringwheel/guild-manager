@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeManage } from "@/lib/auth";
-import { ROLES } from "@/lib/game";
+import { BOSSES, ROLES } from "@/lib/game";
 
 // POST /api/guilds/[id]/members — เพิ่มสมาชิก (หัวกิลด์/admin)
 export async function POST(
@@ -43,8 +43,8 @@ export async function POST(
   return NextResponse.json({ ok: true, count: names.length }, { status: 201 });
 }
 
-// PATCH /api/guilds/[id]/members — แก้ชื่อ + จัดลำดับสมาชิก (หัวกิลด์/admin)
-// body: { updates?: { id, ign }[], order?: string[] }
+// PATCH /api/guilds/[id]/members — แก้ชื่อ + บอส + จัดลำดับสมาชิก (หัวกิลด์/admin)
+// body: { updates?: { id, ign?, bosses? }[], order?: string[] }
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -56,19 +56,32 @@ export async function PATCH(
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
 
-  let body: { updates?: { id?: string; ign?: string }[]; order?: string[] };
+  let body: {
+    updates?: { id?: string; ign?: string; bosses?: string[] }[];
+    order?: string[];
+  };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "body ไม่ถูกต้อง" }, { status: 400 });
   }
 
-  // clean ชื่อ: id มีจริง, ชื่อไม่ว่าง (cap 20)
-  const valid: { id: string; ign: string }[] = [];
+  // clean แต่ละคน: อัปเดต ign และ/หรือ bosses ตามที่ส่งมา
+  const valid: { id: string; data: { ign?: string; bosses?: string | null } }[] =
+    [];
   for (const u of Array.isArray(body.updates) ? body.updates : []) {
     const mid = String(u?.id ?? "");
-    const ign = String(u?.ign ?? "").trim().slice(0, 20);
-    if (mid && ign) valid.push({ id: mid, ign });
+    if (!mid) continue;
+    const data: { ign?: string; bosses?: string | null } = {};
+    if (typeof u?.ign === "string") {
+      const ign = u.ign.trim().slice(0, 20);
+      if (ign) data.ign = ign;
+    }
+    if (Array.isArray(u?.bosses)) {
+      const list = u.bosses.filter((b) => (BOSSES as readonly string[]).includes(b));
+      data.bosses = list.length ? [...new Set(list)].join(",") : null;
+    }
+    if (Object.keys(data).length) valid.push({ id: mid, data });
   }
 
   // ลำดับ: ตั้ง sortOrder = index ตามที่ส่งมา
@@ -80,7 +93,7 @@ export async function PATCH(
     ...valid.map((u) =>
       prisma.member.updateMany({
         where: { id: u.id, guildId: id },
-        data: { ign: u.ign },
+        data: u.data,
       }),
     ),
     ...order.map((mid, index) =>

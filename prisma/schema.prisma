@@ -38,6 +38,7 @@ model Member {
   job       String? // อาชีพ/คลาส
   level     Int      @default(1)
   role      String   @default("member") // "leader" | "member"
+  bosses    String? // บอสที่สมาชิกลง — comma-separated เช่น "Damien,Lucid"
   sortOrder Int      @default(0) // ลำดับการแสดงในรายชื่อ (น้อย = ขึ้นก่อน)
   createdAt DateTime @default(now())
 

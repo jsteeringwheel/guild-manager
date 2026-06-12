@@ -18,6 +18,7 @@ export type PublicMember = {
   id: string;
   ign: string;
   role: string;
+  bosses: string[]; // บอสที่สมาชิกลง
 };
 
 export type PublicActivity = {
@@ -101,6 +102,12 @@ export function toGuildDetail(
       id: m.id,
       ign: m.ign,
       role: m.role,
+      bosses: m.bosses
+        ? m.bosses
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
     })),
     activities: guild.activities.map((a) => ({
       id: a.id,

@@ -102,10 +102,10 @@ export async function addMembers(guildId: string, igns: string[]) {
   return parse<{ ok: boolean; count: number }>(res);
 }
 
-// แก้ชื่อ + จัดลำดับสมาชิก พร้อมกัน
+// แก้ชื่อ/บอส + จัดลำดับสมาชิก พร้อมกัน
 export async function renameMembers(
   guildId: string,
-  updates: { id: string; ign: string }[],
+  updates: { id: string; ign?: string; bosses?: string[] }[],
   order: string[] = [],
 ) {
   const res = await apiFetch(`/api/guilds/${guildId}/members`, {
