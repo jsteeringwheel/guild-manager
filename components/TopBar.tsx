@@ -30,10 +30,13 @@ export function TopBar() {
 
   return (
     <header className="border-b-[3px] border-wood bg-paper">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3 sm:gap-3">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-3">
         <Link href="/" className="flex items-center gap-2 no-underline">
           <Mushroom size={30} />
-          <span className="font-display text-orange" style={{ fontSize: 18 }}>
+          <span
+            className="hidden font-display text-orange sm:inline"
+            style={{ fontSize: 18 }}
+          >
             GUILD MANAGER
           </span>
         </Link>
@@ -45,7 +48,7 @@ export function TopBar() {
           Maplestory M
         </span>
 
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
           <button
             className="btn-pixel btn-ghost"
             style={{ padding: "8px 12px" }}
@@ -58,13 +61,17 @@ export function TopBar() {
 
           {mounted && identity.isAdmin && (
             <span className="badge" style={{ background: "#ef476f" }}>
-              ★ ADMIN
+              ★<span className="hidden sm:inline"> ADMIN</span>
             </span>
           )}
 
           {hasSession && (
-            <button className="btn-pixel btn-red" onClick={logout}>
-              🚪 ออกจากระบบ
+            <button
+              className="btn-pixel btn-red"
+              onClick={logout}
+              title="ออกจากระบบ"
+            >
+              🚪<span className="hidden sm:inline"> ออกจากระบบ</span>
             </button>
           )}
         </div>

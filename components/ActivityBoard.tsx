@@ -484,17 +484,9 @@ function ActivityCard({
           </span>
         )}
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {activity.bosses.map((b) => (
-          <span
-            key={b}
-            className="badge"
-            style={{ background: "var(--red)", color: "#fff" }}
-          >
-            {b}
-          </span>
-        ))}
-      </div>
+      <p className="mb-3 text-ink-soft" style={{ fontSize: 14 }}>
+        แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}
+      </p>
 
       {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
       {canManage && dirty && (
@@ -552,6 +544,19 @@ function ActivityCard({
                 canManage={canManage}
                 onChange={(t) => setNoteAt(partyNo, t)}
               />
+              {activity.bosses.length > 0 && (
+                <div className="mb-2 flex flex-wrap justify-center gap-1">
+                  {activity.bosses.map((b) => (
+                    <span
+                      key={b}
+                      className="badge"
+                      style={{ background: "var(--red)", color: "#fff" }}
+                    >
+                      {b}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-col gap-1">
                 {Array.from({ length: activity.partySize }, (_, s) => {
                   const slotNo = s + 1;
@@ -873,6 +878,21 @@ function CreateActivityForm({
       </div>
     </div>
   );
+}
+
+// วัน + วันที่ + เวลา (เวลาไทย ไม่เอาเดือน/ปี) เช่น "พฤ. 12 · 20:30"
+function formatEdited(iso: string): string {
+  const d = new Date(iso);
+  const tz = "Asia/Bangkok";
+  const day = d.toLocaleDateString("th-TH", { timeZone: tz, weekday: "short" });
+  const date = d.toLocaleDateString("th-TH", { timeZone: tz, day: "numeric" });
+  const time = d.toLocaleTimeString("th-TH", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+  return `${day} ${date} · ${time}`;
 }
 
 function clampInt(raw: string, min: number, max: number): number {

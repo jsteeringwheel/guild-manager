@@ -28,6 +28,7 @@ export type PublicActivity = {
   partySize: number;
   scheduledAt: string | null;
   weekStart: string; // ISO ของวันพฤหัสเริ่มสัปดาห์ (รอบบอส)
+  updatedAt: string; // ISO เวลาแก้ไขล่าสุด
   partyNotes: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
   signups: {
     memberId: string;
@@ -99,6 +100,7 @@ export function toGuildDetail(
       partySize: a.partySize,
       scheduledAt: a.scheduledAt ? a.scheduledAt.toISOString() : null,
       weekStart: (a.weekStart ?? getWeekStart(a.createdAt)).toISOString(),
+      updatedAt: a.updatedAt.toISOString(),
       partyNotes: parsePartyNotes(a.partyNotes),
       signups: a.signups.map((s) => ({
         memberId: s.memberId,

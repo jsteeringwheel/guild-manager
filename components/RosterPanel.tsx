@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { addMembers, removeMember } from "@/lib/api";
+import { addMembers, removeMember, renameMembers } from "@/lib/api";
 import type { GuildDetail } from "@/lib/serialize";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
@@ -27,6 +27,44 @@ export function RosterPanel({
   );
   const [kicking, setKicking] = useState(false);
   const [kickError, setKickError] = useState("");
+
+  // ── โหมดแก้ชื่อสมาชิก (draft หลายคน บันทึกทีเดียว) ──
+  const [editMode, setEditMode] = useState(false);
+  const [nameDraft, setNameDraft] = useState<Record<string, string>>({});
+  const [savingNames, setSavingNames] = useState(false);
+  const [nameError, setNameError] = useState("");
+
+  function enterEdit() {
+    setNameError("");
+    setAdding(false);
+    setNameDraft(Object.fromEntries(guild.members.map((m) => [m.id, m.ign])));
+    setEditMode(true);
+  }
+  // สมาชิกที่ชื่อถูกแก้ (ไม่ว่าง และต่างจากเดิม)
+  const nameUpdates = guild.members
+    .filter((m) => {
+      const v = (nameDraft[m.id] ?? "").trim();
+      return v && v !== m.ign;
+    })
+    .map((m) => ({ id: m.id, ign: nameDraft[m.id].trim() }));
+
+  async function saveNames() {
+    if (nameUpdates.length === 0) {
+      setEditMode(false);
+      return;
+    }
+    setSavingNames(true);
+    setNameError("");
+    try {
+      await renameMembers(guild.id, nameUpdates);
+      setEditMode(false);
+      onChanged();
+    } catch (e) {
+      setNameError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setSavingNames(false);
+    }
+  }
 
   // ตัดช่องว่าง/ชื่อซ้ำ
   const parsedNames = [...new Set(names.map((s) => s.trim()).filter(Boolean))];
@@ -84,14 +122,55 @@ export function RosterPanel({
           สมาชิก ({guild.members.length})
         </h2>
         {canManage && (
-          <button
-            className="btn-pixel btn-green"
-            onClick={() => (adding ? setAdding(false) : openAdd())}
-          >
-            {adding ? "ปิด" : "+ เพิ่ม"}
-          </button>
+          <span className="flex gap-2">
+            {guild.members.length > 0 && (
+              <button
+                className="btn-pixel btn-ghost"
+                onClick={() => (editMode ? setEditMode(false) : enterEdit())}
+              >
+                {editMode ? "ยกเลิก" : "✏️ แก้ชื่อ"}
+              </button>
+            )}
+            {!editMode && (
+              <button
+                className="btn-pixel btn-green"
+                onClick={() => (adding ? setAdding(false) : openAdd())}
+              >
+                {adding ? "ปิด" : "+ เพิ่ม"}
+              </button>
+            )}
+          </span>
         )}
       </div>
+
+      {/* แถบบันทึกตอนแก้ชื่อ */}
+      {editMode && (
+        <div
+          className="panel-inset mb-3 flex flex-wrap items-center gap-2 p-2"
+          style={{ borderColor: "var(--orange)" }}
+        >
+          <span className="text-ink" style={{ fontSize: 15 }}>
+            ✏️ แก้ชื่อสมาชิก — กดบันทึกเมื่อเสร็จ
+          </span>
+          {nameError && (
+            <span className="text-red" style={{ fontSize: 14 }}>
+              ⚠ {nameError}
+            </span>
+          )}
+          <button
+            className="btn-pixel btn-green ml-auto"
+            style={{ padding: "6px 12px", fontSize: "0.9rem" }}
+            disabled={savingNames}
+            onClick={saveNames}
+          >
+            {savingNames
+              ? "กำลังบันทึก..."
+              : nameUpdates.length > 0
+                ? `💾 บันทึก ${nameUpdates.length} ชื่อ`
+                : "เสร็จ"}
+          </button>
+        </div>
+      )}
 
       {canManage && adding && (
         <div className="panel-inset mb-3 p-3">
@@ -181,10 +260,30 @@ export function RosterPanel({
               ) : (
                 <Mushroom size={22} />
               )}
-              <span className="min-w-0 flex-1 truncate" style={{ fontSize: 19 }}>
-                {m.ign}
-              </span>
-              {canManage && m.role !== "leader" && (
+              {editMode ? (
+                <input
+                  className="input-pixel"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: 17,
+                    padding: "3px 8px",
+                  }}
+                  value={nameDraft[m.id] ?? m.ign}
+                  maxLength={20}
+                  onChange={(e) =>
+                    setNameDraft((d) => ({ ...d, [m.id]: e.target.value }))
+                  }
+                />
+              ) : (
+                <span
+                  className="min-w-0 flex-1 truncate"
+                  style={{ fontSize: 19 }}
+                >
+                  {m.ign}
+                </span>
+              )}
+              {!editMode && canManage && m.role !== "leader" && (
                 <button
                   className="badge"
                   style={{

@@ -102,6 +102,19 @@ export async function addMembers(guildId: string, igns: string[]) {
   return parse<{ ok: boolean; count: number }>(res);
 }
 
+// แก้ชื่อสมาชิกหลายคนพร้อมกัน
+export async function renameMembers(
+  guildId: string,
+  updates: { id: string; ign: string }[],
+) {
+  const res = await apiFetch(`/api/guilds/${guildId}/members`, {
+    method: "PATCH",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ updates }),
+  });
+  return parse<{ ok: boolean; count: number }>(res);
+}
+
 export async function removeMember(guildId: string, memberId: string) {
   const res = await apiFetch(`/api/guilds/${guildId}/members/${memberId}`, {
     method: "DELETE",

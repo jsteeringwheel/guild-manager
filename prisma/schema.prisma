@@ -59,6 +59,7 @@ model Activity {
   partyNotes  String? // หมายเหตุต่อปาร์ตี้ — JSON map { "1": "...", "2": "..." }
   sortOrder   Int       @default(0) // ลำดับการแสดงในสัปดาห์ (น้อย = ขึ้นก่อน)
   createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @default(now()) @updatedAt // เวลาแก้ไขล่าสุด
 
   signups Signup[]
 
