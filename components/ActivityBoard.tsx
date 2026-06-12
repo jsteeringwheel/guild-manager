@@ -47,10 +47,15 @@ export function ActivityBoard({
   const [selectedWeek, setSelectedWeek] = useState(curKey);
   // ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง (มีประโยชน์กับผู้ชมหาตัวเองง่าย)
   const [highlightName, setHighlightName] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const memberNames = useMemo(
-    () => [...new Set(guild.members.map((m) => m.ign))],
+    () => [...new Set(guild.members.map((m) => m.ign))].sort(),
     [guild.members],
   );
+  const q = highlightName.trim().toLowerCase();
+  const filteredNames = (
+    q ? memberNames.filter((n) => n.toLowerCase().includes(q)) : memberNames
+  ).slice(0, 50);
   // ถ้าสัปดาห์ที่เลือกหายไป (เช่นรีเฟรช) ให้ fallback เป็นปัจจุบัน
   const activeWeek = weeks.includes(selectedWeek) ? selectedWeek : curKey;
   const isCurrent = activeWeek === curKey;
@@ -96,23 +101,57 @@ export function ActivityBoard({
       {memberNames.length > 0 && (
         <div className="panel flex flex-wrap items-center gap-2 p-3">
           <span style={{ fontSize: 18 }}>🔍</span>
-          <input
-            className="input-pixel"
-            style={{ flex: 1, minWidth: 150 }}
-            list="gm-member-names"
-            placeholder="ค้นหา/เลือกชื่อ — ไฮไลต์ในตาราง"
-            value={highlightName}
-            onChange={(e) => setHighlightName(e.target.value)}
-          />
-          <datalist id="gm-member-names">
-            {memberNames.map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
+          <div className="relative" style={{ flex: 1, minWidth: 150 }}>
+            <input
+              className="input-pixel"
+              style={{ width: "100%" }}
+              placeholder="พิมพ์ชื่อ แล้วคลิกเลือกจากรายชื่อ"
+              value={highlightName}
+              onChange={(e) => {
+                setHighlightName(e.target.value);
+                setSearchOpen(true);
+              }}
+              onFocus={() => setSearchOpen(true)}
+              onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+            />
+            {searchOpen && filteredNames.length > 0 && (
+              <ul
+                className="panel"
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 4px)",
+                  left: 0,
+                  right: 0,
+                  zIndex: 20,
+                  maxHeight: 260,
+                  overflowY: "auto",
+                  padding: 6,
+                }}
+              >
+                {filteredNames.map((n) => (
+                  <li
+                    key={n}
+                    className="slot slot--clickable"
+                    onMouseDown={(e) => {
+                      e.preventDefault(); // กัน blur ปิดก่อนคลิกติด
+                      setHighlightName(n);
+                      setSearchOpen(false);
+                    }}
+                  >
+                    <Mushroom size={18} />
+                    <span style={{ fontSize: 17 }}>{n}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           {highlightName && (
             <button
               className="btn-pixel btn-ghost"
-              onClick={() => setHighlightName("")}
+              onClick={() => {
+                setHighlightName("");
+                setSearchOpen(false);
+              }}
             >
               ✕ ล้าง
             </button>
@@ -125,7 +164,7 @@ export function ActivityBoard({
         <div className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
           เลือกสัปดาห์ (รอบบอส · รีเซ็ตทุกพฤหัส)
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-2">
           {weeks.map((w) => {
             const cur = w === curKey;
             const on = w === activeWeek;
