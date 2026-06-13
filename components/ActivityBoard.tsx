@@ -892,6 +892,30 @@ function ActivityCard({
           );
         })}
       </div>
+
+      {/* คนที่ยังไม่ถูกจัดเข้าปาร์ตี้ (มี boss ตรง) */}
+      {pickList.length > 0 && (
+        <div className="panel-inset mt-3 p-2">
+          <p className="mb-1 text-ink-soft" style={{ fontSize: 14 }}>
+            ยังไม่ถูกจัด ({pickList.length})
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {pickList.map((m) => (
+              <span
+                key={m.id}
+                className="badge"
+                style={{
+                  background: "var(--paper-2)",
+                  color: "var(--ink)",
+                  fontSize: 13,
+                }}
+              >
+                {m.ign}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
         </>
       )}
 
