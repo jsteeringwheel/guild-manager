@@ -40,6 +40,10 @@ export function RosterPanel({
   const [savingNames, setSavingNames] = useState(false);
   const [nameError, setNameError] = useState("");
 
+  // ค้นหา/ไฮไลต์สมาชิก
+  const [search, setSearch] = useState("");
+  const searchQ = search.trim().toLowerCase();
+
   const byId = new Map(guild.members.map((m) => [m.id, m]));
 
   function enterEdit() {
@@ -302,8 +306,30 @@ export function RosterPanel({
         </div>
       )}
 
+      {!editMode && guild.members.length > 0 && (
+        <div className="mb-3 flex items-center gap-2">
+          <span style={{ fontSize: 18 }}>🔍</span>
+          <input
+            className="input-pixel"
+            style={{ flex: 1, minWidth: 0 }}
+            placeholder="ค้นหาชื่อสมาชิก — ไฮไลต์ให้เห็น"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              className="btn-pixel btn-ghost"
+              onClick={() => setSearch("")}
+            >
+              ✕ ล้าง
+            </button>
+          )}
+        </div>
+      )}
+
       <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {displayMembers.map((m, i) => {
+          const hl = !editMode && !!searchQ && m.ign.toLowerCase().includes(searchQ);
           return (
             <li
               key={m.id}
@@ -315,6 +341,13 @@ export function RosterPanel({
                 borderStyle: "solid",
                 ...(editMode && dragIdx === i
                   ? { borderColor: "var(--orange)" }
+                  : null),
+                ...(hl
+                  ? {
+                      background: "var(--gold)",
+                      borderColor: "var(--orange)",
+                      boxShadow: "0 0 0 2px var(--orange)",
+                    }
                   : null),
               }}
               onDragOver={(e) => editMode && e.preventDefault()}
@@ -362,8 +395,13 @@ export function RosterPanel({
                 ) : (
                   <span
                     className="min-w-0 flex-1 truncate"
-                    style={{ fontSize: 19 }}
+                    style={{
+                      fontSize: 19,
+                      color: hl ? "var(--wood)" : undefined,
+                      fontWeight: hl ? 700 : undefined,
+                    }}
                   >
+                    {hl ? "⭐ " : ""}
                     {m.ign}
                   </span>
                 )}

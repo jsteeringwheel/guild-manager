@@ -415,6 +415,7 @@ function ActivityCard({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [collapsed, setCollapsed] = useState(true); // พับเก็บตารางก่อน (กดเปิดดู)
 
   async function doDelete() {
     setDeleting(true);
@@ -470,11 +471,20 @@ function ActivityCard({
 
   return (
     <article className="panel p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span style={{ fontSize: 20 }}>⚔️</span>
-        <h3 className="text-ink">{activity.title}</h3>
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="act-head flex min-w-0 flex-1 cursor-pointer items-center gap-2"
+          onClick={() => setCollapsed((c) => !c)}
+          title={collapsed ? "กดเพื่อเปิดดูรายชื่อ" : "กดเพื่อพับเก็บ"}
+        >
+          <span className="text-ink-soft" style={{ fontSize: 14 }}>
+            {collapsed ? "▶" : "▼"}
+          </span>
+          <span style={{ fontSize: 20 }}>⚔️</span>
+          <h3 className="truncate text-ink">{activity.title}</h3>
+        </div>
         {canManage && (
-          <span className="ml-auto flex gap-2">
+          <span className="flex shrink-0 gap-2">
             {total > 1 && (
               <>
                 <button
@@ -517,10 +527,23 @@ function ActivityCard({
           </span>
         )}
       </div>
-      <p className="mb-3 text-ink-soft" style={{ fontSize: 14 }}>
-        แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}
-      </p>
+      <div
+        className="mb-3 mt-1 flex flex-wrap items-center gap-2 pl-6 text-ink-soft"
+        style={{ fontSize: 14 }}
+      >
+        <BossTags bosses={activity.bosses} size={16} />
+        <span>แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}</span>
+        {collapsed && (
+          <span>
+            · จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
+            {clearedDraft.size > 0 ? ` · เคลียร์ ${clearedDraft.size}` : ""}
+          </span>
+        )}
+      </div>
 
+      {/* เนื้อหา (รายชื่อ) — พับได้ */}
+      {!collapsed && (
+        <>
       {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
       {canManage && dirty && (
         <div
@@ -743,6 +766,8 @@ function ActivityCard({
           );
         })}
       </div>
+        </>
+      )}
 
       {/* ตัวเลือกสมาชิกตอนจัดเข้า slot */}
       {canManage &&
@@ -1022,24 +1047,40 @@ function PartyNote({
         className="mb-2 text-center text-ink-soft"
         style={{ fontSize: 15, lineHeight: 1.3 }}
       >
-        📝 {value}
+        {value}
       </p>
     ) : null;
   }
 
+  // ทำให้ดูออกว่ากดแก้ได้: ขอบประ + ไอคอนดินสอ
   return value ? (
-    <p
-      className="mb-2 cursor-pointer text-center text-ink-soft"
-      style={{ fontSize: 15, lineHeight: 1.3 }}
+    <button
+      className="mb-2 flex w-full cursor-pointer items-center gap-1"
+      style={{
+        fontSize: 15,
+        lineHeight: 1.3,
+        color: "var(--ink)",
+        background: "var(--paper-2)",
+        border: "2px dashed var(--wood-soft)",
+        borderRadius: 8,
+        padding: "3px 8px",
+      }}
       title="คลิกเพื่อแก้หมายเหตุ"
       onClick={() => setEditing(true)}
     >
-      📝 {value}
-    </p>
+      <span className="min-w-0 flex-1 truncate text-center">{value}</span>
+      <span style={{ fontSize: 13, opacity: 0.75 }}>✏️</span>
+    </button>
   ) : (
     <button
-      className="mb-2 block w-full text-center text-ink-soft"
-      style={{ fontSize: 14, opacity: 0.65 }}
+      className="mb-2 block w-full cursor-pointer text-center text-ink-soft"
+      style={{
+        fontSize: 14,
+        background: "transparent",
+        border: "2px dashed var(--wood-soft)",
+        borderRadius: 8,
+        padding: "4px 8px",
+      }}
       onClick={() => setEditing(true)}
     >
       + เพิ่มหมายเหตุ
