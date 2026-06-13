@@ -1,15 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeManage } from "@/lib/auth";
-import { getWeekStart, isCurrentWeek } from "@/lib/week";
-
 async function loadAndAuthorize(activityId: string, headers: Headers) {
   const activity = await prisma.activity.findUnique({
     where: { id: activityId },
     select: {
       guildId: true,
-      weekStart: true,
-      createdAt: true,
       partyCount: true,
       partySize: true,
     },
@@ -19,10 +15,6 @@ async function loadAndAuthorize(activityId: string, headers: Headers) {
   const auth = await authorizeManage(activity.guildId, headers);
   if (!auth.ok) return { error: auth.reason, status: 403 as const };
 
-  const weekStart = activity.weekStart ?? getWeekStart(activity.createdAt);
-  if (!isCurrentWeek(weekStart)) {
-    return { error: "สัปดาห์นี้ผ่านไปแล้ว แก้ไขไม่ได้", status: 403 as const };
-  }
   return { activity };
 }
 

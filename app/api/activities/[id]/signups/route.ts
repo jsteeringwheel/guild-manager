@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeManage } from "@/lib/auth";
-import { getWeekStart, isCurrentWeek } from "@/lib/week";
 
 // PUT /api/activities/[id]/signups
 // แทนที่การจัดสมาชิกทั้งหมดของกิจกรรมในครั้งเดียว (กดบันทึกจาก draft)
@@ -29,14 +28,6 @@ export async function PUT(
   const auth = await authorizeManage(activity.guildId, request.headers);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.reason }, { status: 403 });
-  }
-
-  const weekStart = activity.weekStart ?? getWeekStart(activity.createdAt);
-  if (!isCurrentWeek(weekStart)) {
-    return NextResponse.json(
-      { error: "สัปดาห์นี้ผ่านไปแล้ว แก้ไขไม่ได้ (ดูได้อย่างเดียว)" },
-      { status: 403 },
-    );
   }
 
   let body: {

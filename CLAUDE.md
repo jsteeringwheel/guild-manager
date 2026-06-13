@@ -121,10 +121,14 @@ yarn db:reset       # ล้าง + push + seed ใหม่
   - พื้นหลัง: ทั้ง light/dark ใช้ `public/bg.png` (ภาพ MapleStory ในเกม) ต่างกันที่ scrim (light สว่าง / dark เข้ม)
   - ⚠️ แก้ background ใน globals.css แล้ว Turbopack อาจ cache CSS เก่า — ถ้าไม่อัปเดตให้ `rm -rf .next` แล้ว restart
 - **Mobile**: TopBar wrap + controls wrap, ปาร์ตี้ grid ใช้ `minmax(min(100%,220px),1fr)` กันล้น
-- **ระบบสัปดาห์ (รอบบอส)**: `lib/week.ts` คำนวณสัปดาห์ (เริ่มพฤหัส 00:00 เวลาไทย) — `getWeekStart`/`isCurrentWeek`/`formatWeekLabel`
-  - ActivityBoard มีตัวเลือกสัปดาห์ (grid แถวละ 4; ปัจจุบันบนสุด + ย้อนหลังไม่เกิน 8 สัปดาห์), สร้าง/แก้ปาร์ตี้ได้เฉพาะสัปดาห์ปัจจุบัน
-  - server บังคับ: assign บล็อก 403 ถ้าไม่ใช่สัปดาห์ปัจจุบัน, create ตั้ง weekStart = สัปดาห์ปัจจุบันเสมอ
-  - ดูสัปดาห์เก่า → ปุ่ม "คัดลอกไปสัปดาห์ล่าสุด" (`POST /api/guilds/[id]/copy-week`) คัดลอกกิจกรรม+ปาร์ตี้ **แทนที่** สัปดาห์ปัจจุบัน (ทำซ้ำได้)
+- **ระบบสัปดาห์ (รอบบอส)**: `lib/week.ts` คำนวณสัปดาห์ (เริ่มพฤหัส 00:00 เวลาไทย) — `getWeekStart`/`currentWeekKey`/`isCurrentWeek`
+  - ActivityBoard มีตัวเลือกสัปดาห์ **3 ปุ่มตายตัว** (grid-cols-3): สัปดาห์หน้า | สัปดาห์นี้ (กลาง, ดีฟอลต์) | สัปดาห์ก่อน — ไม่แสดงวันที่/เดือน
+  - **แก้ไขข้อมูลได้ทุกสัปดาห์** (สร้าง/แก้/จัดคน ไม่ผูกกับสัปดาห์ปัจจุบัน) — server ไม่บล็อก 403 ตามสัปดาห์อีกแล้ว, create ตั้ง weekStart จาก body ที่ส่งมา (default = สัปดาห์ปัจจุบัน)
+  - ปุ่มคัดลอก (`POST /api/guilds/[id]/copy-week` body `{fromWeek, toWeek}`, **แทนที่** ปลายทางทั้งสัปดาห์, ทำซ้ำได้) ขึ้นเฉพาะเมื่อสัปดาห์นั้นมีกิจกรรม:
+    - สัปดาห์ก่อน → 2 ปุ่ม: "คัดลอกไปสัปดาห์นี้" + "คัดลอกไปสัปดาห์หน้า"
+    - สัปดาห์นี้ → 1 ปุ่ม: "คัดลอกไปสัปดาห์หน้า"
+    - สัปดาห์หน้า → ไม่มีปุ่มคัดลอก
+    - หลังคัดลอกสำเร็จจะสลับ selectedWeek ไปสัปดาห์ปลายทางอัตโนมัติ
 - **ห้ามใช้ `confirm()`/`alert()`/`prompt()` ของ browser** — ใช้ `components/ConfirmModal.tsx` (ธีม Maple) แทน
   - ⚠️ ลบสมาชิก = signup ในอดีตหายตาม (cascade) — ประวัติปาร์ตี้เก่าจะกระทบถ้าเตะคน
 - **VERIFY BEFORE DONE**: typecheck (`npx tsc --noEmit`) + `yarn lint` ต้องผ่านก่อนบอกว่าเสร็จ

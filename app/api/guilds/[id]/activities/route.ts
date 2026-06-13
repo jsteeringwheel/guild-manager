@@ -21,6 +21,7 @@ export async function POST(
     partyCount?: number;
     partySize?: number;
     scheduledAt?: string;
+    weekStart?: string;
   };
   try {
     body = await request.json();
@@ -49,8 +50,12 @@ export async function POST(
       partyCount,
       partySize,
       scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
-      // กิจกรรมสร้างได้เฉพาะสัปดาห์ปัจจุบันเสมอ (รอบบอสล่าสุด)
-      weekStart: getWeekStart(new Date()),
+      // สร้างในสัปดาห์ที่เลือก (ปรับให้เป็นต้นสัปดาห์เสมอ) — ไม่ส่งมา = สัปดาห์ปัจจุบัน
+      weekStart: getWeekStart(
+        body.weekStart && !isNaN(Date.parse(body.weekStart))
+          ? new Date(body.weekStart)
+          : new Date(),
+      ),
     },
   });
 

@@ -11,7 +11,7 @@ import {
 } from "@/lib/api";
 import { BOSSES, BOSS_ICON } from "@/lib/game";
 import type { GuildDetail, PublicActivity } from "@/lib/serialize";
-import { currentWeekKey, formatWeekLabel } from "@/lib/week";
+import { currentWeekKey } from "@/lib/week";
 import { BossTags } from "./BossTags";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
@@ -19,8 +19,7 @@ import { EditActivityModal } from "./EditActivityModal";
 
 type SlotRef = { activityId: string; partyNo: number; slotNo: number };
 
-// ดูย้อนหลังได้ไม่เกิน 3 สัปดาห์ (+ สัปดาห์ปัจจุบัน = 4)
-const MAX_PAST_WEEKS = 3;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function ActivityBoard({
   guild,
@@ -32,21 +31,24 @@ export function ActivityBoard({
   onChanged: () => void;
 }) {
   const [picking, setPicking] = useState<SlotRef | null>(null);
-  const curKey = currentWeekKey();
+  const thisKey = currentWeekKey();
+  const prevKey = useMemo(
+    () => new Date(new Date(thisKey).getTime() - WEEK_MS).toISOString(),
+    [thisKey],
+  );
+  const nextKey = useMemo(
+    () => new Date(new Date(thisKey).getTime() + WEEK_MS).toISOString(),
+    [thisKey],
+  );
+  // 3 ปุ่มคงที่: หน้า · นี้ · ก่อน
+  const weekButtons = [
+    { key: nextKey, label: "สัปดาห์หน้า" },
+    { key: thisKey, label: "สัปดาห์นี้" },
+    { key: prevKey, label: "สัปดาห์ก่อน" },
+  ];
+  const weekKeys = [prevKey, thisKey, nextKey];
 
-  // รายการสัปดาห์ = สัปดาห์ปัจจุบัน (บนสุดเสมอ) + สัปดาห์ที่ผ่านมาที่มีข้อมูล
-  // ดูย้อนหลังได้ไม่เกิน 10 สัปดาห์
-  const weeks = useMemo(() => {
-    const WEEK = 7 * 24 * 60 * 60 * 1000;
-    const cutoff = new Date(curKey).getTime() - MAX_PAST_WEEKS * WEEK;
-    const set = new Set<string>([curKey]);
-    for (const a of guild.activities) {
-      if (new Date(a.weekStart).getTime() >= cutoff) set.add(a.weekStart);
-    }
-    return Array.from(set).sort((x, y) => (x < y ? 1 : -1)); // ใหม่→เก่า
-  }, [guild.activities, curKey]);
-
-  const [selectedWeek, setSelectedWeek] = useState(curKey);
+  const [selectedWeek, setSelectedWeek] = useState(thisKey);
   // ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง (มีประโยชน์กับผู้ชมหาตัวเองง่าย)
   const [highlightName, setHighlightName] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -58,10 +60,8 @@ export function ActivityBoard({
   const filteredNames = (
     q ? memberNames.filter((n) => n.toLowerCase().includes(q)) : memberNames
   ).slice(0, 50);
-  // ถ้าสัปดาห์ที่เลือกหายไป (เช่นรีเฟรช) ให้ fallback เป็นปัจจุบัน
-  const activeWeek = weeks.includes(selectedWeek) ? selectedWeek : curKey;
-  const isCurrent = activeWeek === curKey;
-  const canEdit = canManage && isCurrent; // แก้ได้เฉพาะสัปดาห์ปัจจุบัน
+  const activeWeek = weekKeys.includes(selectedWeek) ? selectedWeek : thisKey;
+  const canEdit = canManage; // แก้ได้ทุกสัปดาห์
 
   const weekActivities = guild.activities.filter(
     (a) => a.weekStart === activeWeek,
@@ -86,16 +86,22 @@ export function ActivityBoard({
     onChanged();
   }
 
-  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyTarget, setCopyTarget] = useState<{
+    from: string;
+    to: string;
+    label: string;
+  } | null>(null);
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState("");
   async function doCopy() {
+    if (!copyTarget) return;
     setCopying(true);
     setCopyError("");
     try {
-      await copyWeek(guild.id, activeWeek);
-      setCopyOpen(false);
-      setSelectedWeek(curKey);
+      await copyWeek(guild.id, copyTarget.from, copyTarget.to);
+      const dest = copyTarget.to;
+      setCopyTarget(null);
+      setSelectedWeek(dest);
       onChanged();
     } catch (e) {
       setCopyError(e instanceof Error ? e.message : "คัดลอกไม่สำเร็จ");
@@ -110,53 +116,87 @@ export function ActivityBoard({
 
       {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
       <div className="panel p-3">
-        <div className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
-          เลือกสัปดาห์ (รอบบอส · รีเซ็ตทุกพฤหัส)
-        </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-          {weeks.map((w) => {
-            const cur = w === curKey;
-            const on = w === activeWeek;
+        <div className="grid grid-cols-3 gap-2">
+          {weekButtons.map((w) => {
+            const on = w.key === activeWeek;
+            const isThis = w.key === thisKey;
             return (
               <button
-                key={w}
+                key={w.key}
                 className={`btn-pixel w-full justify-center ${on ? "" : "btn-ghost"}`}
                 style={
                   on
-                    ? cur
+                    ? isThis
                       ? { background: "var(--green)" }
                       : { background: "var(--purple)", color: "#fff" }
                     : undefined
                 }
-                onClick={() => setSelectedWeek(w)}
+                onClick={() => setSelectedWeek(w.key)}
               >
-                {cur ? "● สัปดาห์นี้ · " : ""}
-                {formatWeekLabel(w)}
+                {w.label}
               </button>
             );
           })}
         </div>
-        {!isCurrent && (
-          <p className="mt-2 text-red" style={{ fontSize: 15 }}>
-            🔒 สัปดาห์ที่ผ่านมา — ดูได้อย่างเดียว แก้ไขไม่ได้
-          </p>
-        )}
       </div>
 
-      {canEdit && (
-        <CreateActivityForm guildId={guild.id} onCreated={onChanged} />
-      )}
-
-      {!isCurrent && canManage && weekActivities.length > 0 && (
-        <button
-          className="btn-pixel self-start"
-          onClick={() => {
-            setCopyError("");
-            setCopyOpen(true);
-          }}
-        >
-          📋 คัดลอกไปสัปดาห์ล่าสุด
-        </button>
+      {/* ปุ่มสร้าง + คัดลอก แถวเดียวกัน
+          (คัดลอก: หน้าสัปดาห์ก่อน → นี้/หน้า · หน้าสัปดาห์นี้ → หน้า) */}
+      {(canEdit || (canManage && weekActivities.length > 0)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {canEdit && (
+            <CreateActivityForm
+              guildId={guild.id}
+              weekStart={activeWeek}
+              onCreated={onChanged}
+            />
+          )}
+          {canManage && weekActivities.length > 0 && activeWeek === prevKey && (
+            <>
+              <button
+                className="btn-pixel"
+                onClick={() => {
+                  setCopyError("");
+                  setCopyTarget({
+                    from: prevKey,
+                    to: thisKey,
+                    label: "สัปดาห์นี้",
+                  });
+                }}
+              >
+                📋 คัดลอกไปสัปดาห์นี้
+              </button>
+              <button
+                className="btn-pixel"
+                onClick={() => {
+                  setCopyError("");
+                  setCopyTarget({
+                    from: prevKey,
+                    to: nextKey,
+                    label: "สัปดาห์หน้า",
+                  });
+                }}
+              >
+                📋 คัดลอกไปสัปดาห์หน้า
+              </button>
+            </>
+          )}
+          {canManage && weekActivities.length > 0 && activeWeek === thisKey && (
+            <button
+              className="btn-pixel"
+              onClick={() => {
+                setCopyError("");
+                setCopyTarget({
+                  from: thisKey,
+                  to: nextKey,
+                  label: "สัปดาห์หน้า",
+                });
+              }}
+            >
+              📋 คัดลอกไปสัปดาห์หน้า
+            </button>
+          )}
+        </div>
       )}
 
       {/* ── ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง ── */}
@@ -223,9 +263,8 @@ export function ActivityBoard({
 
       {weekActivities.length === 0 ? (
         <div className="panel p-6 text-center text-ink-soft">
-          {isCurrent
-            ? `ยังไม่มีกิจกรรมสัปดาห์นี้${canManage ? " — สร้างปาร์ตี้ลงบอสได้เลย" : ""}`
-            : "ไม่มีกิจกรรมในสัปดาห์นี้"}
+          ยังไม่มีกิจกรรมในสัปดาห์นี้
+          {canManage ? " — สร้างปาร์ตี้ลงบอสได้เลย" : ""}
         </div>
       ) : searchActive && shownActivities.length === 0 ? (
         <div className="panel p-6 text-center text-ink-soft">
@@ -254,15 +293,15 @@ export function ActivityBoard({
       )}
 
       <ConfirmModal
-        open={copyOpen}
-        title="คัดลอกไปสัปดาห์ล่าสุด"
-        message={`คัดลอกกิจกรรมจากสัปดาห์ ${formatWeekLabel(activeWeek)} มาแทนที่สัปดาห์ปัจจุบันทั้งหมด?`}
+        open={!!copyTarget}
+        title="คัดลอกตารางกิจกรรม"
+        message={`คัดลอกกิจกรรมทั้งหมดไป "${copyTarget?.label ?? ""}" แทนที่ของเดิม?`}
         confirmLabel="คัดลอก"
         confirmClass=""
         busy={copying}
         error={copyError}
         onConfirm={doCopy}
-        onCancel={() => setCopyOpen(false)}
+        onCancel={() => setCopyTarget(null)}
       />
     </section>
   );
@@ -511,52 +550,8 @@ function ActivityCard({
           <h3 className="truncate text-ink">{activity.title}</h3>
         </div>
         {canManage && (
-          <>
-            {/* desktop: ปุ่มเต็ม */}
-            <span className="hidden shrink-0 gap-2 sm:flex">
-              {total > 1 && (
-                <>
-                  <button
-                    className="btn-pixel btn-ghost"
-                    style={{ padding: "6px 9px", fontSize: "0.85rem" }}
-                    disabled={index === 0}
-                    title="เลื่อนขึ้น"
-                    onClick={() => onMove(-1)}
-                  >
-                    ▲
-                  </button>
-                  <button
-                    className="btn-pixel btn-ghost"
-                    style={{ padding: "6px 9px", fontSize: "0.85rem" }}
-                    disabled={index === total - 1}
-                    title="เลื่อนลง"
-                    onClick={() => onMove(1)}
-                  >
-                    ▼
-                  </button>
-                </>
-              )}
-              <button
-                className="btn-pixel btn-ghost"
-                style={{ padding: "6px 10px", fontSize: "0.85rem" }}
-                onClick={() => setEditOpen(true)}
-              >
-                ✏️ แก้ไข
-              </button>
-              <button
-                className="btn-pixel btn-red"
-                style={{ padding: "6px 10px", fontSize: "0.85rem" }}
-                onClick={() => {
-                  setDeleteError("");
-                  setDeleteOpen(true);
-                }}
-              >
-                🗑
-              </button>
-            </span>
-
-            {/* mobile: เมนู 3 จุด */}
-            <div className="relative shrink-0 sm:hidden">
+          // เมนู 3 จุด (ทุกขนาดจอ)
+          <div className="relative shrink-0">
               <button
                 className="btn-pixel btn-ghost"
                 style={{ padding: "6px 12px", fontSize: "1.1rem", lineHeight: 1 }}
@@ -641,8 +636,7 @@ function ActivityCard({
                   </div>
                 </>
               )}
-            </div>
-          </>
+          </div>
         )}
       </div>
       <div
@@ -1012,9 +1006,11 @@ function ActivityCard({
 
 function CreateActivityForm({
   guildId,
+  weekStart,
   onCreated,
 }: {
   guildId: string;
+  weekStart: string;
   onCreated: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -1041,6 +1037,7 @@ function CreateActivityForm({
         bosses,
         partyCount,
         partySize,
+        weekStart,
       });
       setTitle("");
       setBosses([]);
@@ -1057,16 +1054,16 @@ function CreateActivityForm({
 
   if (!open) {
     return (
-      <button className="btn-pixel self-start" onClick={() => setOpen(true)}>
-        + สร้างกิจกรรม
+      <button className="btn-pixel btn-blue" onClick={() => setOpen(true)}>
+        + สร้างตารางบอส
       </button>
     );
   }
 
   return (
-    <div className="panel p-4">
+    <div className="panel w-full basis-full p-4">
       <h3 className="mb-3 text-orange">
-        สร้างกิจกรรมใหม่
+        สร้างตารางบอสใหม่
       </h3>
       <label className="mb-1 block text-ink-soft">ชื่อกิจกรรม</label>
       <input

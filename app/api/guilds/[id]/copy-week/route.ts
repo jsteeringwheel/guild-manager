@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeManage } from "@/lib/auth";
-import { getWeekStart, isCurrentWeek } from "@/lib/week";
+import { getWeekStart } from "@/lib/week";
 
-// POST /api/guilds/[id]/copy-week — คัดลอกกิจกรรม+ปาร์ตี้จากสัปดาห์ก่อนหน้า
-// มาแทนที่สัปดาห์ปัจจุบันทั้งหมด (หัวกิลด์/admin)
-// body: { fromWeek: ISO }
+// POST /api/guilds/[id]/copy-week — คัดลอกกิจกรรม+ปาร์ตี้ จากสัปดาห์ fromWeek
+// ไปแทนที่สัปดาห์ toWeek ทั้งหมด (หัวกิลด์/admin)
+// body: { fromWeek: ISO, toWeek: ISO }
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -17,38 +17,43 @@ export async function POST(
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
 
-  let body: { fromWeek?: string };
+  let body: { fromWeek?: string; toWeek?: string };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "body ไม่ถูกต้อง" }, { status: 400 });
   }
 
-  if (!body.fromWeek) {
-    return NextResponse.json({ error: "ต้องระบุสัปดาห์ต้นทาง" }, { status: 400 });
+  if (!body.fromWeek || !body.toWeek) {
+    return NextResponse.json(
+      { error: "ต้องระบุสัปดาห์ต้นทาง/ปลายทาง" },
+      { status: 400 },
+    );
   }
-  const fromWeek = new Date(body.fromWeek);
-  if (Number.isNaN(fromWeek.getTime())) {
+  const f = new Date(body.fromWeek);
+  const t = new Date(body.toWeek);
+  if (Number.isNaN(f.getTime()) || Number.isNaN(t.getTime())) {
     return NextResponse.json({ error: "สัปดาห์ไม่ถูกต้อง" }, { status: 400 });
   }
-  if (isCurrentWeek(fromWeek)) {
+  const fromWeek = getWeekStart(f);
+  const toWeek = getWeekStart(t);
+  if (fromWeek.getTime() === toWeek.getTime()) {
     return NextResponse.json(
-      { error: "เป็นสัปดาห์ปัจจุบันอยู่แล้ว" },
+      { error: "ต้นทางและปลายทางเป็นสัปดาห์เดียวกัน" },
       { status: 400 },
     );
   }
 
-  const currentWeek = getWeekStart(new Date());
-
   const copied = await prisma.$transaction(async (tx) => {
-    // ล้างกิจกรรมสัปดาห์ปัจจุบันก่อน (คัดลอกแบบแทนที่ ทำซ้ำได้)
+    // ล้างกิจกรรมสัปดาห์ปลายทางก่อน (คัดลอกแบบแทนที่ ทำซ้ำได้)
     await tx.activity.deleteMany({
-      where: { guildId, weekStart: currentWeek },
+      where: { guildId, weekStart: toWeek },
     });
 
     const sources = await tx.activity.findMany({
       where: { guildId, weekStart: fromWeek },
       include: { signups: true },
+      orderBy: { sortOrder: "asc" },
     });
 
     for (const src of sources) {
@@ -59,7 +64,10 @@ export async function POST(
           boss: src.boss,
           partyCount: src.partyCount,
           partySize: src.partySize,
-          weekStart: currentWeek,
+          partyNotes: src.partyNotes,
+          clearedParties: src.clearedParties,
+          sortOrder: src.sortOrder,
+          weekStart: toWeek,
         },
       });
       if (src.signups.length) {

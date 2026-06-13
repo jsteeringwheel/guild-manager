@@ -132,6 +132,7 @@ export async function createActivity(
     partyCount?: number;
     partySize?: number;
     scheduledAt?: string;
+    weekStart?: string;
   },
 ) {
   const res = await apiFetch(`/api/guilds/${guildId}/activities`, {
@@ -188,12 +189,16 @@ export async function updateGuildSettings(
   return parse<{ ok: boolean }>(res);
 }
 
-// คัดลอกกิจกรรม+ปาร์ตี้จากสัปดาห์ก่อนหน้า มาแทนที่สัปดาห์ปัจจุบัน
-export async function copyWeek(guildId: string, fromWeek: string) {
+// คัดลอกกิจกรรม+ปาร์ตี้ จากสัปดาห์ fromWeek ไปแทนที่สัปดาห์ toWeek
+export async function copyWeek(
+  guildId: string,
+  fromWeek: string,
+  toWeek: string,
+) {
   const res = await apiFetch(`/api/guilds/${guildId}/copy-week`, {
     method: "POST",
     headers: manageHeaders(guildId),
-    body: JSON.stringify({ fromWeek }),
+    body: JSON.stringify({ fromWeek, toWeek }),
   });
   return parse<{ ok: boolean; copied: number }>(res);
 }
