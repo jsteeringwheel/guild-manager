@@ -891,7 +891,7 @@ function ActivityCard({
       {pickList.length > 0 && (
         <div className="panel-inset mt-3 p-2">
           <p className="mb-1 text-ink-soft" style={{ fontSize: 14 }}>
-            ยังไม่ถูกจัด ({pickList.length})
+            ยังไม่ถูกจัดรอจัดปาร์ตี้ใหม่ ({pickList.length})
           </p>
           <div className="flex flex-wrap gap-1">
             {pickList.map((m) => (
