@@ -87,9 +87,9 @@ export function GuildRoom({ header }: { header: Header }) {
 
   return (
     <div>
-      {/* แถบชื่อกิลด์ — ล็อคไว้บนสุดตลอด (sticky) */}
+      {/* แถบชื่อกิลด์ — ล็อคไว้บนสุดตลอด (sticky) · มือถือแถวเดียวพอดี */}
       <div
-        className="sticky top-0 z-30 mb-5 flex flex-wrap items-center gap-2 rounded-xl border-2 border-wood px-3 py-2 sm:gap-3"
+        className="sticky top-0 z-30 mb-5 flex items-center gap-2 rounded-xl border-2 border-wood px-2 py-2 sm:gap-3 sm:px-3"
         style={{
           background: "var(--paper)",
           boxShadow: "0 3px 14px rgba(0,0,0,0.28)",
@@ -97,7 +97,7 @@ export function GuildRoom({ header }: { header: Header }) {
       >
         <Link
           href="/"
-          className="text-ink no-underline"
+          className="shrink-0 text-ink no-underline"
           title="กิลด์ทั้งหมด"
           style={{ fontSize: 22, lineHeight: 1 }}
         >
@@ -105,24 +105,17 @@ export function GuildRoom({ header }: { header: Header }) {
         </Link>
         <div
           className="panel-inset flex shrink-0 items-center justify-center overflow-hidden"
-          style={{ width: 40, height: 40 }}
+          style={{ width: 38, height: 38 }}
         >
-          <Emblem value={guild?.emblem ?? header.emblem} size={40} />
+          <Emblem value={guild?.emblem ?? header.emblem} size={38} />
         </div>
         <h1
-          className="min-w-0 truncate text-orange"
-          style={{ fontSize: "1.4rem" }}
+          className="min-w-0 flex-1 truncate text-orange"
+          style={{ fontSize: "1.25rem" }}
         >
           {guild?.name ?? header.name}
         </h1>
-        {(guild?.world ?? header.world) && (
-          <span
-            className="badge hidden shrink-0 sm:inline-block"
-            style={{ background: "var(--purple)", color: "#fff" }}
-          >
-            {guild?.world ?? header.world}
-          </span>
-        )}
+
         <span
           className="badge shrink-0"
           style={{ background: "var(--green)", color: "#fff" }}
@@ -130,33 +123,40 @@ export function GuildRoom({ header }: { header: Header }) {
           👥 {guild?.members.length ?? header.memberCount}
         </span>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {canManage && (
-            <button
-              className="btn-pixel btn-ghost"
-              style={{ padding: "6px 10px", fontSize: "0.85rem" }}
-              onClick={() => setEditOpen(true)}
-              title="แก้ไขกิลด์"
-            >
-              ⚙<span className="hidden sm:inline"> แก้ไขกิลด์</span>
-            </button>
-          )}
-          {canManage ? (
+        {/* world + role — ซ่อนบนมือถือ (ห่อด้วย wrapper ให้ hidden ทำงานทับ .badge) */}
+        {(guild?.world ?? header.world) && (
+          <span className="hidden shrink-0 sm:inline-flex">
             <span
-              className="badge hidden shrink-0 sm:inline-block"
-              style={{ background: "var(--gold)" }}
+              className="badge"
+              style={{ background: "var(--purple)", color: "#fff" }}
             >
+              {guild?.world ?? header.world}
+            </span>
+          </span>
+        )}
+
+        {canManage && (
+          <button
+            className="btn-pixel btn-ghost shrink-0"
+            style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+            onClick={() => setEditOpen(true)}
+            title="แก้ไขกิลด์"
+          >
+            ⚙<span className="hidden sm:inline"> แก้ไขกิลด์</span>
+          </button>
+        )}
+
+        <span className="hidden shrink-0 sm:inline-flex">
+          {canManage ? (
+            <span className="badge" style={{ background: "var(--gold)" }}>
               {identity.isAdmin && !isLeaderOf(header.id) ? "★ ADMIN" : "👑 หัวกิลด์"}
             </span>
           ) : (
-            <span
-              className="badge hidden shrink-0 sm:inline-block"
-              style={{ background: "var(--teal)" }}
-            >
+            <span className="badge" style={{ background: "var(--teal)" }}>
               ลูกกิลด์
             </span>
           )}
-        </div>
+        </span>
       </div>
 
       {editOpen && (

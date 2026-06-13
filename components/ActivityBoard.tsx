@@ -434,10 +434,15 @@ function ActivityCard({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const [collapsed, setCollapsed] = useState(true); // พับเก็บตารางก่อน (กดเปิดดู)
+  const [collapsed, setCollapsed] = useState(!searchActive); // ค้นหาอยู่=เปิด, ปกติ=พับ
   const [menuOpen, setMenuOpen] = useState(false); // เมนู action บนมือถือ
-  // ตอนค้นหา → บังคับเปิดเพื่อให้เห็นปาร์ตี้ที่ตรง
-  const effectiveCollapsed = searchActive ? false : collapsed;
+  const [prevSearch, setPrevSearch] = useState(searchActive);
+  // เริ่ม/เลิกค้นหา → เปิด/พับให้อัตโนมัติ แต่ผู้ใช้ยังกดสลับเองได้
+  if (searchActive !== prevSearch) {
+    setPrevSearch(searchActive);
+    setCollapsed(!searchActive);
+  }
+  const effectiveCollapsed = collapsed;
 
   async function doDelete() {
     setDeleting(true);
