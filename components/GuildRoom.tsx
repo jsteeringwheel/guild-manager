@@ -87,39 +87,72 @@ export function GuildRoom({ header }: { header: Header }) {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Link href="/" className="text-onbg no-underline" style={{ fontSize: 16 }}>
-          ← กิลด์ทั้งหมด
+      {/* แถบชื่อกิลด์ — ล็อคไว้บนสุดตลอด (sticky) */}
+      <div
+        className="sticky top-0 z-30 mb-5 flex flex-wrap items-center gap-2 rounded-xl border-2 border-wood px-3 py-2 sm:gap-3"
+        style={{
+          background: "var(--paper)",
+          boxShadow: "0 3px 14px rgba(0,0,0,0.28)",
+        }}
+      >
+        <Link
+          href="/"
+          className="text-ink no-underline"
+          title="กิลด์ทั้งหมด"
+          style={{ fontSize: 22, lineHeight: 1 }}
+        >
+          ←
         </Link>
-        <div className="ml-auto flex items-center gap-2">
+        <div
+          className="panel-inset flex shrink-0 items-center justify-center overflow-hidden"
+          style={{ width: 40, height: 40 }}
+        >
+          <Emblem value={guild?.emblem ?? header.emblem} size={40} />
+        </div>
+        <h1
+          className="min-w-0 truncate text-orange"
+          style={{ fontSize: "1.4rem" }}
+        >
+          {guild?.name ?? header.name}
+        </h1>
+        {(guild?.world ?? header.world) && (
+          <span
+            className="badge hidden shrink-0 sm:inline-block"
+            style={{ background: "var(--purple)", color: "#fff" }}
+          >
+            {guild?.world ?? header.world}
+          </span>
+        )}
+        <span
+          className="badge shrink-0"
+          style={{ background: "var(--green)", color: "#fff" }}
+        >
+          👥 {guild?.members.length ?? header.memberCount}
+        </span>
+
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {canManage && (
             <button
               className="btn-pixel btn-ghost"
-              style={{ padding: "8px 12px" }}
+              style={{ padding: "6px 10px", fontSize: "0.85rem" }}
               onClick={() => setEditOpen(true)}
+              title="แก้ไขกิลด์"
             >
-              ⚙ แก้ไขกิลด์
+              ⚙<span className="hidden sm:inline"> แก้ไขกิลด์</span>
             </button>
           )}
-          {mounted && identity.isAdmin && (
-            <button
-              className="btn-pixel btn-red"
-              style={{ padding: "8px 12px" }}
-              onClick={() => {
-                setDeleteError("");
-                setDeleteOpen(true);
-              }}
+          {canManage ? (
+            <span
+              className="badge hidden shrink-0 sm:inline-block"
+              style={{ background: "var(--gold)" }}
             >
-              🗑 ลบกิลด์
-            </button>
-          )}
-          {canManage && (
-            <span className="badge" style={{ background: "var(--gold)" }}>
               {identity.isAdmin && !isLeaderOf(header.id) ? "★ ADMIN" : "👑 หัวกิลด์"}
             </span>
-          )}
-          {!canManage && (
-            <span className="badge" style={{ background: "var(--teal)" }}>
+          ) : (
+            <span
+              className="badge hidden shrink-0 sm:inline-block"
+              style={{ background: "var(--teal)" }}
+            >
               ลูกกิลด์
             </span>
           )}
@@ -129,6 +162,12 @@ export function GuildRoom({ header }: { header: Header }) {
       {editOpen && (
         <EditGuildModal
           guildId={header.id}
+          canDelete={mounted && identity.isAdmin}
+          onDelete={() => {
+            setEditOpen(false);
+            setDeleteError("");
+            setDeleteOpen(true);
+          }}
           onClose={() => setEditOpen(false)}
           onSaved={refresh}
         />
@@ -145,35 +184,6 @@ export function GuildRoom({ header }: { header: Header }) {
         onConfirm={doDelete}
         onCancel={() => setDeleteOpen(false)}
       />
-
-      {/* header การ์ดกิลด์ */}
-      <div className="panel mb-5 flex flex-wrap items-center gap-4 p-4">
-        <div
-          className="panel-inset flex items-center justify-center overflow-hidden"
-          style={{ width: 72, height: 72 }}
-        >
-          <Emblem value={guild?.emblem ?? header.emblem} size={72} />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-orange">{guild?.name ?? header.name}</h1>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(guild?.world ?? header.world) && (
-              <span
-                className="badge"
-                style={{ background: "var(--purple)", color: "#fff" }}
-              >
-                {guild?.world ?? header.world}
-              </span>
-            )}
-            <span
-              className="badge"
-              style={{ background: "var(--green)", color: "#fff" }}
-            >
-              👥 {guild?.members.length ?? header.memberCount}
-            </span>
-          </div>
-        </div>
-      </div>
 
       {error && (
         <div className="panel mb-4 p-4 text-red">⚠ {error}</div>

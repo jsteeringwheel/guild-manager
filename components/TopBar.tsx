@@ -49,6 +49,12 @@ export function TopBar() {
         </span>
 
         <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
+          {mounted && identity.isAdmin && (
+            <span className="badge" style={{ background: "#ef476f" }}>
+              ★<span className="hidden sm:inline"> ADMIN</span>
+            </span>
+          )}
+
           <button
             className="btn-pixel btn-ghost"
             style={{ padding: "8px 12px" }}
@@ -58,12 +64,6 @@ export function TopBar() {
           >
             {mounted && theme === "dark" ? "☀️" : "🌙"}
           </button>
-
-          {mounted && identity.isAdmin && (
-            <span className="badge" style={{ background: "#ef476f" }}>
-              ★<span className="hidden sm:inline"> ADMIN</span>
-            </span>
-          )}
 
           {hasSession && (
             <button

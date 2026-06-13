@@ -9,10 +9,14 @@ import { Emblem } from "./Emblem";
 // modal แก้ไขข้อมูลกิลด์ (หัวกิลด์/admin)
 export function EditGuildModal({
   guildId,
+  canDelete = false,
+  onDelete,
   onClose,
   onSaved,
 }: {
   guildId: string;
+  canDelete?: boolean;
+  onDelete?: () => void;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -223,6 +227,22 @@ export function EditGuildModal({
                 {busy ? "กำลังบันทึก..." : "บันทึก"}
               </button>
             </div>
+
+            {canDelete && onDelete && (
+              <>
+                <hr className="divider my-4" />
+                <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
+                  โซนอันตราย
+                </p>
+                <button
+                  className="btn-pixel btn-red w-full"
+                  onClick={onDelete}
+                  disabled={busy}
+                >
+                  🗑 ลบกิลด์นี้ถาวร
+                </button>
+              </>
+            )}
           </>
         )}
       </div>
