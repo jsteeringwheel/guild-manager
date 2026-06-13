@@ -67,6 +67,15 @@ export function ActivityBoard({
     (a) => a.weekStart === activeWeek,
   );
 
+  // กำลังค้นหาชื่อจริง (เลือกชื่อที่มีอยู่) → กรองเฉพาะกิจกรรมที่มีคนนั้น
+  const searchActive =
+    highlightName.trim() !== "" && memberNames.includes(highlightName);
+  const shownActivities = searchActive
+    ? weekActivities.filter((a) =>
+        a.signups.some((s) => s.ign === highlightName),
+      )
+    : weekActivities;
+
   // สลับลำดับกิจกรรมในสัปดาห์ (ขึ้น/ลง)
   async function moveActivity(index: number, dir: -1 | 1) {
     const ids = weekActivities.map((a) => a.id);
@@ -218,22 +227,30 @@ export function ActivityBoard({
             ? `ยังไม่มีกิจกรรมสัปดาห์นี้${canManage ? " — สร้างปาร์ตี้ลงบอสได้เลย" : ""}`
             : "ไม่มีกิจกรรมในสัปดาห์นี้"}
         </div>
+      ) : searchActive && shownActivities.length === 0 ? (
+        <div className="panel p-6 text-center text-ink-soft">
+          ไม่พบ &quot;{highlightName}&quot; ในกิจกรรมสัปดาห์นี้
+        </div>
       ) : (
-        weekActivities.map((a, i) => (
-          <ActivityCard
-            key={a.id}
-            activity={a}
-            guild={guild}
-            canManage={canEdit}
-            index={i}
-            total={weekActivities.length}
-            onMove={(dir) => moveActivity(i, dir)}
-            highlightName={highlightName}
-            picking={picking}
-            setPicking={setPicking}
-            onChanged={onChanged}
-          />
-        ))
+        shownActivities.map((a) => {
+          const i = weekActivities.indexOf(a);
+          return (
+            <ActivityCard
+              key={a.id}
+              activity={a}
+              guild={guild}
+              canManage={canEdit}
+              index={i}
+              total={weekActivities.length}
+              onMove={(dir) => moveActivity(i, dir)}
+              highlightName={highlightName}
+              searchActive={searchActive}
+              picking={picking}
+              setPicking={setPicking}
+              onChanged={onChanged}
+            />
+          );
+        })
       )}
 
       <ConfirmModal
@@ -259,6 +276,7 @@ function ActivityCard({
   total,
   onMove,
   highlightName,
+  searchActive,
   picking,
   setPicking,
   onChanged,
@@ -270,6 +288,7 @@ function ActivityCard({
   total: number;
   onMove: (dir: -1 | 1) => void;
   highlightName: string;
+  searchActive: boolean;
   picking: SlotRef | null;
   setPicking: (s: SlotRef | null) => void;
   onChanged: () => void;
@@ -416,6 +435,9 @@ function ActivityCard({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [collapsed, setCollapsed] = useState(true); // พับเก็บตารางก่อน (กดเปิดดู)
+  const [menuOpen, setMenuOpen] = useState(false); // เมนู action บนมือถือ
+  // ตอนค้นหา → บังคับเปิดเพื่อให้เห็นปาร์ตี้ที่ตรง
+  const effectiveCollapsed = searchActive ? false : collapsed;
 
   async function doDelete() {
     setDeleting(true);
@@ -475,56 +497,147 @@ function ActivityCard({
         <div
           className="act-head flex min-w-0 flex-1 cursor-pointer items-center gap-2"
           onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? "กดเพื่อเปิดดูรายชื่อ" : "กดเพื่อพับเก็บ"}
+          title={effectiveCollapsed ? "กดเพื่อเปิดดูรายชื่อ" : "กดเพื่อพับเก็บ"}
         >
           <span className="text-ink-soft" style={{ fontSize: 14 }}>
-            {collapsed ? "▶" : "▼"}
+            {effectiveCollapsed ? "▶" : "▼"}
           </span>
           <span style={{ fontSize: 20 }}>⚔️</span>
           <h3 className="truncate text-ink">{activity.title}</h3>
         </div>
         {canManage && (
-          <span className="flex shrink-0 gap-2">
-            {total > 1 && (
-              <>
-                <button
-                  className="btn-pixel btn-ghost"
-                  style={{ padding: "6px 9px", fontSize: "0.85rem" }}
-                  disabled={index === 0}
-                  title="เลื่อนขึ้น"
-                  onClick={() => onMove(-1)}
-                >
-                  ▲
-                </button>
-                <button
-                  className="btn-pixel btn-ghost"
-                  style={{ padding: "6px 9px", fontSize: "0.85rem" }}
-                  disabled={index === total - 1}
-                  title="เลื่อนลง"
-                  onClick={() => onMove(1)}
-                >
-                  ▼
-                </button>
-              </>
-            )}
-            <button
-              className="btn-pixel btn-ghost"
-              style={{ padding: "6px 10px", fontSize: "0.85rem" }}
-              onClick={() => setEditOpen(true)}
-            >
-              ✏️<span className="hidden sm:inline"> แก้ไข</span>
-            </button>
-            <button
-              className="btn-pixel btn-red"
-              style={{ padding: "6px 10px", fontSize: "0.85rem" }}
-              onClick={() => {
-                setDeleteError("");
-                setDeleteOpen(true);
-              }}
-            >
-              🗑
-            </button>
-          </span>
+          <>
+            {/* desktop: ปุ่มเต็ม */}
+            <span className="hidden shrink-0 gap-2 sm:flex">
+              {total > 1 && (
+                <>
+                  <button
+                    className="btn-pixel btn-ghost"
+                    style={{ padding: "6px 9px", fontSize: "0.85rem" }}
+                    disabled={index === 0}
+                    title="เลื่อนขึ้น"
+                    onClick={() => onMove(-1)}
+                  >
+                    ▲
+                  </button>
+                  <button
+                    className="btn-pixel btn-ghost"
+                    style={{ padding: "6px 9px", fontSize: "0.85rem" }}
+                    disabled={index === total - 1}
+                    title="เลื่อนลง"
+                    onClick={() => onMove(1)}
+                  >
+                    ▼
+                  </button>
+                </>
+              )}
+              <button
+                className="btn-pixel btn-ghost"
+                style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+                onClick={() => setEditOpen(true)}
+              >
+                ✏️ แก้ไข
+              </button>
+              <button
+                className="btn-pixel btn-red"
+                style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+                onClick={() => {
+                  setDeleteError("");
+                  setDeleteOpen(true);
+                }}
+              >
+                🗑
+              </button>
+            </span>
+
+            {/* mobile: เมนู 3 จุด */}
+            <div className="relative shrink-0 sm:hidden">
+              <button
+                className="btn-pixel btn-ghost"
+                style={{ padding: "6px 12px", fontSize: "1.1rem", lineHeight: 1 }}
+                title="เมนู"
+                onClick={() => setMenuOpen((o) => !o)}
+              >
+                ⋯
+              </button>
+              {menuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setMenuOpen(false)}
+                  />
+                  <div
+                    className="panel"
+                    style={{
+                      position: "absolute",
+                      right: 0,
+                      top: "calc(100% + 4px)",
+                      zIndex: 25,
+                      padding: 6,
+                      minWidth: 150,
+                    }}
+                  >
+                    <ul className="flex flex-col gap-1">
+                      {total > 1 && (
+                        <>
+                          <li>
+                            <button
+                              className="slot slot--clickable w-full"
+                              disabled={index === 0}
+                              style={{ opacity: index === 0 ? 0.45 : 1 }}
+                              onClick={() => {
+                                onMove(-1);
+                                setMenuOpen(false);
+                              }}
+                            >
+                              ▲ เลื่อนขึ้น
+                            </button>
+                          </li>
+                          <li>
+                            <button
+                              className="slot slot--clickable w-full"
+                              disabled={index === total - 1}
+                              style={{ opacity: index === total - 1 ? 0.45 : 1 }}
+                              onClick={() => {
+                                onMove(1);
+                                setMenuOpen(false);
+                              }}
+                            >
+                              ▼ เลื่อนลง
+                            </button>
+                          </li>
+                        </>
+                      )}
+                      <li>
+                        <button
+                          className="slot slot--clickable w-full"
+                          onClick={() => {
+                            setEditOpen(true);
+                            setMenuOpen(false);
+                          }}
+                        >
+                          ✏️ แก้ไข
+                        </button>
+                      </li>
+                      <li>
+                        <button
+                          className="slot slot--clickable w-full"
+                          style={{ color: "var(--red)" }}
+                          onClick={() => {
+                            setDeleteError("");
+                            setDeleteOpen(true);
+                            setMenuOpen(false);
+                          }}
+                        >
+                          🗑 ลบ
+                        </button>
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
         )}
       </div>
       <div
@@ -533,7 +646,7 @@ function ActivityCard({
       >
         <BossTags bosses={activity.bosses} size={16} />
         <span>แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}</span>
-        {collapsed && (
+        {effectiveCollapsed && (
           <span>
             · จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
             {clearedDraft.size > 0 ? ` · เคลียร์ ${clearedDraft.size}` : ""}
@@ -542,7 +655,7 @@ function ActivityCard({
       </div>
 
       {/* เนื้อหา (รายชื่อ) — พับได้ */}
-      {!collapsed && (
+      {!effectiveCollapsed && (
         <>
       {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
       {canManage && dirty && (
@@ -588,6 +701,14 @@ function ActivityCard({
         {Array.from({ length: activity.partyCount }, (_, p) => {
           const partyNo = p + 1;
           const isCleared = clearedDraft.has(partyNo);
+          // ตอนค้นหา: ซ่อนปาร์ตี้ที่ไม่มีชื่อที่ค้นหา
+          if (searchActive) {
+            const hasName = Array.from(
+              { length: activity.partySize },
+              (_, s) => draft.get(`${partyNo}:${s + 1}`),
+            ).some((mid) => mid && memberById.get(mid)?.ign === highlightName);
+            if (!hasName) return null;
+          }
           return (
             <div
               key={partyNo}
