@@ -1,5 +1,14 @@
 /* eslint-disable @next/next/no-img-element */
-import { BOSS_ICON } from "@/lib/game";
+import { BOSS_ICON, BOSSES } from "@/lib/game";
+
+// เรียงบอสตามลำดับมาตรฐาน (BOSSES) — ที่ไม่อยู่ในลิสต์ดันไปท้าย
+function sortBosses(bosses: string[]): string[] {
+  const order = (b: string) => {
+    const i = (BOSSES as readonly string[]).indexOf(b);
+    return i === -1 ? BOSSES.length : i;
+  };
+  return [...bosses].sort((a, b) => order(a) - order(b));
+}
 
 // แสดงไอคอนบอสของสมาชิก (ใช้ในรายชื่อ + ตอนเลือกลงตาราง)
 export function BossTags({
@@ -12,7 +21,7 @@ export function BossTags({
   if (!bosses.length) return null;
   return (
     <span className="flex flex-wrap items-center gap-1">
-      {bosses.map((b) =>
+      {sortBosses(bosses).map((b) =>
         BOSS_ICON[b] ? (
           <img
             key={b}
