@@ -640,17 +640,23 @@ function ActivityCard({
         )}
       </div>
       <div
-        className="mb-3 mt-1 flex flex-wrap items-center gap-2 pl-6 text-ink-soft"
+        className="mb-3 mt-1 pl-0 text-center text-ink-soft sm:pl-6 sm:text-left"
         style={{ fontSize: 14 }}
       >
-        <BossTags bosses={activity.bosses} size={16} />
-        <span>แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}</span>
-        {effectiveCollapsed && (
-          <span>
-            · จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
-            {clearedDraft.size > 0 ? ` · เคลียร์ ${clearedDraft.size}` : ""}
-          </span>
+        {activity.bosses.length > 0 && (
+          <div className="mb-1 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+            <BossTags bosses={activity.bosses} size={56} />
+          </div>
         )}
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+          <span>แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}</span>
+          {effectiveCollapsed && (
+            <span>
+              · จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
+              {clearedDraft.size > 0 ? ` · เคลียร์ ${clearedDraft.size}` : ""}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* เนื้อหา (รายชื่อ) — พับได้ */}
