@@ -23,6 +23,7 @@ model Guild {
   leaderUsername String? @unique // username หัวกิลด์ (ใช้ login จัดการ)
   leaderPassword String? // password หัวกิลด์ (เก็บแบบ hash: salt:hash)
   leaderKey      String // token ภายในของหัวกิลด์ (ได้หลัง login) ใช้ยืนยันสิทธิ์จัดการ
+  sortOrder  Int      @default(0) // ลำดับการแสดงในหน้าแรก (admin จัดได้ — น้อย = ขึ้นก่อน)
   createdAt  DateTime @default(now())
 
   members    Member[]

@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const guilds = await prisma.guild.findMany({
-    orderBy: { createdAt: "desc" },
+    // ลำดับที่ admin จัดไว้มาก่อน (sortOrder) แล้วค่อยใหม่สุดขึ้นก่อน
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     include: { _count: { select: { members: true, activities: true } } },
   });
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { GuildCard } from "@/lib/serialize";
 import { useIdentity, useMounted } from "@/lib/identity";
+import { reorderGuilds } from "@/lib/api";
 import { CreateGuildModal } from "./CreateGuildModal";
 import { Emblem } from "./Emblem";
 
@@ -11,6 +12,27 @@ export function GuildGrid({ guilds }: { guilds: GuildCard[] }) {
   const [creating, setCreating] = useState(false);
   const { identity, canView } = useIdentity();
   const mounted = useMounted();
+
+  // สำเนาลำดับฝั่ง client เพื่อให้ admin จัดแล้วเห็นทันที (re-sync เมื่อ list จากเซิร์ฟเวอร์เปลี่ยน)
+  const [items, setItems] = useState(guilds);
+  const [sig, setSig] = useState(guilds.map((g) => g.id).join(","));
+  const nextSig = guilds.map((g) => g.id).join(",");
+  if (nextSig !== sig) {
+    setSig(nextSig);
+    setItems(guilds);
+  }
+
+  const canReorder = mounted && identity.isAdmin && items.length > 1;
+
+  function moveGuild(index: number, dir: -1 | 1) {
+    const j = index + dir;
+    if (j < 0 || j >= items.length) return;
+    const next = [...items];
+    [next[index], next[j]] = [next[j], next[index]];
+    setItems(next);
+    // persist (optimistic) — ถ้าพลาดจะ re-sync ตอนโหลดหน้าใหม่
+    reorderGuilds(next.map((g) => g.id)).catch(() => {});
+  }
 
   return (
     <div>
@@ -26,7 +48,13 @@ export function GuildGrid({ guilds }: { guilds: GuildCard[] }) {
         </button>
       </div>
 
-      {guilds.length === 0 ? (
+      {canReorder && (
+        <p className="text-onbg mb-3" style={{ fontSize: 15 }}>
+          ★ โหมด admin — ใช้ปุ่ม ◀ ▶ บนการ์ดเพื่อจัดลำดับรายชื่อกิลด์
+        </p>
+      )}
+
+      {items.length === 0 ? (
         <div className="panel p-8 text-center">
           <p className="text-ink-soft" style={{ fontSize: 18 }}>
             ยังไม่มีห้องกิลด์ — เป็นคนแรกที่สร้างเลย!
@@ -34,7 +62,7 @@ export function GuildGrid({ guilds }: { guilds: GuildCard[] }) {
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {guilds.map((g) => {
+          {items.map((g, index) => {
             const mine = mounted && Boolean(identity.leaderKeys[g.id]);
             const unlocked = mounted && canView(g.id);
             return (
@@ -76,6 +104,36 @@ export function GuildGrid({ guilds }: { guilds: GuildCard[] }) {
                       )}
                     </div>
                   </div>
+                  {canReorder && (
+                    <div className="flex shrink-0 flex-col gap-1">
+                      <button
+                        className="btn-pixel btn-ghost"
+                        style={{ padding: "2px 8px", fontSize: 14 }}
+                        title="เลื่อนขึ้นก่อน"
+                        disabled={index === 0}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          moveGuild(index, -1);
+                        }}
+                      >
+                        ◀
+                      </button>
+                      <button
+                        className="btn-pixel btn-ghost"
+                        style={{ padding: "2px 8px", fontSize: 14 }}
+                        title="เลื่อนลงถัดไป"
+                        disabled={index === items.length - 1}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          moveGuild(index, 1);
+                        }}
+                      >
+                        ▶
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <hr className="divider my-3" />

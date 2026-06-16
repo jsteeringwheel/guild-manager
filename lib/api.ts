@@ -211,6 +211,16 @@ export async function copyWeek(
 }
 
 // จัดลำดับกิจกรรม (ids เรียงตามลำดับที่ต้องการให้แสดง)
+// จัดลำดับรายชื่อกิลด์หน้าแรก (admin เท่านั้น) — manageHeaders() แนบ x-admin-code ให้
+export async function reorderGuilds(ids: string[]) {
+  const res = await apiFetch(`/api/guilds/order`, {
+    method: "PUT",
+    headers: manageHeaders(),
+    body: JSON.stringify({ ids }),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
 export async function reorderActivities(guildId: string, ids: string[]) {
   const res = await apiFetch(`/api/guilds/${guildId}/activities/order`, {
     method: "PUT",
