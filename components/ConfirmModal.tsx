@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 // modal ยืนยัน (แทน confirm()/alert() ของ browser) — ธีม Maple
 export function ConfirmModal({
   open,
@@ -14,7 +16,7 @@ export function ConfirmModal({
 }: {
   open: boolean;
   title: string;
-  message: string;
+  message: ReactNode;
   confirmLabel?: string;
   confirmClass?: string;
   busy?: boolean;
@@ -34,12 +36,12 @@ export function ConfirmModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-2 text-orange">{title}</h3>
-        <p
+        <div
           className="mb-4 text-ink-soft"
           style={{ fontSize: 17, whiteSpace: "pre-line" }}
         >
           {message}
-        </p>
+        </div>
         {error && (
           <p className="mb-3 text-red" style={{ fontSize: 16 }}>
             ⚠ {error}

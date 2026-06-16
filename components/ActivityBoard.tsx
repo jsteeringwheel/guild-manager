@@ -42,6 +42,29 @@ function fmtPartyTime(t: PartyTime): string {
   return `${DAY_LABELS[t.day] ?? "?"} ${t.start}`;
 }
 
+// จัดกลุ่มรายการเวลาชน ตามปาร์ตี้ (หัวปาร์ตี้ + รายชื่อคนที่ชน)
+function groupConflicts(
+  items: { ign: string; title: string; partyNo: number; time: PartyTime }[],
+) {
+  const map = new Map<
+    string,
+    { title: string; partyNo: number; time: PartyTime; igns: string[] }
+  >();
+  for (const it of items) {
+    const key = `${it.title}|${it.partyNo}|${it.time.day}|${it.time.start}`;
+    const g = map.get(key);
+    if (g) g.igns.push(it.ign);
+    else
+      map.set(key, {
+        title: it.title,
+        partyNo: it.partyNo,
+        time: it.time,
+        igns: [it.ign],
+      });
+  }
+  return [...map.values()];
+}
+
 export function ActivityBoard({
   guild,
   canManage,
@@ -1210,15 +1233,23 @@ function ActivityCard({
         open={!!timeConflictWarn}
         title="⚠️ มีสมาชิกเวลาชนกับตารางอื่น"
         message={
-          timeConflictWarn
-            ? "หลังเปลี่ยนเวลานัด สมาชิกต่อไปนี้มีเวลาชนกับปาร์ตี้อื่น:\n" +
-              timeConflictWarn.items
-                .map(
-                  (it) =>
-                    `• ${it.ign} → ${it.title} ปาร์ตี้ ${it.partyNo} (${fmtPartyTime(it.time)})`,
-                )
-                .join("\n")
-            : ""
+          timeConflictWarn ? (
+            <>
+              <div className="mb-2">
+                หลังเปลี่ยนเวลานัด สมาชิกเหล่านี้มีเวลาชนกับปาร์ตี้อื่น:
+              </div>
+              {groupConflicts(timeConflictWarn.items).map((g, i) => (
+                <div key={i} className="mb-2">
+                  <div style={{ color: "var(--ink)", fontWeight: 600 }}>
+                    {g.title} ปาร์ตี้ {g.partyNo} ({fmtPartyTime(g.time)})
+                  </div>
+                  <div style={{ fontSize: 15 }}>{g.igns.join(", ")}</div>
+                </div>
+              ))}
+            </>
+          ) : (
+            ""
+          )
         }
         confirmLabel="เข้าใจแล้ว"
         confirmClass=""
