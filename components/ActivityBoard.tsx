@@ -1727,6 +1727,19 @@ function PartyImages({
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   const [openBoss, setOpenBoss] = useState<string | null>(null); // dialog ดูสถิติของบอส
 
+  // ESC ปิด overlay ทีละชั้น (บนสุดก่อน): ยืนยันลบ → ดูรูปเต็ม → dialog สถิติ
+  useEffect(() => {
+    if (!openBoss && !lightbox && !confirmDelId) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (confirmDelId) setConfirmDelId(null);
+      else if (lightbox) setLightbox(null);
+      else if (openBoss) setOpenBoss(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openBoss, lightbox, confirmDelId]);
+
   if (bosses.length === 0) return null; // ไม่มีบอสให้ tag
 
   async function handleFile(boss: string, file: File | undefined) {
