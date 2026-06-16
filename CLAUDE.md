@@ -53,7 +53,7 @@ prisma/
 ### Data model (prisma/schema.prisma)
 - **Guild** → `accessCode` (รหัสผ่านห้องสำหรับผู้ชม), `leaderUsername`(@unique, nullable) + `leaderPassword`(hash salt:hash, nullable) สำหรับ login ผู้จัดการ, `leaderKey`(token ภายในได้หลัง login), `emblem` (emoji **หรือ** data URL รูปย่อ 56×56 — render ผ่าน `components/Emblem.tsx`), `tag` เลิกใช้แล้ว (คงคอลัมน์ nullable ไว้เฉย ๆ)
 - **Member** → `ign`, `job`, `level`, `role` (member) ผูกกับ Guild — สร้างห้องไม่สร้าง leader member แล้ว roster เริ่มว่าง
-- **Activity** → กิจกรรม/ปาร์ตี้ลงบอส: `partyCount` × `partySize` = จำนวนช่อง, `weekStart` (วันพฤหัส 00:00 เวลาไทย) = รอบบอสที่สังกัด, `partyNotes` (JSON map `{partyNo: note}` หมายเหตุต่อปาร์ตี้)
+- **Activity** → กิจกรรม/ปาร์ตี้ลงบอส: `partyCount` × `partySize` = จำนวนช่อง, `weekStart` (วันพฤหัส 00:00 เวลาไทย) = รอบบอสที่สังกัด, `partyNotes` (JSON map `{partyNo: note}` หมายเหตุต่อปาร์ตี้), `partyTimes` (JSON map `{partyNo: {day,start,dur}}` เวลานัดต่อปาร์ตี้ — day 0-6 จากพฤหัส, start "HH:mm", dur นาที) — ตอนจัดคนถ้าสมาชิกมีปาร์ตี้อื่นในสัปดาห์เดียวกันที่ช่วงเวลาทับซ้อนจะเตือน (ConfirmModal) แต่ยืนยันลงได้
 - **Signup** → จับคู่ member ↔ ช่อง (`partyNo`,`slotNo`) — unique แค่ที่ช่อง (1 ช่อง=1 คน) แต่ **คนซ้ำหลายช่องได้**
   - assign action `move` = ลากวางสลับ/ย้ายช่อง (drag-and-drop ที่ slot), picker โชว์สมาชิกทุกคน
 - **DB = Supabase Postgres** (ย้ายจาก SQLite แล้ว) — `provider = "postgresql"` + `directUrl` (DIRECT_URL session pooler สำหรับ migration, DATABASE_URL transaction pooler `?pgbouncer=true` สำหรับ runtime)

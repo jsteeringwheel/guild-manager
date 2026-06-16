@@ -263,11 +263,12 @@ export async function setSignups(
   slots: { partyNo: number; slotNo: number; memberId: string }[],
   notes: Record<string, string>,
   cleared: number[],
+  times: Record<string, { day: number; start: string; dur: number }>,
 ) {
   const res = await apiFetch(`/api/activities/${activityId}/signups`, {
     method: "PUT",
     headers: manageHeaders(guildId),
-    body: JSON.stringify({ slots, notes, cleared }),
+    body: JSON.stringify({ slots, notes, cleared, times }),
   });
   return parse<{ ok: boolean; count: number }>(res);
 }

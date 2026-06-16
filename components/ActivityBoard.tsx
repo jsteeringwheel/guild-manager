@@ -10,7 +10,7 @@ import {
   setSignups,
 } from "@/lib/api";
 import { BOSSES, BOSS_ICON } from "@/lib/game";
-import type { GuildDetail, PublicActivity } from "@/lib/serialize";
+import type { GuildDetail, PartyTime, PublicActivity } from "@/lib/serialize";
 import { currentWeekKey } from "@/lib/week";
 import { BossTags } from "./BossTags";
 import { ConfirmModal } from "./ConfirmModal";
@@ -20,6 +20,30 @@ import { EditActivityModal } from "./EditActivityModal";
 type SlotRef = { activityId: string; partyNo: number; slotNo: number };
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// ชื่อวันในรอบบอส (เริ่มพฤหัส 00:00 เวลาไทย) — index 0-6 จากต้นสัปดาห์
+const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as const;
+const DEFAULT_PARTY_TIME = { day: 0, start: "20:00", dur: 15 };
+
+// แปลง "HH:mm" → นาทีจากเที่ยงคืน
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+// ช่วงเวลา 2 ปาร์ตี้ทับซ้อนกันไหม (วันเดียวกัน + ช่วงเหลื่อม)
+function timesOverlap(a: PartyTime, b: PartyTime): boolean {
+  if (a.day !== b.day) return false;
+  const aS = toMinutes(a.start);
+  const bS = toMinutes(b.start);
+  return aS < bS + b.dur && bS < aS + a.dur;
+}
+// ป้ายเวลาแบบอ่านง่าย เช่น "พฤ 20:00–20:15"
+function fmtPartyTime(t: PartyTime): string {
+  const end = toMinutes(t.start) + t.dur;
+  const eh = String(Math.floor((end % 1440) / 60)).padStart(2, "0");
+  const em = String(end % 60).padStart(2, "0");
+  return `${DAY_LABELS[t.day] ?? "?"} ${t.start}–${eh}:${em}`;
+}
 
 export function ActivityBoard({
   guild,
@@ -377,6 +401,9 @@ function ActivityCard({
   function clearedFromActivity() {
     return new Set<number>(activity.clearedParties);
   }
+  function timesFromActivity() {
+    return new Map<string, PartyTime>(Object.entries(activity.partyTimes));
+  }
 
   // ลายเซ็นของ prop (signups + notes + cleared) — ตรวจว่ามี refetch จากภายนอกไหม
   const serverSig =
@@ -386,6 +413,8 @@ function ActivityCard({
       .join("|") +
     "||" +
     JSON.stringify(activity.partyNotes) +
+    "||" +
+    JSON.stringify(activity.partyTimes) +
     "||" +
     JSON.stringify([...activity.clearedParties].sort());
 
@@ -397,6 +426,10 @@ function ActivityCard({
   const [clearedDraft, setClearedDraft] = useState<Set<number>>(clearedFromActivity);
   const [clearedBaseline, setClearedBaseline] =
     useState<Set<number>>(clearedFromActivity);
+  const [timeDraft, setTimeDraft] =
+    useState<Map<string, PartyTime>>(timesFromActivity);
+  const [timeBaseline, setTimeBaseline] =
+    useState<Map<string, PartyTime>>(timesFromActivity);
   const [lastPropSig, setLastPropSig] = useState(serverSig);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -413,6 +446,9 @@ function ActivityCard({
     const cl = clearedFromActivity();
     setClearedBaseline(cl);
     setClearedDraft(cl);
+    const tm = timesFromActivity();
+    setTimeBaseline(tm);
+    setTimeDraft(tm);
   }
 
   // เวลาแก้ไขล่าสุด — โชว์เวลา local ทันทีหลังบันทึก (ไม่ต้องรอ refetch)
@@ -433,6 +469,16 @@ function ActivityCard({
     });
   }
 
+  // ตั้ง/ลบ เวลานัดของปาร์ตี้ (null = ลบ)
+  function setTimeAt(partyNo: number, time: PartyTime | null) {
+    setTimeDraft((d) => {
+      const n = new Map(d);
+      if (time) n.set(String(partyNo), time);
+      else n.delete(String(partyNo));
+      return n;
+    });
+  }
+
   // toggle เคลียร์แล้วของปาร์ตี้ (draft)
   function toggleCleared(partyNo: number) {
     setClearedDraft((s) => {
@@ -447,10 +493,16 @@ function ActivityCard({
   const sigOf = (m: Map<string, string>) =>
     [...m.entries()].map(([k, v]) => `${k}=${v.trim()}`).sort().join("|");
   const setSig = (s: Set<number>) => [...s].sort().join(",");
+  const timeSig = (m: Map<string, PartyTime>) =>
+    [...m.entries()]
+      .map(([k, t]) => `${k}=${t.day}:${t.start}:${t.dur}`)
+      .sort()
+      .join("|");
   const dirty =
     sigOf(draft) !== sigOf(baseline) ||
     sigOf(noteDraft) !== sigOf(noteBaseline) ||
-    setSig(clearedDraft) !== setSig(clearedBaseline);
+    setSig(clearedDraft) !== setSig(clearedBaseline) ||
+    timeSig(timeDraft) !== timeSig(timeBaseline);
 
   // รายงานสถานะ dirty ขึ้น board (กันเปลี่ยนสัปดาห์แล้วแก้ไขหาย) + เคลียร์ตอน unmount
   const activityId = activity.id;
@@ -475,11 +527,76 @@ function ActivityCard({
     });
   }
 
+  // รวบรวมปาร์ตี้ที่สมาชิกคนนี้อยู่ "ในสัปดาห์เดียวกัน" ที่มีเวลานัด
+  // กิจกรรมนี้ใช้ draft+timeDraft, กิจกรรมอื่นใช้ข้อมูลที่บันทึกแล้ว
+  function memberSchedule(memberId: string) {
+    const out: {
+      actId: string;
+      partyNo: number;
+      title: string;
+      bosses: string[];
+      time: PartyTime;
+    }[] = [];
+    const seenThis = new Set<number>();
+    for (const [k, v] of draft) {
+      if (v !== memberId) continue;
+      const p = Number(k.split(":")[0]);
+      if (seenThis.has(p)) continue;
+      seenThis.add(p);
+      const t = timeDraft.get(String(p));
+      if (t)
+        out.push({
+          actId: activity.id,
+          partyNo: p,
+          title: activity.title,
+          bosses: activity.bosses,
+          time: t,
+        });
+    }
+    for (const a of guild.activities) {
+      if (a.id === activity.id || a.weekStart !== activity.weekStart) continue;
+      const seen = new Set<number>();
+      for (const s of a.signups) {
+        if (s.memberId !== memberId || seen.has(s.partyNo)) continue;
+        seen.add(s.partyNo);
+        const t = a.partyTimes[String(s.partyNo)];
+        if (t)
+          out.push({
+            actId: a.id,
+            partyNo: s.partyNo,
+            title: a.title,
+            bosses: a.bosses,
+            time: t,
+          });
+      }
+    }
+    return out;
+  }
+
+  function applyPick(memberId: string, partyNo: number, slotNo: number) {
+    setDraft((d) => new Map(d).set(`${partyNo}:${slotNo}`, memberId));
+    setPicking(null);
+    setPendingPick(null);
+  }
+
   function pick(memberId: string) {
     if (!picking) return;
-    const key = `${picking.partyNo}:${picking.slotNo}`;
-    setDraft((d) => new Map(d).set(key, memberId));
-    setPicking(null);
+    const { partyNo, slotNo } = picking;
+    const targetTime = timeDraft.get(String(partyNo));
+    if (targetTime) {
+      const conflicts = memberSchedule(memberId).filter(
+        (e) =>
+          !(e.actId === activity.id && e.partyNo === partyNo) &&
+          timesOverlap(e.time, targetTime),
+      );
+      if (conflicts.length) {
+        const ign = memberById.get(memberId)?.ign ?? "สมาชิก";
+        setPendingPick({ memberId, partyNo, slotNo, ign, conflicts });
+        setPicking(null);
+        return;
+      }
+    }
+    applyPick(memberId, partyNo, slotNo);
   }
 
   async function saveDraft() {
@@ -491,11 +608,20 @@ function ActivityCard({
         return { partyNo: Number(p), slotNo: Number(s), memberId };
       });
       const notesObj = Object.fromEntries(noteDraft);
-      await setSignups(guild.id, activity.id, slots, notesObj, [...clearedDraft]);
+      const timesObj = Object.fromEntries(timeDraft);
+      await setSignups(
+        guild.id,
+        activity.id,
+        slots,
+        notesObj,
+        [...clearedDraft],
+        timesObj,
+      );
       // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
       setBaseline(new Map(draft));
       setNoteBaseline(new Map(noteDraft));
       setClearedBaseline(new Set(clearedDraft));
+      setTimeBaseline(new Map(timeDraft));
       setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
@@ -510,6 +636,7 @@ function ActivityCard({
     setDraft(new Map(baseline));
     setNoteDraft(new Map(noteBaseline));
     setClearedDraft(new Set(clearedBaseline));
+    setTimeDraft(new Map(timeBaseline));
     setResetConfirmOpen(false);
   }
 
@@ -550,6 +677,14 @@ function ActivityCard({
         m.bosses.some((b) => activity.bosses.includes(b))),
   );
   const [pickQuery, setPickQuery] = useState("");
+  // จัดคนแล้วเจอเวลาทับซ้อน — เก็บไว้รอยืนยัน
+  const [pendingPick, setPendingPick] = useState<{
+    memberId: string;
+    partyNo: number;
+    slotNo: number;
+    ign: string;
+    conflicts: { title: string; partyNo: number; time: PartyTime }[];
+  } | null>(null);
   const pickQ = pickQuery.trim().toLowerCase();
   const shownPick = pickQ
     ? pickList.filter((m) => m.ign.toLowerCase().includes(pickQ))
@@ -781,6 +916,11 @@ function ActivityCard({
                   </span>
                 )}
               </div>
+              <PartyTime
+                value={timeDraft.get(String(partyNo)) ?? null}
+                canManage={canManage}
+                onChange={(t) => setTimeAt(partyNo, t)}
+              />
               <PartyNote
                 value={noteDraft.get(String(partyNo)) ?? ""}
                 canManage={canManage}
@@ -1030,9 +1170,31 @@ function ActivityCard({
           guildId={guild.id}
           activity={activity}
           onClose={() => setEditOpen(false)}
-          onSaved={onChanged}
+          onSaved={() => {
+            setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที (ไม่รอ refetch)
+            onChanged();
+          }}
         />
       )}
+
+      <ConfirmModal
+        open={!!pendingPick}
+        title="⚠️ เวลานัดทับซ้อน"
+        message={
+          pendingPick
+            ? `${pendingPick.ign} มีปาร์ตี้เวลาทับกันอยู่แล้ว: ${pendingPick.conflicts
+                .map((c) => `${c.title} ปาร์ตี้ ${c.partyNo} (${fmtPartyTime(c.time)})`)
+                .join(", ")} — ยืนยันจัดลงเวลาซ้ำ?`
+            : ""
+        }
+        confirmLabel="ยืนยันลง"
+        confirmClass=""
+        onConfirm={() =>
+          pendingPick &&
+          applyPick(pendingPick.memberId, pendingPick.partyNo, pendingPick.slotNo)
+        }
+        onCancel={() => setPendingPick(null)}
+      />
 
       <ConfirmModal
         open={resetConfirmOpen}
@@ -1213,6 +1375,128 @@ function clampInt(raw: string, min: number, max: number): number {
 }
 
 // หมายเหตุต่อปาร์ตี้ — controlled (แก้ใน draft เฉยๆ บันทึกพร้อมปุ่ม "บันทึก" ของการ์ด)
+function PartyTime({
+  value,
+  canManage,
+  onChange,
+}: {
+  value: PartyTime | null;
+  canManage: boolean;
+  onChange: (t: PartyTime | null) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (editing && canManage) {
+    const v = value ?? DEFAULT_PARTY_TIME;
+    return (
+      <div
+        className="mb-2 flex flex-wrap items-center justify-center gap-1"
+        style={{
+          background: "var(--paper-2)",
+          border: "2px solid var(--wood-soft)",
+          borderRadius: 8,
+          padding: "5px 6px",
+        }}
+      >
+        <select
+          className="input-pixel"
+          style={{ padding: "3px 6px", fontSize: 14, width: "auto" }}
+          value={v.day}
+          onChange={(e) => onChange({ ...v, day: Number(e.target.value) })}
+        >
+          {DAY_LABELS.map((d, i) => (
+            <option key={i} value={i}>
+              {d}
+            </option>
+          ))}
+        </select>
+        <input
+          type="time"
+          className="input-pixel"
+          style={{ padding: "3px 6px", fontSize: 14, width: "auto" }}
+          value={v.start}
+          onChange={(e) =>
+            onChange({ ...v, start: e.target.value || "20:00" })
+          }
+        />
+        <span className="flex items-center gap-1" style={{ fontSize: 14 }}>
+          <input
+            type="number"
+            className="input-pixel"
+            style={{ padding: "3px 6px", fontSize: 14, width: 56 }}
+            min={15}
+            max={180}
+            step={5}
+            value={v.dur}
+            onChange={(e) =>
+              onChange({ ...v, dur: Number(e.target.value) || 15 })
+            }
+          />
+          นาที
+        </span>
+        <button
+          className="btn-pixel btn-green"
+          style={{ padding: "3px 9px", fontSize: "0.8rem" }}
+          onClick={() => setEditing(false)}
+        >
+          เสร็จ
+        </button>
+        <button
+          className="btn-pixel btn-ghost"
+          style={{ padding: "3px 9px", fontSize: "0.8rem" }}
+          onClick={() => {
+            onChange(null);
+            setEditing(false);
+          }}
+        >
+          ลบเวลา
+        </button>
+      </div>
+    );
+  }
+
+  if (!canManage) {
+    return value ? (
+      <p
+        className="mb-2 text-center text-ink-soft"
+        style={{ fontSize: 14 }}
+      >
+        🕒 {fmtPartyTime(value)}
+      </p>
+    ) : null;
+  }
+
+  // ผู้จัดการ: มีเวลา = ป้ายกดแก้ได้, ไม่มี = ปุ่มเพิ่มเวลา
+  return value ? (
+    <button
+      className="mb-2 flex w-full items-center justify-center gap-1"
+      style={{
+        fontSize: 14,
+        color: "var(--ink)",
+        background: "var(--paper-2)",
+        border: "2px dashed var(--wood-soft)",
+        borderRadius: 8,
+        padding: "3px 8px",
+      }}
+      title="คลิกเพื่อแก้เวลานัด"
+      onClick={() => setEditing(true)}
+    >
+      🕒 {fmtPartyTime(value)} ✏️
+    </button>
+  ) : (
+    <button
+      className="btn-pixel btn-ghost mb-2 w-full"
+      style={{ padding: "3px 8px", fontSize: "0.8rem" }}
+      onClick={() => {
+        onChange(DEFAULT_PARTY_TIME);
+        setEditing(true);
+      }}
+    >
+      🕒 + เพิ่มเวลานัด
+    </button>
+  );
+}
+
 function PartyNote({
   value,
   canManage,

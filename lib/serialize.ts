@@ -14,6 +14,13 @@ export type GuildCard = {
   activityCount: number;
 };
 
+// เวลานัดของปาร์ตี้: วัน (0-6 จากต้นสัปดาห์/พฤหัส), เวลาเริ่ม "HH:mm", ระยะเวลา (นาที)
+export type PartyTime = {
+  day: number;
+  start: string;
+  dur: number;
+};
+
 export type PublicMember = {
   id: string;
   ign: string;
@@ -31,6 +38,7 @@ export type PublicActivity = {
   weekStart: string; // ISO ของวันพฤหัสเริ่มสัปดาห์ (รอบบอส)
   updatedAt: string; // ISO เวลาแก้ไขล่าสุด
   partyNotes: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
+  partyTimes: Record<string, PartyTime>; // { "1": { day, start, dur }, ... }
   clearedParties: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว เช่น [1, 3]
   signups: {
     memberId: string;
@@ -70,6 +78,30 @@ function parsePartyNotes(raw: string | null): Record<string, string> {
     // ใช้ค่าว่าง
   }
   return {};
+}
+
+// แปลง JSON ของเวลานัดปาร์ตี้ → map (กัน parse พัง + validate รูปแบบ)
+function parsePartyTimes(raw: string | null): Record<string, PartyTime> {
+  if (!raw) return {};
+  try {
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== "object") return {};
+    const out: Record<string, PartyTime> = {};
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      if (!v || typeof v !== "object") continue;
+      const t = v as { day?: unknown; start?: unknown; dur?: unknown };
+      const day = Number(t.day);
+      const dur = Number(t.dur);
+      const start = String(t.start ?? "");
+      if (!Number.isInteger(day) || day < 0 || day > 6) continue;
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) continue;
+      if (!Number.isFinite(dur) || dur < 1) continue;
+      out[k] = { day, start, dur: Math.round(dur) };
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 // แปลง JSON array ของปาร์ตี้ที่เคลียร์แล้ว → number[]
@@ -124,6 +156,7 @@ export function toGuildDetail(
       weekStart: (a.weekStart ?? getWeekStart(a.createdAt)).toISOString(),
       updatedAt: a.updatedAt.toISOString(),
       partyNotes: parsePartyNotes(a.partyNotes),
+      partyTimes: parsePartyTimes(a.partyTimes),
       clearedParties: parseClearedParties(a.clearedParties),
       signups: a.signups.map((s) => ({
         memberId: s.memberId,
