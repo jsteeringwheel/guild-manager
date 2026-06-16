@@ -66,8 +66,23 @@ model Activity {
   updatedAt   DateTime  @default(now()) @updatedAt // เวลาแก้ไขล่าสุด
 
   signups Signup[]
+  images  PartyImage[]
 
   @@index([guildId, weekStart])
+}
+
+/// รูปสถิติที่แนบใต้ปาร์ตี้ (เก็บไฟล์จริงใน Supabase Storage)
+model PartyImage {
+  id         String   @id @default(cuid())
+  activityId String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  partyNo    Int // ปาร์ตี้ที่รูปนี้สังกัด
+  boss       String // บอสที่ tag (ต้องเป็นบอสในกิจกรรม)
+  path       String // path ในบักเก็ต (ไว้ลบไฟล์)
+  url        String // public URL ไว้แสดง
+  createdAt  DateTime @default(now())
+
+  @@index([activityId])
 }
 
 /// การลงชื่อสมาชิกเข้าช่องปาร์ตี้ของกิจกรรม

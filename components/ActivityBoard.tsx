@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   copyWeek,
   createActivity,
+  deletePartyImage,
   deleteActivity,
   reorderActivities,
   setSignups,
+  uploadPartyImage,
 } from "@/lib/api";
 import { BOSSES, BOSS_ICON } from "@/lib/game";
 import type { GuildDetail, PartyTime, PublicActivity } from "@/lib/serialize";
@@ -477,6 +479,15 @@ function ActivityCard({
   if (activity.updatedAt !== prevUpdatedAt) {
     setPrevUpdatedAt(activity.updatedAt);
     setEditedAt(activity.updatedAt);
+  }
+
+  // รูปสถิติแนบใต้ปาร์ตี้ — เก็บ local อัปเดตทันทีหลัง upload/delete (ไม่ refetch)
+  const [images, setImages] = useState(activity.images);
+  const imgSig = JSON.stringify(activity.images);
+  const [prevImgSig, setPrevImgSig] = useState(imgSig);
+  if (imgSig !== prevImgSig) {
+    setPrevImgSig(imgSig);
+    setImages(activity.images);
   }
 
   // แก้หมายเหตุปาร์ตี้ใน draft (ว่าง = ลบ)
@@ -1042,7 +1053,9 @@ function ActivityCard({
                   const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
                   const isVice = !!filled && slotNo === 2; // ช่องสอง = รองหัวหน้าปาร์ตี้
                   const conflict =
-                    !!memberId && slotHasTimeConflict(memberId, partyNo);
+                    canManage &&
+                    !!memberId &&
+                    slotHasTimeConflict(memberId, partyNo);
                   return (
                     <div
                       key={slotNo}
@@ -1166,6 +1179,20 @@ function ActivityCard({
                   );
                 })}
               </div>
+
+              {/* รูปสถิติแนบใต้ปาร์ตี้ (เลือก tag บอสในกิจกรรม) */}
+              <PartyImages
+                guildId={guild.id}
+                activityId={activity.id}
+                partyNo={partyNo}
+                bosses={activity.bosses}
+                images={images.filter((im) => im.partyNo === partyNo)}
+                canManage={canManage}
+                onUploaded={(im) => setImages((p) => [...p, im])}
+                onDeleted={(imgId) =>
+                  setImages((p) => p.filter((x) => x.id !== imgId))
+                }
+              />
             </div>
           );
         })}
@@ -1642,6 +1669,183 @@ function PartyTime({
     >
       🕒 + เพิ่มเวลานัด
     </button>
+  );
+}
+
+type PartyImg = { id: string; partyNo: number; boss: string; url: string };
+
+// รูปสถิติแนบใต้ปาร์ตี้ — จัดกลุ่มตามบอส (≤4/บอส), ผู้จัดการแนบ/ลบได้
+function PartyImages({
+  guildId,
+  activityId,
+  partyNo,
+  bosses,
+  images,
+  canManage,
+  onUploaded,
+  onDeleted,
+}: {
+  guildId: string;
+  activityId: string;
+  partyNo: number;
+  bosses: string[];
+  images: PartyImg[];
+  canManage: boolean;
+  onUploaded: (im: PartyImg) => void;
+  onDeleted: (imgId: string) => void;
+}) {
+  const [busyBoss, setBusyBoss] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const [lightbox, setLightbox] = useState<string | null>(null);
+
+  if (bosses.length === 0) return null; // ไม่มีบอสให้ tag
+
+  async function handleFile(boss: string, file: File | undefined) {
+    if (!file) return;
+    setBusyBoss(boss);
+    setErr("");
+    try {
+      const { image } = await uploadPartyImage(
+        guildId,
+        activityId,
+        file,
+        partyNo,
+        boss,
+      );
+      onUploaded(image);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ");
+    } finally {
+      setBusyBoss(null);
+    }
+  }
+
+  async function handleDelete(imgId: string) {
+    setErr("");
+    try {
+      await deletePartyImage(guildId, activityId, imgId);
+      onDeleted(imgId);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "ลบไม่สำเร็จ");
+    }
+  }
+
+  // ผู้ชม: โชว์เฉพาะบอสที่มีรูป · ผู้จัดการ: โชว์ทุกบอสเพื่อให้แนบได้
+  const shownBosses = canManage
+    ? bosses
+    : bosses.filter((b) => images.some((im) => im.boss === b));
+  if (shownBosses.length === 0) return null;
+
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {shownBosses.map((boss) => {
+        const imgs = images.filter((im) => im.boss === boss);
+        return (
+          <div key={boss}>
+            <div
+              className="mb-1 flex items-center gap-1 text-ink-soft"
+              style={{ fontSize: 13 }}
+            >
+              {BOSS_ICON[boss] && (
+                <img
+                  src={BOSS_ICON[boss]}
+                  alt=""
+                  style={{ width: 16, height: 16, borderRadius: 4 }}
+                />
+              )}
+              <span>
+                📊 {boss} ({imgs.length}/4)
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {imgs.map((im) => (
+                <div
+                  key={im.id}
+                  style={{ position: "relative", width: 54, height: 54 }}
+                >
+                  <img
+                    src={im.url}
+                    alt={boss}
+                    onClick={() => setLightbox(im.url)}
+                    style={{
+                      width: 54,
+                      height: 54,
+                      objectFit: "cover",
+                      borderRadius: 6,
+                      cursor: "pointer",
+                      border: "1px solid var(--wood-soft)",
+                    }}
+                  />
+                  {canManage && (
+                    <button
+                      className="badge"
+                      style={{
+                        position: "absolute",
+                        top: -6,
+                        right: -6,
+                        cursor: "pointer",
+                        background: "var(--red)",
+                        color: "#fff",
+                        padding: "0 5px",
+                      }}
+                      title="ลบรูป"
+                      onClick={() => handleDelete(im.id)}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+              {canManage && imgs.length < 4 && (
+                <label
+                  className="slot slot--clickable"
+                  style={{
+                    width: 54,
+                    height: 54,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: 20,
+                    cursor: "pointer",
+                  }}
+                  title="แนบรูปสถิติ"
+                >
+                  {busyBoss === boss ? "…" : "＋"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    disabled={busyBoss === boss}
+                    onChange={(e) => {
+                      handleFile(boss, e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      {err && (
+        <p className="text-red" style={{ fontSize: 13 }}>
+          ⚠ {err}
+        </p>
+      )}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(0,0,0,0.85)" }}
+          onClick={() => setLightbox(null)}
+        >
+          <img
+            src={lightbox}
+            alt=""
+            style={{ maxWidth: "100%", maxHeight: "90vh", borderRadius: 8 }}
+          />
+        </div>
+      )}
+    </div>
   );
 }
 

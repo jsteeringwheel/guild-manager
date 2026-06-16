@@ -18,6 +18,7 @@ export async function GET(
         orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
         include: {
           signups: { include: { member: { select: { ign: true } } } },
+          images: { orderBy: { createdAt: "asc" } },
         },
       },
     },

@@ -273,6 +273,44 @@ export async function setSignups(
   return parse<{ ok: boolean; count: number }>(res);
 }
 
+// แนบรูปสถิติใต้ปาร์ตี้ (multipart) — เลือกบอสที่ tag
+export async function uploadPartyImage(
+  guildId: string,
+  activityId: string,
+  file: File,
+  partyNo: number,
+  boss: string,
+) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("partyNo", String(partyNo));
+  form.append("boss", boss);
+  // ไม่ตั้ง Content-Type ให้ browser ใส่ boundary เอง แต่ยังแนบ header สิทธิ์
+  const headers = manageHeaders(guildId) as Record<string, string>;
+  delete headers["Content-Type"];
+  const res = await apiFetch(`/api/activities/${activityId}/images`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+  return parse<{ image: { id: string; partyNo: number; boss: string; url: string } }>(
+    res,
+  );
+}
+
+// ลบรูปสถิติ
+export async function deletePartyImage(
+  guildId: string,
+  activityId: string,
+  imageId: string,
+) {
+  const res = await apiFetch(
+    `/api/activities/${activityId}/images/${imageId}`,
+    { method: "DELETE", headers: manageHeaders(guildId) },
+  );
+  return parse<{ ok: boolean }>(res);
+}
+
 export async function assignSlot(
   guildId: string,
   activityId: string,

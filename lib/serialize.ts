@@ -1,7 +1,13 @@
 // ── shape ข้อมูลที่ส่งให้ client ──────────────────────────────
 // ตัด leaderKey/accessCode ออกเสมอ ยกเว้นกรณีหัวกิลด์เพิ่งสร้าง
 
-import type { Activity, Guild, Member, Signup } from "@prisma/client";
+import type {
+  Activity,
+  Guild,
+  Member,
+  PartyImage,
+  Signup,
+} from "@prisma/client";
 import { getWeekStart } from "./week";
 
 export type GuildCard = {
@@ -45,6 +51,12 @@ export type PublicActivity = {
     partyNo: number;
     slotNo: number;
   }[];
+  images: {
+    id: string;
+    partyNo: number;
+    boss: string;
+    url: string;
+  }[]; // รูปสถิติแนบใต้ปาร์ตี้
 };
 
 export type GuildDetail = {
@@ -59,6 +71,7 @@ export type GuildDetail = {
 
 type ActivityWithSignups = Activity & {
   signups: (Signup & { member: Pick<Member, "ign"> })[];
+  images: PartyImage[];
 };
 
 // แปลง JSON string ของ partyNotes → map (กัน parse พัง)
@@ -160,6 +173,12 @@ export function toGuildDetail(
         ign: s.member.ign,
         partyNo: s.partyNo,
         slotNo: s.slotNo,
+      })),
+      images: a.images.map((im) => ({
+        id: im.id,
+        partyNo: im.partyNo,
+        boss: im.boss,
+        url: im.url,
       })),
     })),
   };
