@@ -1265,11 +1265,34 @@ function ActivityCard({
         open={!!pendingPick}
         title="⚠️ เวลานัดทับซ้อน"
         message={
-          pendingPick
-            ? `${pendingPick.ign} มีปาร์ตี้เวลาทับกันอยู่แล้ว: ${pendingPick.conflicts
-                .map((c) => `${c.title} ปาร์ตี้ ${c.partyNo} (${fmtPartyTime(c.time)})`)
-                .join(", ")} — ยืนยันจัดลงเวลาซ้ำ?`
-            : ""
+          pendingPick ? (
+            <>
+              <div className="mb-2">
+                {pendingPick.ign} มีปาร์ตี้เวลาทับกันอยู่แล้ว — ยืนยันจัดลงเวลาซ้ำ?
+              </div>
+              {groupConflicts(
+                pendingPick.conflicts.map((c) => ({
+                  ign: pendingPick.ign,
+                  title: c.title,
+                  partyNo: c.partyNo,
+                  time: c.time,
+                })),
+              ).map((g, i) => (
+                <div key={i} className="mb-2">
+                  <div style={{ color: "var(--ink)", fontWeight: 600 }}>
+                    {g.title} ปาร์ตี้ {g.partyNo} ({fmtPartyTime(g.time)})
+                  </div>
+                  {g.igns.map((ign, j) => (
+                    <div key={j} style={{ fontSize: 15 }}>
+                      {ign}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </>
+          ) : (
+            ""
+          )
         }
         confirmLabel="ยืนยันลง"
         confirmClass=""
