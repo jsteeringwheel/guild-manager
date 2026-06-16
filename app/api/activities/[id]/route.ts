@@ -10,7 +10,7 @@ async function loadAndAuthorize(activityId: string, headers: Headers) {
       partySize: true,
     },
   });
-  if (!activity) return { error: "ไม่พบกิจกรรม", status: 404 as const };
+  if (!activity) return { error: "ไม่พบตารางบอส", status: 404 as const };
 
   const auth = await authorizeManage(activity.guildId, headers);
   if (!auth.ok) return { error: auth.reason, status: 403 as const };
@@ -44,7 +44,7 @@ export async function PATCH(
 
   const title = body.title?.trim();
   if (!title) {
-    return NextResponse.json({ error: "ต้องใส่ชื่อกิจกรรม" }, { status: 400 });
+    return NextResponse.json({ error: "ต้องใส่ชื่อตารางบอส" }, { status: 400 });
   }
   const bosses = Array.isArray(body.bosses)
     ? body.bosses.map((b) => b.trim()).filter(Boolean)

@@ -85,7 +85,7 @@ export function GuildGrid({ guilds }: { guilds: GuildCard[] }) {
                   style={{ fontSize: 16 }}
                 >
                   <span>👥 {g.memberCount} คน</span>
-                  <span>⚔️ {g.activityCount} กิจกรรม</span>
+                  <span>⚔️ {g.activityCount} ตารางบอส</span>
                   <span style={{ color: unlocked ? "var(--green)" : "var(--orange-deep)" }}>
                     {unlocked ? "เข้าได้" : "🔒 ใส่รหัส"}
                   </span>

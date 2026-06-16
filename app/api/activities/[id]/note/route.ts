@@ -22,7 +22,7 @@ export async function POST(
     },
   });
   if (!activity) {
-    return NextResponse.json({ error: "ไม่พบกิจกรรม" }, { status: 404 });
+    return NextResponse.json({ error: "ไม่พบตารางบอส" }, { status: 404 });
   }
 
   const auth = await authorizeManage(activity.guildId, request.headers);

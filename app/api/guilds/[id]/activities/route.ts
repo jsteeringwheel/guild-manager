@@ -32,7 +32,7 @@ export async function POST(
 
   const title = body.title?.trim();
   if (!title) {
-    return NextResponse.json({ error: "ต้องใส่ชื่อกิจกรรม" }, { status: 400 });
+    return NextResponse.json({ error: "ต้องใส่ชื่อตารางบอส" }, { status: 400 });
   }
 
   const partyCount = clamp(body.partyCount ?? 1, 1, 10);

@@ -32,7 +32,7 @@ export function EditActivityModal({
   }
 
   async function save() {
-    if (!title.trim()) return setError("ใส่ชื่อกิจกรรม");
+    if (!title.trim()) return setError("ใส่ชื่อตารางบอส");
     setBusy(true);
     setError("");
     try {
@@ -62,10 +62,10 @@ export function EditActivityModal({
         className="panel max-h-[88vh] w-full max-w-lg overflow-y-auto p-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-orange">แก้ไขกิจกรรม</h2>
+        <h2 className="text-orange">แก้ไขตารางบอส</h2>
         <hr className="divider my-4" />
 
-        <label className="mb-1 block text-ink-soft">ชื่อกิจกรรม</label>
+        <label className="mb-1 block text-ink-soft">ชื่อตารางบอส</label>
         <input
           className="input-pixel mb-3"
           value={title}

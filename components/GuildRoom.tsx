@@ -179,7 +179,7 @@ export function GuildRoom({ header }: { header: Header }) {
       <ConfirmModal
         open={deleteOpen}
         title="ลบกิลด์"
-        message={`ลบกิลด์ "${guild?.name ?? header.name}" ถาวร? สมาชิก กิจกรรม และปาร์ตี้ทั้งหมดจะหายไปด้วย`}
+        message={`ลบกิลด์ "${guild?.name ?? header.name}" ถาวร? สมาชิก ตารางบอส และปาร์ตี้ทั้งหมดจะหายไปด้วย`}
         confirmLabel="ลบกิลด์"
         confirmClass="btn-red"
         busy={deleting}

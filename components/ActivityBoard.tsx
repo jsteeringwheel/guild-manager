@@ -196,7 +196,7 @@ export function ActivityBoard({
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-onbg">กิจกรรม &amp; ปาร์ตี้ลงบอส</h2>
+      <h2 className="text-onbg">ตารางบอส &amp; ปาร์ตี้ลงบอส</h2>
 
       {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
       <div className="panel p-3">
@@ -326,12 +326,12 @@ export function ActivityBoard({
 
       {weekActivities.length === 0 ? (
         <div className="panel p-6 text-center text-ink-soft">
-          ยังไม่มีกิจกรรมในสัปดาห์นี้
+          ยังไม่มีตารางบอสในสัปดาห์นี้
           {canManage ? " — สร้างปาร์ตี้ลงบอสได้เลย" : ""}
         </div>
       ) : searchActive && shownActivities.length === 0 ? (
         <div className="panel p-6 text-center text-ink-soft">
-          ไม่พบ &quot;{highlightName}&quot; ในกิจกรรมสัปดาห์นี้
+          ไม่พบ &quot;{highlightName}&quot; ในตารางบอสสัปดาห์นี้
         </div>
       ) : (
         shownActivities.map((a) => {
@@ -359,8 +359,8 @@ export function ActivityBoard({
 
       <ConfirmModal
         open={!!copyTarget}
-        title="คัดลอกตารางกิจกรรม"
-        message={`"${copyTarget?.label ?? ""}" มีตารางกิจกรรมอยู่แล้ว — คัดลอกทับของเดิมทั้งหมด?`}
+        title="คัดลอกตารางบอส"
+        message={`"${copyTarget?.label ?? ""}" มีตารางบอสอยู่แล้ว — คัดลอกทับของเดิมทั้งหมด?`}
         confirmLabel="ทับเลย"
         confirmClass=""
         busy={copying}
@@ -1281,7 +1281,7 @@ function ActivityCard({
                   onChange={(e) => setPickQuery(e.target.value)}
                 />
                 {pickList.length === 0 ? (
-                  <p className="text-ink-soft">ทุกคนถูกจัดลงกิจกรรมนี้แล้ว</p>
+                  <p className="text-ink-soft">ทุกคนถูกจัดลงตารางบอสนี้แล้ว</p>
                 ) : shownPick.length === 0 ? (
                   <p className="text-ink-soft">ไม่พบชื่อที่ค้นหา</p>
                 ) : (
@@ -1421,8 +1421,8 @@ function ActivityCard({
 
       <ConfirmModal
         open={deleteOpen}
-        title="ลบกิจกรรม"
-        message={`ลบกิจกรรม "${activity.title}" และการจัดปาร์ตี้ทั้งหมด?`}
+        title="ลบตารางบอส"
+        message={`ลบตารางบอส "${activity.title}" และการจัดปาร์ตี้ทั้งหมด?`}
         confirmLabel="ลบ"
         confirmClass="btn-red"
         busy={deleting}
@@ -1459,7 +1459,7 @@ function CreateActivityForm({
   }
 
   async function submit() {
-    if (!title.trim()) return setError("ใส่ชื่อกิจกรรม");
+    if (!title.trim()) return setError("ใส่ชื่อตารางบอส");
     setBusy(true);
     setError("");
     try {
@@ -1496,7 +1496,7 @@ function CreateActivityForm({
   return (
     <div className="panel w-full basis-full p-4">
       <h3 className="mb-3 text-orange">สร้างตารางบอสใหม่</h3>
-      <label className="mb-1 block text-ink-soft">ชื่อกิจกรรม</label>
+      <label className="mb-1 block text-ink-soft">ชื่อตารางบอส</label>
       <input
         className="input-pixel mb-3"
         value={title}

@@ -26,7 +26,7 @@ export async function POST(
     select: { guildId: true, partyCount: true, boss: true },
   });
   if (!activity) {
-    return NextResponse.json({ error: "ไม่พบกิจกรรม" }, { status: 404 });
+    return NextResponse.json({ error: "ไม่พบตารางบอส" }, { status: 404 });
   }
 
   const auth = await authorizeContribute(activity.guildId, request.headers);
@@ -56,7 +56,7 @@ export async function POST(
     : [];
   if (!bosses.includes(boss)) {
     return NextResponse.json(
-      { error: "บอสนี้ไม่อยู่ในกิจกรรม" },
+      { error: "บอสนี้ไม่อยู่ในตารางบอส" },
       { status: 400 },
     );
   }
