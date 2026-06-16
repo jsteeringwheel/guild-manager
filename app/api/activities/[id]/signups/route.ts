@@ -33,7 +33,7 @@ export async function PUT(
   let body: {
     slots?: { partyNo?: number; slotNo?: number; memberId?: string }[];
     notes?: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
-    times?: Record<string, { day?: unknown; start?: unknown; dur?: unknown }>;
+    times?: Record<string, { day?: unknown; start?: unknown }>;
     cleared?: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว
   };
   try {
@@ -86,24 +86,18 @@ export async function PUT(
   }
   const partyNotes = Object.keys(notes).length ? JSON.stringify(notes) : null;
 
-  // clean เวลานัดปาร์ตี้ (partyNo ในขอบเขต, day 0-6, start HH:mm, dur 15-180)
+  // clean เวลานัดปาร์ตี้ (partyNo ในขอบเขต, day 0-6, start HH:mm)
   const timesIn = body.times && typeof body.times === "object" ? body.times : {};
-  const times: Record<string, { day: number; start: string; dur: number }> = {};
+  const times: Record<string, { day: number; start: string }> = {};
   for (const [k, v] of Object.entries(timesIn)) {
     const pn = Number(k);
     if (!Number.isInteger(pn) || pn < 1 || pn > activity.partyCount) continue;
     if (!v || typeof v !== "object") continue;
     const day = Number(v.day);
-    const dur = Number(v.dur);
     const start = String(v.start ?? "");
     if (!Number.isInteger(day) || day < 0 || day > 6) continue;
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) continue;
-    if (!Number.isFinite(dur)) continue;
-    times[String(pn)] = {
-      day,
-      start,
-      dur: Math.min(180, Math.max(15, Math.round(dur))),
-    };
+    times[String(pn)] = { day, start };
   }
   const partyTimes = Object.keys(times).length ? JSON.stringify(times) : null;
 

@@ -263,7 +263,7 @@ export async function setSignups(
   slots: { partyNo: number; slotNo: number; memberId: string }[],
   notes: Record<string, string>,
   cleared: number[],
-  times: Record<string, { day: number; start: string; dur: number }>,
+  times: Record<string, { day: number; start: string }>,
 ) {
   const res = await apiFetch(`/api/activities/${activityId}/signups`, {
     method: "PUT",

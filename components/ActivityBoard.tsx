@@ -23,26 +23,15 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 // ชื่อวันในรอบบอส (เริ่มพฤหัส 00:00 เวลาไทย) — index 0-6 จากต้นสัปดาห์
 const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as const;
-const DEFAULT_PARTY_TIME = { day: 0, start: "20:00", dur: 15 };
+const DEFAULT_PARTY_TIME = { day: 0, start: "20:00" };
 
-// แปลง "HH:mm" → นาทีจากเที่ยงคืน
-function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-}
-// ช่วงเวลา 2 ปาร์ตี้ทับซ้อนกันไหม (วันเดียวกัน + ช่วงเหลื่อม)
+// เวลานัดซ้ำกันไหม — วันเดียวกัน + เวลาเริ่มตรงกัน
 function timesOverlap(a: PartyTime, b: PartyTime): boolean {
-  if (a.day !== b.day) return false;
-  const aS = toMinutes(a.start);
-  const bS = toMinutes(b.start);
-  return aS < bS + b.dur && bS < aS + a.dur;
+  return a.day === b.day && a.start === b.start;
 }
-// ป้ายเวลาแบบอ่านง่าย เช่น "พฤ 20:00–20:15"
+// ป้ายเวลาแบบอ่านง่าย เช่น "พฤ 20:00"
 function fmtPartyTime(t: PartyTime): string {
-  const end = toMinutes(t.start) + t.dur;
-  const eh = String(Math.floor((end % 1440) / 60)).padStart(2, "0");
-  const em = String(end % 60).padStart(2, "0");
-  return `${DAY_LABELS[t.day] ?? "?"} ${t.start}–${eh}:${em}`;
+  return `${DAY_LABELS[t.day] ?? "?"} ${t.start}`;
 }
 
 export function ActivityBoard({
@@ -495,7 +484,7 @@ function ActivityCard({
   const setSig = (s: Set<number>) => [...s].sort().join(",");
   const timeSig = (m: Map<string, PartyTime>) =>
     [...m.entries()]
-      .map(([k, t]) => `${k}=${t.day}:${t.start}:${t.dur}`)
+      .map(([k, t]) => `${k}=${t.day}:${t.start}`)
       .sort()
       .join("|");
   const dirty =
@@ -1390,67 +1379,56 @@ function PartyTime({
     const v = value ?? DEFAULT_PARTY_TIME;
     return (
       <div
-        className="mb-2 flex flex-wrap items-center justify-center gap-1"
+        className="mb-2 flex flex-col items-center gap-2"
         style={{
           background: "var(--paper-2)",
           border: "2px solid var(--wood-soft)",
           borderRadius: 8,
-          padding: "5px 6px",
+          padding: "6px",
         }}
       >
-        <select
-          className="input-pixel"
-          style={{ padding: "3px 6px", fontSize: 14, width: "auto" }}
-          value={v.day}
-          onChange={(e) => onChange({ ...v, day: Number(e.target.value) })}
-        >
-          {DAY_LABELS.map((d, i) => (
-            <option key={i} value={i}>
-              {d}
-            </option>
-          ))}
-        </select>
-        <input
-          type="time"
-          className="input-pixel"
-          style={{ padding: "3px 6px", fontSize: 14, width: "auto" }}
-          value={v.start}
-          onChange={(e) =>
-            onChange({ ...v, start: e.target.value || "20:00" })
-          }
-        />
-        <span className="flex items-center gap-1" style={{ fontSize: 14 }}>
-          <input
-            type="number"
+        <div className="flex flex-wrap items-center justify-center gap-1">
+          <select
             className="input-pixel"
-            style={{ padding: "3px 6px", fontSize: 14, width: 56 }}
-            min={15}
-            max={180}
-            step={5}
-            value={v.dur}
+            style={{ padding: "3px 6px", fontSize: 14, width: "auto" }}
+            value={v.day}
+            onChange={(e) => onChange({ ...v, day: Number(e.target.value) })}
+          >
+            {DAY_LABELS.map((d, i) => (
+              <option key={i} value={i}>
+                {d}
+              </option>
+            ))}
+          </select>
+          <input
+            type="time"
+            className="input-pixel"
+            style={{ padding: "3px 6px", fontSize: 14, width: "auto" }}
+            value={v.start}
             onChange={(e) =>
-              onChange({ ...v, dur: Number(e.target.value) || 15 })
+              onChange({ ...v, start: e.target.value || "20:00" })
             }
           />
-          นาที
-        </span>
-        <button
-          className="btn-pixel btn-green"
-          style={{ padding: "3px 9px", fontSize: "0.8rem" }}
-          onClick={() => setEditing(false)}
-        >
-          เสร็จ
-        </button>
-        <button
-          className="btn-pixel btn-ghost"
-          style={{ padding: "3px 9px", fontSize: "0.8rem" }}
-          onClick={() => {
-            onChange(null);
-            setEditing(false);
-          }}
-        >
-          ลบเวลา
-        </button>
+        </div>
+        <div className="flex items-center justify-center gap-2">
+          <button
+            className="btn-pixel btn-green"
+            style={{ padding: "3px 12px", fontSize: "0.8rem" }}
+            onClick={() => setEditing(false)}
+          >
+            เสร็จ
+          </button>
+          <button
+            className="btn-pixel btn-ghost"
+            style={{ padding: "3px 12px", fontSize: "0.8rem" }}
+            onClick={() => {
+              onChange(null);
+              setEditing(false);
+            }}
+          >
+            ลบเวลา
+          </button>
+        </div>
       </div>
     );
   }

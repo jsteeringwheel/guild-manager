@@ -14,11 +14,10 @@ export type GuildCard = {
   activityCount: number;
 };
 
-// เวลานัดของปาร์ตี้: วัน (0-6 จากต้นสัปดาห์/พฤหัส), เวลาเริ่ม "HH:mm", ระยะเวลา (นาที)
+// เวลานัดของปาร์ตี้: วัน (0-6 จากต้นสัปดาห์/พฤหัส) + เวลา "HH:mm"
 export type PartyTime = {
   day: number;
   start: string;
-  dur: number;
 };
 
 export type PublicMember = {
@@ -89,14 +88,12 @@ function parsePartyTimes(raw: string | null): Record<string, PartyTime> {
     const out: Record<string, PartyTime> = {};
     for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
       if (!v || typeof v !== "object") continue;
-      const t = v as { day?: unknown; start?: unknown; dur?: unknown };
+      const t = v as { day?: unknown; start?: unknown };
       const day = Number(t.day);
-      const dur = Number(t.dur);
       const start = String(t.start ?? "");
       if (!Number.isInteger(day) || day < 0 || day > 6) continue;
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)) continue;
-      if (!Number.isFinite(dur) || dur < 1) continue;
-      out[k] = { day, start, dur: Math.round(dur) };
+      out[k] = { day, start };
     }
     return out;
   } catch {
