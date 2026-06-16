@@ -1740,27 +1740,50 @@ function PartyImages({
     return () => window.removeEventListener("keydown", onKey);
   }, [openBoss, lightbox, confirmDelId]);
 
-  if (bosses.length === 0) return null; // ไม่มีบอสให้ tag
+  const handleFile = useCallback(
+    async (boss: string, file: File | undefined) => {
+      if (!file) return;
+      setBusyBoss(boss);
+      setErr("");
+      try {
+        const { image } = await uploadPartyImage(
+          guildId,
+          activityId,
+          file,
+          partyNo,
+          boss,
+        );
+        onUploaded(image);
+      } catch (e) {
+        setErr(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ");
+      } finally {
+        setBusyBoss(null);
+      }
+    },
+    [guildId, activityId, partyNo, onUploaded],
+  );
 
-  async function handleFile(boss: string, file: File | undefined) {
-    if (!file) return;
-    setBusyBoss(boss);
-    setErr("");
-    try {
-      const { image } = await uploadPartyImage(
-        guildId,
-        activityId,
-        file,
-        partyNo,
-        boss,
+  // วางรูปจาก clipboard (Ctrl+V) ตอนเปิด dialog สถิติ → อัปโหลดเข้าบอสนั้นทันที
+  // (เพดานจำนวนรูปให้ backend คุม ถ้าเกินจะโชว์ error ที่ catch ของ handleFile)
+  useEffect(() => {
+    if (!openBoss || !canManage) return;
+    const boss = openBoss;
+    function onPaste(e: ClipboardEvent) {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      const imgItem = Array.from(items).find((it) =>
+        it.type.startsWith("image/"),
       );
-      onUploaded(image);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "อัปโหลดไม่สำเร็จ");
-    } finally {
-      setBusyBoss(null);
+      const file = imgItem?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      handleFile(boss, file);
     }
-  }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [openBoss, canManage, handleFile]);
+
+  if (bosses.length === 0) return null; // ไม่มีบอสให้ tag
 
   async function handleDelete(imgId: string) {
     setErr("");
@@ -1877,6 +1900,11 @@ function PartyImages({
                     ปาร์ตี้ {partyNo} · {dialogImgs.length}/{MAX_IMG_PER_BOSS}{" "}
                     รูป
                   </p>
+                  {canManage && dialogImgs.length < MAX_IMG_PER_BOSS && (
+                    <p className="text-ink-soft" style={{ fontSize: 13 }}>
+                      💡 แคปรูปแล้วกด Ctrl+V วางได้เลย
+                    </p>
+                  )}
                   <hr className="divider my-3" />
 
                   {err && (
