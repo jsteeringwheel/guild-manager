@@ -1040,6 +1040,7 @@ function ActivityCard({
                   const hl =
                     !!highlightName && filled?.ign === highlightName;
                   const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
+                  const isVice = !!filled && slotNo === 2; // ช่องสอง = รองหัวหน้าปาร์ตี้
                   const conflict =
                     !!memberId && slotHasTimeConflict(memberId, partyNo);
                   return (
@@ -1069,7 +1070,12 @@ function ActivityCard({
                                   borderColor: "var(--gold)",
                                   boxShadow: "inset 4px 0 0 var(--gold)",
                                 }
-                              : null),
+                              : isVice
+                                ? {
+                                    borderColor: "#c8ccd2",
+                                    boxShadow: "inset 4px 0 0 #c8ccd2",
+                                  }
+                                : null),
                       }}
                       onClick={() => handleSlot(partyNo, slotNo)}
                       draggable={canManage && !!filled}
@@ -1095,9 +1101,25 @@ function ActivityCard({
                       <span
                         className="font-display text-ink-soft"
                         style={{ fontSize: 14, width: 18, fontWeight: 600 }}
-                        title={isLeader ? "หัวหน้าปาร์ตี้" : undefined}
+                        title={
+                          isLeader
+                            ? "หัวหน้าปาร์ตี้"
+                            : isVice
+                              ? "รองหัวหน้าปาร์ตี้"
+                              : undefined
+                        }
                       >
-                        {isLeader ? "👑" : slotNo}
+                        {isLeader ? (
+                          "👑"
+                        ) : isVice ? (
+                          <span
+                            style={{ filter: "grayscale(1) brightness(1.35)" }}
+                          >
+                            👑
+                          </span>
+                        ) : (
+                          slotNo
+                        )}
                       </span>
                       {filled ? (
                         <>
