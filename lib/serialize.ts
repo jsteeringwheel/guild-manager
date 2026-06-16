@@ -9,6 +9,7 @@ import type {
   Signup,
 } from "@prisma/client";
 import { getWeekStart } from "./week";
+import { sortBosses } from "./game";
 
 export type GuildCard = {
   id: string;
@@ -145,22 +146,26 @@ export function toGuildDetail(
       id: m.id,
       ign: m.ign,
       role: m.role,
-      bosses: m.bosses
-        ? m.bosses
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [],
+      bosses: sortBosses(
+        m.bosses
+          ? m.bosses
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [],
+      ),
     })),
     activities: guild.activities.map((a) => ({
       id: a.id,
       title: a.title,
-      bosses: a.boss
-        ? a.boss
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [],
+      bosses: sortBosses(
+        a.boss
+          ? a.boss
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [],
+      ),
       partyCount: a.partyCount,
       partySize: a.partySize,
       collectStats: a.collectStats,

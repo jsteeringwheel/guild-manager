@@ -12,6 +12,16 @@ export const BOSSES = [
   "Azazelle",
 ] as const;
 
+// เรียงบอสตามลำดับมาตรฐาน (ลำดับใน BOSSES) — ตัวที่ไม่อยู่ในลิสต์ดันไปท้าย
+// แหล่งเดียวสำหรับการเรียงบอสทุกจุด (serialize + แสดงผล)
+export function sortBosses(bosses: string[]): string[] {
+  const order = (b: string) => {
+    const i = (BOSSES as readonly string[]).indexOf(b);
+    return i === -1 ? BOSSES.length : i;
+  };
+  return [...bosses].sort((a, b) => order(a) - order(b));
+}
+
 // ไอคอนรูปบอส (โชว์หน้าชื่อใน tag) — ใส่เพิ่มได้ที่นี่
 export const BOSS_ICON: Record<string, string> = {
   Damien: "/boss/damien.png",
