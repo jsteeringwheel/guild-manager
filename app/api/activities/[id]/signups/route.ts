@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { authorizeManage } from "@/lib/auth";
+import { authorizeContribute } from "@/lib/auth";
 
 // PUT /api/activities/[id]/signups
 // แทนที่การจัดสมาชิกทั้งหมดของกิจกรรมในครั้งเดียว (กดบันทึกจาก draft)
@@ -25,7 +25,7 @@ export async function PUT(
     return NextResponse.json({ error: "ไม่พบกิจกรรม" }, { status: 404 });
   }
 
-  const auth = await authorizeManage(activity.guildId, request.headers);
+  const auth = await authorizeContribute(activity.guildId, request.headers);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
@@ -112,6 +112,15 @@ export async function PUT(
   const clearedParties = clearedSet.size
     ? JSON.stringify([...clearedSet])
     : null;
+
+  // ผู้ชม: แก้ได้แค่สถานะ "เคลียร์แล้ว" — ไม่แตะ slot/หมายเหตุ/เวลา (กันเขียนทับงานหัวกิลด์)
+  if (auth.role === "viewer") {
+    await prisma.activity.update({
+      where: { id },
+      data: { clearedParties },
+    });
+    return NextResponse.json({ ok: true, count: 0, viewer: true });
+  }
 
   await prisma.$transaction([
     prisma.signup.deleteMany({ where: { activityId: id } }),

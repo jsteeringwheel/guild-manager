@@ -44,7 +44,8 @@ export function AccessGate({
         setError(res.error || "รหัสผ่านไม่ถูกต้อง");
         return;
       }
-      unlock(header.id);
+      // เก็บรหัสห้องไว้ (memory) ให้ผู้ชมใช้เป็น credential เวลาเขียน
+      unlock(header.id, value);
       onUnlocked();
     } catch (e) {
       setError(e instanceof Error ? e.message : "รหัสผ่านไม่ถูกต้อง");

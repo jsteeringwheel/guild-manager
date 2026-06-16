@@ -50,3 +50,32 @@ export async function authorizeManage(
 
   return { ok: false, reason: "ไม่มีสิทธิ์จัดการห้องนี้" };
 }
+
+export type ContributeAuth =
+  | { ok: true; role: "leader" | "admin" | "viewer" }
+  | { ok: false; reason: string };
+
+// สิทธิ์ "ร่วมแก้" ที่เปิดให้ผู้ชมด้วย (เคลียร์ปาร์ตี้ / แนบ-ลบรูปสถิติ):
+// หัวกิลด์/admin ผ่านเหมือนเดิม หรือผู้ชมที่ส่งรหัสห้องถูกต้อง (x-access-code)
+// EXPLICIT ASSUMPTION (iteration 1): รหัสห้องเป็น credential ระดับห้อง ไม่ผูกตัวบุคคล
+// ใครรู้รหัสห้องก็ทำ action เหล่านี้ได้ — รับได้ตาม threat model เบาของรุ่นนี้
+export async function authorizeContribute(
+  guildId: string,
+  headers: Headers,
+): Promise<ContributeAuth> {
+  const manage = await authorizeManage(guildId, headers);
+  if (manage.ok) return manage;
+
+  const code = headers.get("x-access-code");
+  if (code) {
+    const guild = await prisma.guild.findUnique({
+      where: { id: guildId },
+      select: { accessCode: true },
+    });
+    if (guild && code.trim().toUpperCase() === guild.accessCode.toUpperCase()) {
+      return { ok: true, role: "viewer" };
+    }
+  }
+
+  return { ok: false, reason: "ไม่มีสิทธิ์ในห้องนี้" };
+}

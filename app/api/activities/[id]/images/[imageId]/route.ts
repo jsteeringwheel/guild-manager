@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { authorizeManage } from "@/lib/auth";
+import { authorizeContribute } from "@/lib/auth";
 
 // DELETE /api/activities/[id]/images/[imageId] — เอารูปออกจากการแสดง (หัวกิลด์/admin)
 // ลบแค่ระเบียนใน DB — ไฟล์จริงใน storage คงไว้ (ไม่ลบ)
@@ -22,7 +22,7 @@ export async function DELETE(
     return NextResponse.json({ error: "ไม่พบรูป" }, { status: 404 });
   }
 
-  const auth = await authorizeManage(img.activity.guildId, request.headers);
+  const auth = await authorizeContribute(img.activity.guildId, request.headers);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }

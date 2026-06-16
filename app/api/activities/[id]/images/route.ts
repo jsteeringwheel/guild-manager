@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { authorizeManage } from "@/lib/auth";
+import { authorizeContribute } from "@/lib/auth";
 import { storageReady, uploadPartyImage } from "@/lib/storage";
 
 const MAX_PER_BOSS = 4; // แนบได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้
@@ -29,7 +29,7 @@ export async function POST(
     return NextResponse.json({ error: "ไม่พบกิจกรรม" }, { status: 404 });
   }
 
-  const auth = await authorizeManage(activity.guildId, request.headers);
+  const auth = await authorizeContribute(activity.guildId, request.headers);
   if (!auth.ok) {
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }

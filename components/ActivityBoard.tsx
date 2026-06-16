@@ -71,10 +71,13 @@ function groupConflicts(
 export function ActivityBoard({
   guild,
   canManage,
+  canContribute,
   onChanged,
 }: {
   guild: GuildDetail;
   canManage: boolean;
+  // ผู้ชมก็ทำได้: ยืนยัน/ยกเลิกเคลียร์ + ดู/แนบ/ลบรูปสถิติ (ส่วนอื่นยังเป็นหัวกิลด์)
+  canContribute: boolean;
   onChanged: () => void;
 }) {
   const [picking, setPicking] = useState<SlotRef | null>(null);
@@ -339,6 +342,7 @@ export function ActivityBoard({
               activity={a}
               guild={guild}
               canManage={canEdit}
+              canContribute={canContribute}
               index={i}
               total={weekActivities.length}
               onMove={(dir) => moveActivity(i, dir)}
@@ -382,6 +386,7 @@ function ActivityCard({
   activity,
   guild,
   canManage,
+  canContribute,
   index,
   total,
   onMove,
@@ -395,6 +400,7 @@ function ActivityCard({
   activity: PublicActivity;
   guild: GuildDetail;
   canManage: boolean;
+  canContribute: boolean;
   index: number;
   total: number;
   onMove: (dir: -1 | 1) => void;
@@ -927,7 +933,7 @@ function ActivityCard({
       {!effectiveCollapsed && (
         <>
           {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
-          {canManage && dirty && (
+          {canContribute && dirty && (
             <div
               className="panel-inset mb-3 flex flex-wrap items-center gap-2 p-2"
               style={{ borderColor: "var(--orange)" }}
@@ -1046,7 +1052,7 @@ function ActivityCard({
                       ))}
                     </div>
                   )}
-                  {canManage && (
+                  {canContribute && (
                     <button
                       className={`btn-pixel mb-2 w-full ${isCleared ? "btn-ghost" : "btn-green"}`}
                       style={{ padding: "5px 10px", fontSize: "0.85rem" }}
@@ -1208,7 +1214,7 @@ function ActivityCard({
                     partyNo={partyNo}
                     bosses={activity.bosses}
                     images={images.filter((im) => im.partyNo === partyNo)}
-                    canManage={canManage}
+                    canManage={canContribute}
                     onUploaded={(im) => setImages((p) => [...p, im])}
                     onDeleted={(imgId) =>
                       setImages((p) => p.filter((x) => x.id !== imgId))
@@ -1695,6 +1701,7 @@ type PartyImg = { id: string; partyNo: number; boss: string; url: string };
 const MAX_IMG_PER_BOSS = 4; // แนบรูปสถิติได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้ (sync กับ backend)
 
 // รูปสถิติแนบใต้ปาร์ตี้ — หัวข้อ + ไอคอนบอสตามกิจกรรม → คลิกเปิด dialog ดู/แนบ/ลบ
+// canManage ที่นี่ = "สิทธิ์แก้รูป" รับค่า canContribute (หัวกิลด์/admin/ผู้ชม) — ผู้ชมแนบ/ลบได้
 function PartyImages({
   guildId,
   activityId,

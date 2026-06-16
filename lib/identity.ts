@@ -28,6 +28,9 @@ const EMPTY: Identity = {
 // การปลดล็อกของ "ผู้ชม" เก็บในหน่วยความจำเท่านั้น — ไม่ persist
 // reload/เปิดใหม่ = ต้องใส่รหัสผ่านห้องอีกครั้ง (ตามที่ออกแบบ)
 let memUnlocked: string[] = [];
+// รหัสผ่านห้องที่ผู้ชมกรอก (memory-only) — ใช้เป็น credential ส่ง header เวลาผู้ชมเขียน
+// (เคลียร์ปาร์ตี้ / แนบ-ลบรูปสถิติ) ไม่ persist เช่นเดียวกับ memUnlocked
+let memCodes: Record<string, string> = {};
 
 function read(): Identity {
   if (typeof window === "undefined") return EMPTY;
@@ -105,13 +108,18 @@ export function useIdentity() {
     write({ ...cur, leaderKeys: { ...cur.leaderKeys, [guildId]: leaderKey } });
   }, []);
 
-  const unlock = useCallback((guildId: string) => {
+  const unlock = useCallback((guildId: string, code?: string) => {
+    // เก็บรหัสห้องไว้ใน memory เพื่อใช้เป็น credential เวลาผู้ชมเขียน
+    if (code) memCodes[guildId] = code;
     const cur = read();
     if (cur.unlocked.includes(guildId)) return;
     write({ ...cur, unlocked: [...cur.unlocked, guildId] });
   }, []);
 
-  const reset = useCallback(() => write(EMPTY), []);
+  const reset = useCallback(() => {
+    memCodes = {};
+    write(EMPTY);
+  }, []);
 
   const isLeaderOf = useCallback(
     (guildId: string) => Boolean(identity.leaderKeys[guildId]),
@@ -140,6 +148,11 @@ export function useIdentity() {
 // อ่านครั้งเดียวแบบไม่ใช้ hook (สำหรับ event handler)
 export function readIdentity(): Identity {
   return read();
+}
+
+// รหัสผ่านห้องของผู้ชม (memory-only) — ใช้แนบ header เวลาเรียก API ที่ผู้ชมเขียนได้
+export function readAccessCode(guildId: string): string | undefined {
+  return memCodes[guildId];
 }
 
 // hook กันค่า hydrate ไม่ตรง: คืน true หลัง mount เท่านั้น

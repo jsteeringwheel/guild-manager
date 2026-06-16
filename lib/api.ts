@@ -1,6 +1,6 @@
 "use client";
 
-import { readIdentity } from "./identity";
+import { readAccessCode, readIdentity } from "./identity";
 import { beginLoading, endLoading } from "./loading";
 import type { GuildCard, GuildDetail } from "./serialize";
 
@@ -27,6 +27,12 @@ function manageHeaders(guildId?: string): HeadersInit {
   }
   if (guildId && id.leaderKeys[guildId]) {
     headers["x-leader-key"] = id.leaderKeys[guildId];
+  }
+  // ผู้ชม: แนบรหัสห้องไว้ด้วย — backend ใช้ตรวจสิทธิ์ endpoint ที่ผู้ชมเขียนได้
+  // (manage endpoint จะไม่สนใจ header นี้ จึงไม่กระทบหัวกิลด์/admin)
+  if (guildId) {
+    const code = readAccessCode(guildId);
+    if (code) headers["x-access-code"] = code;
   }
   return headers;
 }

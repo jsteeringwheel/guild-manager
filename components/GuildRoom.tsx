@@ -48,6 +48,9 @@ export function GuildRoom({ header }: { header: Header }) {
 
   const allowed = mounted && canView(header.id);
   const canManage = mounted && (isLeaderOf(header.id) || identity.isAdmin);
+  // ผู้ชม (ปลดล็อกด้วยรหัสห้อง) ก็ทำได้บางอย่าง: ยืนยัน/ยกเลิกเคลียร์ + แนบ/ลบรูปสถิติ
+  // = ใครก็ตามที่เข้าห้องได้ (หัวกิลด์/admin/ผู้ชม)
+  const canContribute = allowed;
 
   const refresh = useCallback(async () => {
     try {
@@ -198,6 +201,7 @@ export function GuildRoom({ header }: { header: Header }) {
           <ActivityBoard
             guild={guild}
             canManage={canManage}
+            canContribute={canContribute}
             onChanged={refresh}
           />
           <RosterPanel
