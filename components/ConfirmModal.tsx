@@ -34,7 +34,10 @@ export function ConfirmModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="mb-2 text-orange">{title}</h3>
-        <p className="mb-4 text-ink-soft" style={{ fontSize: 17 }}>
+        <p
+          className="mb-4 text-ink-soft"
+          style={{ fontSize: 17, whiteSpace: "pre-line" }}
+        >
           {message}
         </p>
         {error && (

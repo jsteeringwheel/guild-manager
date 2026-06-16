@@ -25,9 +25,17 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as const;
 const DEFAULT_PARTY_TIME = { day: 0, start: "20:00" };
 
-// เวลานัดซ้ำกันไหม — วันเดียวกัน + เวลาเริ่มตรงกัน
+// ระยะเวลาขั้นต่ำที่ต้องเว้นระหว่างปาร์ตี้ (นาที) — ห่างกันน้อยกว่านี้ถือว่าชน
+const PARTY_GAP_MIN = 15;
+// แปลง "HH:mm" → นาทีจากเที่ยงคืน
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+// เวลานัดชนกันไหม — วันเดียวกัน + เวลาเริ่มห่างกัน ≤ 15 นาที (เว้นช่องไม่พอ)
 function timesOverlap(a: PartyTime, b: PartyTime): boolean {
-  return a.day === b.day && a.start === b.start;
+  if (a.day !== b.day) return false;
+  return Math.abs(toMinutes(a.start) - toMinutes(b.start)) <= PARTY_GAP_MIN;
 }
 // ป้ายเวลาแบบอ่านง่าย เช่น "พฤ 20:00"
 function fmtPartyTime(t: PartyTime): string {
@@ -588,6 +596,33 @@ function ActivityCard({
     applyPick(memberId, partyNo, slotNo);
   }
 
+  // หลังเปลี่ยนเวลานัด (กดเสร็จ) — เช็คว่าสมาชิกในปาร์ตี้นี้เวลาชนกับตารางอื่นไหม
+  function checkPartyTimeConflicts(partyNo: number) {
+    const t = timeDraft.get(String(partyNo));
+    if (!t) return; // ปาร์ตี้นี้ไม่มีเวลา ไม่ต้องเช็ค
+    const membersHere = new Set<string>();
+    for (const [k, v] of draft) {
+      if (Number(k.split(":")[0]) === partyNo) membersHere.add(v);
+    }
+    const items: { ign: string; title: string; partyNo: number; time: PartyTime }[] = [];
+    for (const mid of membersHere) {
+      const conflicts = memberSchedule(mid).filter(
+        (e) =>
+          !(e.actId === activity.id && e.partyNo === partyNo) &&
+          timesOverlap(e.time, t),
+      );
+      for (const c of conflicts) {
+        items.push({
+          ign: memberById.get(mid)?.ign ?? "สมาชิก",
+          title: c.title,
+          partyNo: c.partyNo,
+          time: c.time,
+        });
+      }
+    }
+    if (items.length) setTimeConflictWarn({ items });
+  }
+
   async function saveDraft() {
     setSaving(true);
     setSaveError("");
@@ -673,6 +708,10 @@ function ActivityCard({
     slotNo: number;
     ign: string;
     conflicts: { title: string; partyNo: number; time: PartyTime }[];
+  } | null>(null);
+  // แจ้งเตือนหลังเปลี่ยนเวลานัด — รายชื่อสมาชิกที่เวลาชนกับตารางอื่น
+  const [timeConflictWarn, setTimeConflictWarn] = useState<{
+    items: { ign: string; title: string; partyNo: number; time: PartyTime }[];
   } | null>(null);
   const pickQ = pickQuery.trim().toLowerCase();
   const shownPick = pickQ
@@ -909,6 +948,7 @@ function ActivityCard({
                 value={timeDraft.get(String(partyNo)) ?? null}
                 canManage={canManage}
                 onChange={(t) => setTimeAt(partyNo, t)}
+                onDone={() => checkPartyTimeConflicts(partyNo)}
               />
               <PartyNote
                 value={noteDraft.get(String(partyNo)) ?? ""}
@@ -1167,6 +1207,26 @@ function ActivityCard({
       )}
 
       <ConfirmModal
+        open={!!timeConflictWarn}
+        title="⚠️ มีสมาชิกเวลาชนกับตารางอื่น"
+        message={
+          timeConflictWarn
+            ? "หลังเปลี่ยนเวลานัด สมาชิกต่อไปนี้มีเวลาชนกับปาร์ตี้อื่น:\n" +
+              timeConflictWarn.items
+                .map(
+                  (it) =>
+                    `• ${it.ign} → ${it.title} ปาร์ตี้ ${it.partyNo} (${fmtPartyTime(it.time)})`,
+                )
+                .join("\n")
+            : ""
+        }
+        confirmLabel="เข้าใจแล้ว"
+        confirmClass=""
+        onConfirm={() => setTimeConflictWarn(null)}
+        onCancel={() => setTimeConflictWarn(null)}
+      />
+
+      <ConfirmModal
         open={!!pendingPick}
         title="⚠️ เวลานัดทับซ้อน"
         message={
@@ -1368,10 +1428,12 @@ function PartyTime({
   value,
   canManage,
   onChange,
+  onDone,
 }: {
   value: PartyTime | null;
   canManage: boolean;
   onChange: (t: PartyTime | null) => void;
+  onDone?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -1414,7 +1476,10 @@ function PartyTime({
           <button
             className="btn-pixel btn-green"
             style={{ padding: "3px 12px", fontSize: "0.8rem" }}
-            onClick={() => setEditing(false)}
+            onClick={() => {
+              setEditing(false);
+              onDone?.();
+            }}
           >
             เสร็จ
           </button>
