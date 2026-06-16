@@ -646,6 +646,17 @@ function ActivityCard({
     if (items.length) setTimeConflictWarn({ items });
   }
 
+  // ช่องนี้ (สมาชิก) เวลาชนกับปาร์ตี้อื่นไหม — ใช้ทำกรอบเตือนในตาราง
+  function slotHasTimeConflict(memberId: string, partyNo: number): boolean {
+    const t = timeDraft.get(String(partyNo));
+    if (!t) return false;
+    return memberSchedule(memberId).some(
+      (e) =>
+        !(e.actId === activity.id && e.partyNo === partyNo) &&
+        timesOverlap(e.time, t),
+    );
+  }
+
   async function saveDraft() {
     setSaving(true);
     setSaveError("");
@@ -1029,6 +1040,8 @@ function ActivityCard({
                   const hl =
                     !!highlightName && filled?.ign === highlightName;
                   const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
+                  const conflict =
+                    !!memberId && slotHasTimeConflict(memberId, partyNo);
                   return (
                     <div
                       key={slotNo}
@@ -1038,18 +1051,25 @@ function ActivityCard({
                       style={{
                         minHeight: 34,
                         padding: "3px 10px",
-                        ...(hl
+                        ...(conflict
                           ? {
-                              background: "var(--gold)",
-                              borderColor: "var(--orange)",
-                              boxShadow: "0 0 0 2px var(--orange)",
+                              // เวลาชนกับปาร์ตี้อื่น = กรอบแดงเตือน
+                              background: "rgba(220,70,70,0.14)",
+                              borderColor: "var(--red)",
+                              boxShadow: "0 0 0 2px var(--red)",
                             }
-                          : isLeader
+                          : hl
                             ? {
-                                borderColor: "var(--gold)",
-                                boxShadow: "inset 4px 0 0 var(--gold)",
+                                background: "var(--gold)",
+                                borderColor: "var(--orange)",
+                                boxShadow: "0 0 0 2px var(--orange)",
                               }
-                            : null),
+                            : isLeader
+                              ? {
+                                  borderColor: "var(--gold)",
+                                  boxShadow: "inset 4px 0 0 var(--gold)",
+                                }
+                              : null),
                       }}
                       onClick={() => handleSlot(partyNo, slotNo)}
                       draggable={canManage && !!filled}
@@ -1088,8 +1108,13 @@ function ActivityCard({
                               color: hl ? "var(--wood)" : "var(--ink)",
                               fontWeight: hl ? 700 : undefined,
                             }}
+                            title={
+                              conflict
+                                ? "เวลานัดชนกับปาร์ตี้อื่น"
+                                : undefined
+                            }
                           >
-                            {hl ? "⭐ " : ""}
+                            {conflict ? "⚠️ " : hl ? "⭐ " : ""}
                             {filled.ign}
                           </span>
                           {canManage && (
