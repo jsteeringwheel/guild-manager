@@ -137,6 +137,7 @@ export async function createActivity(
     bosses?: string[];
     partyCount?: number;
     partySize?: number;
+    collectStats?: boolean;
     scheduledAt?: string;
     weekStart?: string;
   },
@@ -228,6 +229,7 @@ export async function updateActivity(
     bosses: string[];
     partyCount: number;
     partySize: number;
+    collectStats?: boolean;
   },
 ) {
   const res = await apiFetch(`/api/activities/${activityId}`, {

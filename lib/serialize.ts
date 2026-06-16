@@ -39,6 +39,7 @@ export type PublicActivity = {
   bosses: string[]; // เลือกได้หลายบอสต่อกิจกรรม
   partyCount: number;
   partySize: number;
+  collectStats: boolean; // เก็บภาพสถิติใต้ปาร์ตี้ไหม (false = ซ่อนส่วนอัปโหลด)
   scheduledAt: string | null;
   weekStart: string; // ISO ของวันพฤหัสเริ่มสัปดาห์ (รอบบอส)
   updatedAt: string; // ISO เวลาแก้ไขล่าสุด
@@ -162,6 +163,7 @@ export function toGuildDetail(
         : [],
       partyCount: a.partyCount,
       partySize: a.partySize,
+      collectStats: a.collectStats,
       scheduledAt: a.scheduledAt ? a.scheduledAt.toISOString() : null,
       weekStart: (a.weekStart ?? getWeekStart(a.createdAt)).toISOString(),
       updatedAt: a.updatedAt.toISOString(),

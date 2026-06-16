@@ -20,6 +20,7 @@ export async function POST(
     bosses?: string[];
     partyCount?: number;
     partySize?: number;
+    collectStats?: boolean;
     scheduledAt?: string;
     weekStart?: string;
   };
@@ -49,6 +50,7 @@ export async function POST(
       boss: bosses.length ? bosses.join(",") : null,
       partyCount,
       partySize,
+      collectStats: body.collectStats !== false, // ไม่ส่งมา = เก็บ (true)
       scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
       // สร้างในสัปดาห์ที่เลือก (ปรับให้เป็นต้นสัปดาห์เสมอ) — ไม่ส่งมา = สัปดาห์ปัจจุบัน
       weekStart: getWeekStart(

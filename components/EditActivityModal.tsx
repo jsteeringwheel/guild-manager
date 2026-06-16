@@ -21,6 +21,7 @@ export function EditActivityModal({
   const [bosses, setBosses] = useState<string[]>(activity.bosses);
   const [partyCount, setPartyCount] = useState(activity.partyCount);
   const [partySize, setPartySize] = useState(activity.partySize);
+  const [collectStats, setCollectStats] = useState(activity.collectStats);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +41,7 @@ export function EditActivityModal({
         bosses,
         partyCount,
         partySize,
+        collectStats,
       });
       onSaved();
       onClose();
@@ -114,6 +116,15 @@ export function EditActivityModal({
             />
           </label>
         </div>
+
+        <label className="mb-3 flex cursor-pointer items-center gap-2 text-ink-soft">
+          <input
+            type="checkbox"
+            checked={collectStats}
+            onChange={(e) => setCollectStats(e.target.checked)}
+          />
+          📊 เก็บภาพสถิติใต้ปาร์ตี้ (เปิดให้แนบรูปสถิติ)
+        </label>
 
         <p className="mb-3 text-ink-soft" style={{ fontSize: 15 }}>
           * ถ้าลดจำนวนปาร์ตี้/ที่นั่ง คนที่อยู่ช่องเกินจะถูกเอาออก

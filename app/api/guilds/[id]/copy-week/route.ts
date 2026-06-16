@@ -64,6 +64,7 @@ export async function POST(
           boss: src.boss,
           partyCount: src.partyCount,
           partySize: src.partySize,
+          collectStats: src.collectStats,
           partyNotes: src.partyNotes,
           clearedParties: src.clearedParties,
           sortOrder: src.sortOrder,

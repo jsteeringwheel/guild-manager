@@ -34,6 +34,7 @@ export async function PATCH(
     bosses?: string[];
     partyCount?: number;
     partySize?: number;
+    collectStats?: boolean;
   };
   try {
     body = await request.json();
@@ -59,6 +60,10 @@ export async function PATCH(
         boss: bosses.length ? bosses.join(",") : null,
         partyCount,
         partySize,
+        // อัปเดตเฉพาะเมื่อส่งมา (partial update)
+        ...(typeof body.collectStats === "boolean"
+          ? { collectStats: body.collectStats }
+          : {}),
       },
     }),
     // ถ้าลดจำนวนปาร์ตี้/ที่นั่ง ลบคนที่ตกขอบออก

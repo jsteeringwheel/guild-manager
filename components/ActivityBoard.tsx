@@ -1207,19 +1207,21 @@ function ActivityCard({
                     })}
                   </div>
 
-                  {/* รูปสถิติแนบใต้ปาร์ตี้ (เลือก tag บอสในกิจกรรม) */}
-                  <PartyImages
-                    guildId={guild.id}
-                    activityId={activity.id}
-                    partyNo={partyNo}
-                    bosses={activity.bosses}
-                    images={images.filter((im) => im.partyNo === partyNo)}
-                    canManage={canContribute}
-                    onUploaded={(im) => setImages((p) => [...p, im])}
-                    onDeleted={(imgId) =>
-                      setImages((p) => p.filter((x) => x.id !== imgId))
-                    }
-                  />
+                  {/* รูปสถิติแนบใต้ปาร์ตี้ — แสดงเฉพาะกิจกรรมที่ตั้งให้เก็บภาพสถิติ */}
+                  {activity.collectStats && (
+                    <PartyImages
+                      guildId={guild.id}
+                      activityId={activity.id}
+                      partyNo={partyNo}
+                      bosses={activity.bosses}
+                      images={images.filter((im) => im.partyNo === partyNo)}
+                      canManage={canContribute}
+                      onUploaded={(im) => setImages((p) => [...p, im])}
+                      onDeleted={(imgId) =>
+                        setImages((p) => p.filter((x) => x.id !== imgId))
+                      }
+                    />
+                  )}
                 </div>
               );
             })}
@@ -1446,6 +1448,7 @@ function CreateActivityForm({
   const [bosses, setBosses] = useState<string[]>([]);
   const [partyCount, setPartyCount] = useState(1);
   const [partySize, setPartySize] = useState(10);
+  const [collectStats, setCollectStats] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -1465,12 +1468,14 @@ function CreateActivityForm({
         bosses,
         partyCount,
         partySize,
+        collectStats,
         weekStart,
       });
       setTitle("");
       setBosses([]);
       setPartyCount(1);
       setPartySize(6);
+      setCollectStats(true);
       setOpen(false);
       onCreated();
     } catch (e) {
@@ -1542,6 +1547,15 @@ function CreateActivityForm({
           />
         </label>
       </div>
+
+      <label className="mb-3 flex cursor-pointer items-center gap-2 text-ink-soft">
+        <input
+          type="checkbox"
+          checked={collectStats}
+          onChange={(e) => setCollectStats(e.target.checked)}
+        />
+        📊 เก็บภาพสถิติใต้ปาร์ตี้ (เปิดให้แนบรูปสถิติ)
+      </label>
 
       {error && (
         <p className="mb-3 text-red" style={{ fontSize: 15 }}>
