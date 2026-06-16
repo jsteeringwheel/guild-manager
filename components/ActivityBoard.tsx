@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   copyWeek,
   createActivity,
@@ -414,7 +415,8 @@ function ActivityCard({
   // แก้ในเครื่องก่อน ค่อยกด "บันทึก" ทีเดียวจึงเขียน DB จริง
   function mapFromSignups() {
     const m = new Map<string, string>();
-    for (const s of activity.signups) m.set(`${s.partyNo}:${s.slotNo}`, s.memberId);
+    for (const s of activity.signups)
+      m.set(`${s.partyNo}:${s.slotNo}`, s.memberId);
     return m;
   }
   function notesFromActivity() {
@@ -442,10 +444,12 @@ function ActivityCard({
 
   const [draft, setDraft] = useState<Map<string, string>>(mapFromSignups);
   const [baseline, setBaseline] = useState<Map<string, string>>(mapFromSignups); // ช่องที่บันทึกล่าสุด
-  const [noteDraft, setNoteDraft] = useState<Map<string, string>>(notesFromActivity);
+  const [noteDraft, setNoteDraft] =
+    useState<Map<string, string>>(notesFromActivity);
   const [noteBaseline, setNoteBaseline] =
     useState<Map<string, string>>(notesFromActivity);
-  const [clearedDraft, setClearedDraft] = useState<Set<number>>(clearedFromActivity);
+  const [clearedDraft, setClearedDraft] =
+    useState<Set<number>>(clearedFromActivity);
   const [clearedBaseline, setClearedBaseline] =
     useState<Set<number>>(clearedFromActivity);
   const [timeDraft, setTimeDraft] =
@@ -522,7 +526,10 @@ function ActivityCard({
 
   // มีการเปลี่ยนแปลงที่ยังไม่บันทึก? (ช่อง / หมายเหตุ / เคลียร์)
   const sigOf = (m: Map<string, string>) =>
-    [...m.entries()].map(([k, v]) => `${k}=${v.trim()}`).sort().join("|");
+    [...m.entries()]
+      .map(([k, v]) => `${k}=${v.trim()}`)
+      .sort()
+      .join("|");
   const setSig = (s: Set<number>) => [...s].sort().join(",");
   const timeSig = (m: Map<string, PartyTime>) =>
     [...m.entries()]
@@ -638,7 +645,12 @@ function ActivityCard({
     for (const [k, v] of draft) {
       if (Number(k.split(":")[0]) === partyNo) membersHere.add(v);
     }
-    const items: { ign: string; title: string; partyNo: number; time: PartyTime }[] = [];
+    const items: {
+      ign: string;
+      title: string;
+      partyNo: number;
+      time: PartyTime;
+    }[] = [];
     for (const mid of membersHere) {
       const conflicts = memberSchedule(mid).filter(
         (e) =>
@@ -804,90 +816,90 @@ function ActivityCard({
         {canManage && (
           // เมนู 3 จุด (ทุกขนาดจอ)
           <div className="relative shrink-0">
-              <button
-                className="btn-pixel btn-ghost"
-                style={{ padding: "6px 12px", fontSize: "1.1rem", lineHeight: 1 }}
-                title="เมนู"
-                onClick={() => setMenuOpen((o) => !o)}
-              >
-                ⋯
-              </button>
-              {menuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-20"
-                    onClick={() => setMenuOpen(false)}
-                  />
-                  <div
-                    className="panel"
-                    style={{
-                      position: "absolute",
-                      right: 0,
-                      top: "calc(100% + 4px)",
-                      zIndex: 25,
-                      padding: 6,
-                      minWidth: 150,
-                    }}
-                  >
-                    <ul className="flex flex-col gap-1">
-                      {total > 1 && (
-                        <>
-                          <li>
-                            <button
-                              className="slot slot--clickable w-full"
-                              disabled={index === 0}
-                              style={{ opacity: index === 0 ? 0.45 : 1 }}
-                              onClick={() => {
-                                onMove(-1);
-                                setMenuOpen(false);
-                              }}
-                            >
-                              ▲ เลื่อนขึ้น
-                            </button>
-                          </li>
-                          <li>
-                            <button
-                              className="slot slot--clickable w-full"
-                              disabled={index === total - 1}
-                              style={{ opacity: index === total - 1 ? 0.45 : 1 }}
-                              onClick={() => {
-                                onMove(1);
-                                setMenuOpen(false);
-                              }}
-                            >
-                              ▼ เลื่อนลง
-                            </button>
-                          </li>
-                        </>
-                      )}
-                      <li>
-                        <button
-                          className="slot slot--clickable w-full"
-                          onClick={() => {
-                            setEditOpen(true);
-                            setMenuOpen(false);
-                          }}
-                        >
-                          ✏️ แก้ไข
-                        </button>
-                      </li>
-                      <li>
-                        <button
-                          className="slot slot--clickable w-full"
-                          style={{ color: "var(--red)" }}
-                          onClick={() => {
-                            setDeleteError("");
-                            setDeleteOpen(true);
-                            setMenuOpen(false);
-                          }}
-                        >
-                          🗑 ลบ
-                        </button>
-                      </li>
-                    </ul>
-                  </div>
-                </>
-              )}
+            <button
+              className="btn-pixel btn-ghost"
+              style={{ padding: "6px 12px", fontSize: "1.1rem", lineHeight: 1 }}
+              title="เมนู"
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              ⋯
+            </button>
+            {menuOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div
+                  className="panel"
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: "calc(100% + 4px)",
+                    zIndex: 25,
+                    padding: 6,
+                    minWidth: 150,
+                  }}
+                >
+                  <ul className="flex flex-col gap-1">
+                    {total > 1 && (
+                      <>
+                        <li>
+                          <button
+                            className="slot slot--clickable w-full"
+                            disabled={index === 0}
+                            style={{ opacity: index === 0 ? 0.45 : 1 }}
+                            onClick={() => {
+                              onMove(-1);
+                              setMenuOpen(false);
+                            }}
+                          >
+                            ▲ เลื่อนขึ้น
+                          </button>
+                        </li>
+                        <li>
+                          <button
+                            className="slot slot--clickable w-full"
+                            disabled={index === total - 1}
+                            style={{ opacity: index === total - 1 ? 0.45 : 1 }}
+                            onClick={() => {
+                              onMove(1);
+                              setMenuOpen(false);
+                            }}
+                          >
+                            ▼ เลื่อนลง
+                          </button>
+                        </li>
+                      </>
+                    )}
+                    <li>
+                      <button
+                        className="slot slot--clickable w-full"
+                        onClick={() => {
+                          setEditOpen(true);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        ✏️ แก้ไข
+                      </button>
+                    </li>
+                    <li>
+                      <button
+                        className="slot slot--clickable w-full"
+                        style={{ color: "var(--red)" }}
+                        onClick={() => {
+                          setDeleteError("");
+                          setDeleteOpen(true);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        🗑 ลบ
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -914,313 +926,322 @@ function ActivityCard({
       {/* เนื้อหา (รายชื่อ) — พับได้ */}
       {!effectiveCollapsed && (
         <>
-      {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
-      {canManage && dirty && (
-        <div
-          className="panel-inset mb-3 flex flex-wrap items-center gap-2 p-2"
-          style={{ borderColor: "var(--orange)" }}
-        >
-          <span className="text-ink" style={{ fontSize: 15 }}>
-            ● มีการจัดสมาชิกที่ยังไม่บันทึก
-          </span>
-          <span className="ml-auto flex gap-2">
-            <button
-              className="btn-pixel btn-ghost"
-              style={{ padding: "6px 12px", fontSize: "0.9rem" }}
-              disabled={saving}
-              onClick={() => setResetConfirmOpen(true)}
-            >
-              ↩ รีเซ็ต
-            </button>
-            <button
-              className="btn-pixel btn-green"
-              style={{ padding: "6px 12px", fontSize: "0.9rem" }}
-              disabled={saving}
-              onClick={saveDraft}
-            >
-              {saving ? "กำลังบันทึก..." : "💾 บันทึก"}
-            </button>
-          </span>
-          {saveError && (
-            <p className="w-full text-red" style={{ fontSize: 14 }}>
-              ⚠ {saveError}
-            </p>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: activity.partyCount }, (_, p) => {
-          const partyNo = p + 1;
-          const isCleared = clearedDraft.has(partyNo);
-          // ตอนค้นหา: ซ่อนปาร์ตี้ที่ไม่มีชื่อที่ค้นหา
-          if (searchActive) {
-            const hasName = Array.from(
-              { length: activity.partySize },
-              (_, s) => draft.get(`${partyNo}:${s + 1}`),
-            ).some((mid) => mid && memberById.get(mid)?.ign === highlightName);
-            if (!hasName) return null;
-          }
-          return (
+          {/* แถบบันทึก: โผล่เมื่อมีการจัดช่องที่ยังไม่บันทึก */}
+          {canManage && dirty && (
             <div
-              key={partyNo}
-              className="panel-inset p-2"
-              style={
-                isCleared
-                  ? {
-                      // เคลียร์แล้ว = โทนเทาเหมือนล็อค
-                      filter: "grayscale(0.92)",
-                      opacity: 0.7,
-                    }
-                  : undefined
-              }
+              className="panel-inset mb-3 flex flex-wrap items-center gap-2 p-2"
+              style={{ borderColor: "var(--orange)" }}
             >
-              <div
-                className="mb-2 text-center font-display text-ink-soft"
-                style={{ fontSize: 15, fontWeight: 600 }}
-              >
-                ปาร์ตี้ {partyNo}
-                {isCleared && (
-                  <span
-                    className="badge ml-2"
-                    style={{ background: "var(--green)", color: "#fff" }}
-                  >
-                    ✓ เคลียร์แล้ว
-                  </span>
-                )}
-              </div>
-              <PartyTime
-                value={timeDraft.get(String(partyNo)) ?? null}
-                canManage={canManage}
-                onChange={(t) => setTimeAt(partyNo, t)}
-                onDone={() => checkPartyTimeConflicts(partyNo)}
-              />
-              <PartyNote
-                value={noteDraft.get(String(partyNo)) ?? ""}
-                canManage={canManage}
-                onChange={(t) => setNoteAt(partyNo, t)}
-              />
-              {activity.bosses.length > 0 && (
-                <div className="mb-2 flex flex-wrap justify-center gap-1">
-                  {activity.bosses.map((b) => (
-                    <span
-                      key={b}
-                      className="badge"
-                      style={{
-                        background: "var(--red)",
-                        color: "#fff",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                      }}
-                    >
-                      {BOSS_ICON[b] && (
-                        <img
-                          src={BOSS_ICON[b]}
-                          alt=""
-                          style={{
-                            width: 20,
-                            height: 20,
-                            borderRadius: 5,
-                            objectFit: "cover",
-                            objectPosition: "top",
-                          }}
-                        />
-                      )}
-                      {b}
-                    </span>
-                  ))}
-                </div>
-              )}
-              {canManage && (
-                <button
-                  className={`btn-pixel mb-2 w-full ${isCleared ? "btn-ghost" : "btn-green"}`}
-                  style={{ padding: "5px 10px", fontSize: "0.85rem" }}
-                  onClick={() => toggleCleared(partyNo)}
-                >
-                  {isCleared ? "↺ ยกเลิกเคลียร์" : "✓ ยืนยันเคลียร์"}
-                </button>
-              )}
-              <div className="flex flex-col gap-1">
-                {Array.from({ length: activity.partySize }, (_, s) => {
-                  const slotNo = s + 1;
-                  const memberId = draft.get(`${partyNo}:${slotNo}`);
-                  const filled = memberId
-                    ? memberById.get(memberId)
-                    : undefined;
-                  const hl =
-                    !!highlightName && filled?.ign === highlightName;
-                  const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
-                  const isVice = !!filled && slotNo === 2; // ช่องสอง = รองหัวหน้าปาร์ตี้
-                  const conflict =
-                    canManage &&
-                    !!memberId &&
-                    slotHasTimeConflict(memberId, partyNo);
-                  return (
-                    <div
-                      key={slotNo}
-                      className={`slot ${filled ? "slot--filled" : ""} ${
-                        canManage ? "slot--clickable" : ""
-                      }`}
-                      style={{
-                        minHeight: 34,
-                        padding: "3px 10px",
-                        ...(conflict
-                          ? {
-                              // เวลาชนกับปาร์ตี้อื่น = กรอบแดงเตือน
-                              background: "rgba(220,70,70,0.14)",
-                              borderColor: "var(--red)",
-                              boxShadow: "0 0 0 2px var(--red)",
-                            }
-                          : hl
-                            ? {
-                                background: "var(--gold)",
-                                borderColor: "var(--orange)",
-                                boxShadow: "0 0 0 2px var(--orange)",
-                              }
-                            : isLeader
-                              ? {
-                                  borderColor: "var(--gold)",
-                                  boxShadow: "inset 4px 0 0 var(--gold)",
-                                }
-                              : isVice
-                                ? {
-                                    borderColor: "#c8ccd2",
-                                    boxShadow: "inset 4px 0 0 #c8ccd2",
-                                  }
-                                : null),
-                      }}
-                      onClick={() => handleSlot(partyNo, slotNo)}
-                      draggable={canManage && !!filled}
-                      onDragStart={() =>
-                        canManage && filled && setDragFrom({ partyNo, slotNo })
-                      }
-                      onDragOver={(e) => canManage && e.preventDefault()}
-                      onDrop={(e) => {
-                        if (!canManage || !dragFrom) return;
-                        e.preventDefault();
-                        moveSlot(dragFrom, { partyNo, slotNo });
-                        setDragFrom(null);
-                      }}
-                      onDragEnd={() => setDragFrom(null)}
-                      title={
-                        canManage
-                          ? filled
-                            ? "ลากเพื่อสลับ · คลิกเพื่อเปลี่ยนคน"
-                            : "คลิกเพื่อใส่คน · ลากคนมาวาง"
-                          : undefined
-                      }
-                    >
-                      <span
-                        className="font-display text-ink-soft"
-                        style={{ fontSize: 14, width: 18, fontWeight: 600 }}
-                        title={
-                          isLeader
-                            ? "หัวหน้าปาร์ตี้"
-                            : isVice
-                              ? "รองหัวหน้าปาร์ตี้"
-                              : undefined
-                        }
-                      >
-                        {isLeader ? (
-                          "👑"
-                        ) : isVice ? (
-                          <span
-                            style={{ filter: "grayscale(1) brightness(1.35)" }}
-                          >
-                            👑
-                          </span>
-                        ) : (
-                          slotNo
-                        )}
-                      </span>
-                      {filled ? (
-                        <>
-                          <span
-                            className="truncate flex-1"
-                            style={{
-                              fontSize: 18,
-                              color: hl ? "var(--wood)" : "var(--ink)",
-                              fontWeight: hl ? 700 : undefined,
-                            }}
-                            title={
-                              conflict
-                                ? "เวลานัดชนกับปาร์ตี้อื่น"
-                                : undefined
-                            }
-                          >
-                            {conflict ? "⚠️ " : hl ? "⭐ " : ""}
-                            {filled.ign}
-                          </span>
-                          {canManage && (
-                            <button
-                              className="badge"
-                              style={{
-                                cursor: "pointer",
-                                background: "var(--red)",
-                                color: "#fff",
-                              }}
-                              title="เอาออก"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                clearSlot(partyNo, slotNo);
-                              }}
-                            >
-                              ✕
-                            </button>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-ink-soft" style={{ fontSize: 16 }}>
-                          {canManage ? "+ ว่าง" : "ว่าง"}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* รูปสถิติแนบใต้ปาร์ตี้ (เลือก tag บอสในกิจกรรม) */}
-              <PartyImages
-                guildId={guild.id}
-                activityId={activity.id}
-                partyNo={partyNo}
-                bosses={activity.bosses}
-                images={images.filter((im) => im.partyNo === partyNo)}
-                canManage={canManage}
-                onUploaded={(im) => setImages((p) => [...p, im])}
-                onDeleted={(imgId) =>
-                  setImages((p) => p.filter((x) => x.id !== imgId))
-                }
-              />
-            </div>
-          );
-        })}
-      </div>
-
-      {/* คนที่ยังไม่ถูกจัดเข้าปาร์ตี้ (มี boss ตรง) */}
-      {pickList.length > 0 && (
-        <div className="panel-inset mt-3 p-2">
-          <p className="mb-1 text-ink-soft" style={{ fontSize: 14 }}>
-            รอจัดวางเข้าปาร์ตี้ ({pickList.length})
-          </p>
-          <div className="flex flex-wrap gap-1">
-            {pickList.map((m) => (
-              <span
-                key={m.id}
-                className="badge"
-                style={{
-                  background: "var(--paper-2)",
-                  color: "var(--ink)",
-                  fontSize: 13,
-                }}
-              >
-                {m.ign}
+              <span className="text-ink" style={{ fontSize: 15 }}>
+                ● มีการจัดสมาชิกที่ยังไม่บันทึก
               </span>
-            ))}
+              <span className="ml-auto flex gap-2">
+                <button
+                  className="btn-pixel btn-ghost"
+                  style={{ padding: "6px 12px", fontSize: "0.9rem" }}
+                  disabled={saving}
+                  onClick={() => setResetConfirmOpen(true)}
+                >
+                  ↩ รีเซ็ต
+                </button>
+                <button
+                  className="btn-pixel btn-green"
+                  style={{ padding: "6px 12px", fontSize: "0.9rem" }}
+                  disabled={saving}
+                  onClick={saveDraft}
+                >
+                  {saving ? "กำลังบันทึก..." : "💾 บันทึก"}
+                </button>
+              </span>
+              {saveError && (
+                <p className="w-full text-red" style={{ fontSize: 14 }}>
+                  ⚠ {saveError}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: activity.partyCount }, (_, p) => {
+              const partyNo = p + 1;
+              const isCleared = clearedDraft.has(partyNo);
+              // ตอนค้นหา: ซ่อนปาร์ตี้ที่ไม่มีชื่อที่ค้นหา
+              if (searchActive) {
+                const hasName = Array.from(
+                  { length: activity.partySize },
+                  (_, s) => draft.get(`${partyNo}:${s + 1}`),
+                ).some(
+                  (mid) => mid && memberById.get(mid)?.ign === highlightName,
+                );
+                if (!hasName) return null;
+              }
+              return (
+                <div
+                  key={partyNo}
+                  className="panel-inset p-2"
+                  style={
+                    isCleared
+                      ? {
+                          // เคลียร์แล้ว = โทนเทาเหมือนล็อค
+                          filter: "grayscale(0.92)",
+                          opacity: 0.7,
+                        }
+                      : undefined
+                  }
+                >
+                  <div
+                    className="mb-2 text-center font-display text-ink-soft"
+                    style={{ fontSize: 15, fontWeight: 600 }}
+                  >
+                    ปาร์ตี้ {partyNo}
+                    {isCleared && (
+                      <span
+                        className="badge ml-2"
+                        style={{ background: "var(--green)", color: "#fff" }}
+                      >
+                        ✓ เคลียร์แล้ว
+                      </span>
+                    )}
+                  </div>
+                  <PartyTime
+                    value={timeDraft.get(String(partyNo)) ?? null}
+                    canManage={canManage}
+                    onChange={(t) => setTimeAt(partyNo, t)}
+                    onDone={() => checkPartyTimeConflicts(partyNo)}
+                  />
+                  <PartyNote
+                    value={noteDraft.get(String(partyNo)) ?? ""}
+                    canManage={canManage}
+                    onChange={(t) => setNoteAt(partyNo, t)}
+                  />
+                  {activity.bosses.length > 0 && (
+                    <div className="mb-2 flex flex-wrap justify-center gap-1">
+                      {activity.bosses.map((b) => (
+                        <span
+                          key={b}
+                          className="badge"
+                          style={{
+                            background: "var(--red)",
+                            color: "#fff",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
+                          {BOSS_ICON[b] && (
+                            <img
+                              src={BOSS_ICON[b]}
+                              alt=""
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: 5,
+                                objectFit: "cover",
+                                objectPosition: "top",
+                              }}
+                            />
+                          )}
+                          {b}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {canManage && (
+                    <button
+                      className={`btn-pixel mb-2 w-full ${isCleared ? "btn-ghost" : "btn-green"}`}
+                      style={{ padding: "5px 10px", fontSize: "0.85rem" }}
+                      onClick={() => toggleCleared(partyNo)}
+                    >
+                      {isCleared ? "↺ ยกเลิกเคลียร์" : "✓ ยืนยันเคลียร์"}
+                    </button>
+                  )}
+                  <div className="flex flex-col gap-1">
+                    {Array.from({ length: activity.partySize }, (_, s) => {
+                      const slotNo = s + 1;
+                      const memberId = draft.get(`${partyNo}:${slotNo}`);
+                      const filled = memberId
+                        ? memberById.get(memberId)
+                        : undefined;
+                      const hl =
+                        !!highlightName && filled?.ign === highlightName;
+                      const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
+                      const isVice = !!filled && slotNo === 2; // ช่องสอง = รองหัวหน้าปาร์ตี้
+                      const conflict =
+                        canManage &&
+                        !!memberId &&
+                        slotHasTimeConflict(memberId, partyNo);
+                      return (
+                        <div
+                          key={slotNo}
+                          className={`slot ${filled ? "slot--filled" : ""} ${
+                            canManage ? "slot--clickable" : ""
+                          }`}
+                          style={{
+                            minHeight: 34,
+                            padding: "3px 10px",
+                            ...(conflict
+                              ? {
+                                  // เวลาชนกับปาร์ตี้อื่น = กรอบแดงเตือน
+                                  background: "rgba(220,70,70,0.14)",
+                                  borderColor: "var(--red)",
+                                  boxShadow: "0 0 0 2px var(--red)",
+                                }
+                              : hl
+                                ? {
+                                    background: "var(--gold)",
+                                    borderColor: "var(--orange)",
+                                    boxShadow: "0 0 0 2px var(--orange)",
+                                  }
+                                : isLeader
+                                  ? {
+                                      borderColor: "var(--gold)",
+                                      boxShadow: "inset 4px 0 0 var(--gold)",
+                                    }
+                                  : isVice
+                                    ? {
+                                        borderColor: "#c8ccd2",
+                                        boxShadow: "inset 4px 0 0 #c8ccd2",
+                                      }
+                                    : null),
+                          }}
+                          onClick={() => handleSlot(partyNo, slotNo)}
+                          draggable={canManage && !!filled}
+                          onDragStart={() =>
+                            canManage &&
+                            filled &&
+                            setDragFrom({ partyNo, slotNo })
+                          }
+                          onDragOver={(e) => canManage && e.preventDefault()}
+                          onDrop={(e) => {
+                            if (!canManage || !dragFrom) return;
+                            e.preventDefault();
+                            moveSlot(dragFrom, { partyNo, slotNo });
+                            setDragFrom(null);
+                          }}
+                          onDragEnd={() => setDragFrom(null)}
+                          title={
+                            canManage
+                              ? filled
+                                ? "ลากเพื่อสลับ · คลิกเพื่อเปลี่ยนคน"
+                                : "คลิกเพื่อใส่คน · ลากคนมาวาง"
+                              : undefined
+                          }
+                        >
+                          <span
+                            className="font-display text-ink-soft"
+                            style={{ fontSize: 14, width: 18, fontWeight: 600 }}
+                            title={
+                              isLeader
+                                ? "หัวหน้าปาร์ตี้"
+                                : isVice
+                                  ? "รองหัวหน้าปาร์ตี้"
+                                  : undefined
+                            }
+                          >
+                            {isLeader ? (
+                              "👑"
+                            ) : isVice ? (
+                              <span
+                                style={{
+                                  filter: "grayscale(1) brightness(1.35)",
+                                }}
+                              >
+                                👑
+                              </span>
+                            ) : (
+                              slotNo
+                            )}
+                          </span>
+                          {filled ? (
+                            <>
+                              <span
+                                className="truncate flex-1"
+                                style={{
+                                  fontSize: 18,
+                                  color: hl ? "var(--wood)" : "var(--ink)",
+                                  fontWeight: hl ? 700 : undefined,
+                                }}
+                                title={
+                                  conflict
+                                    ? "เวลานัดชนกับปาร์ตี้อื่น"
+                                    : undefined
+                                }
+                              >
+                                {conflict ? "⚠️ " : hl ? "⭐ " : ""}
+                                {filled.ign}
+                              </span>
+                              {canManage && (
+                                <button
+                                  className="badge"
+                                  style={{
+                                    cursor: "pointer",
+                                    background: "var(--red)",
+                                    color: "#fff",
+                                  }}
+                                  title="เอาออก"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    clearSlot(partyNo, slotNo);
+                                  }}
+                                >
+                                  ✕
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <span
+                              className="text-ink-soft"
+                              style={{ fontSize: 16 }}
+                            >
+                              {canManage ? "+ ว่าง" : "ว่าง"}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* รูปสถิติแนบใต้ปาร์ตี้ (เลือก tag บอสในกิจกรรม) */}
+                  <PartyImages
+                    guildId={guild.id}
+                    activityId={activity.id}
+                    partyNo={partyNo}
+                    bosses={activity.bosses}
+                    images={images.filter((im) => im.partyNo === partyNo)}
+                    canManage={canManage}
+                    onUploaded={(im) => setImages((p) => [...p, im])}
+                    onDeleted={(imgId) =>
+                      setImages((p) => p.filter((x) => x.id !== imgId))
+                    }
+                  />
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
+
+          {/* คนที่ยังไม่ถูกจัดเข้าปาร์ตี้ (มี boss ตรง) */}
+          {pickList.length > 0 && (
+            <div className="panel-inset mt-3 p-2">
+              <p className="mb-1 text-ink-soft" style={{ fontSize: 14 }}>
+                รอจัดวางเข้าปาร์ตี้ ({pickList.length})
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {pickList.map((m) => (
+                  <span
+                    key={m.id}
+                    className="badge"
+                    style={{
+                      background: "var(--paper-2)",
+                      color: "var(--ink)",
+                      fontSize: 13,
+                    }}
+                  >
+                    {m.ign}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -1239,9 +1260,7 @@ function ActivityCard({
                 className="panel max-h-[80vh] w-full max-w-sm overflow-auto p-4"
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3 className="mb-1 text-orange">
-                  เลือกคนลง
-                </h3>
+                <h3 className="mb-1 text-orange">เลือกคนลง</h3>
                 <p className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
                   ปาร์ตี้ {picking.partyNo} · ช่อง {picking.slotNo}
                 </p>
@@ -1254,9 +1273,7 @@ function ActivityCard({
                   onChange={(e) => setPickQuery(e.target.value)}
                 />
                 {pickList.length === 0 ? (
-                  <p className="text-ink-soft">
-                    ทุกคนถูกจัดลงกิจกรรมนี้แล้ว
-                  </p>
+                  <p className="text-ink-soft">ทุกคนถูกจัดลงกิจกรรมนี้แล้ว</p>
                 ) : shownPick.length === 0 ? (
                   <p className="text-ink-soft">ไม่พบชื่อที่ค้นหา</p>
                 ) : (
@@ -1272,7 +1289,10 @@ function ActivityCard({
                         ) : (
                           <Mushroom size={20} />
                         )}
-                        <span className="min-w-0 flex-1" style={{ fontSize: 18 }}>
+                        <span
+                          className="min-w-0 flex-1"
+                          style={{ fontSize: 18 }}
+                        >
                           {m.ign}
                         </span>
                         <BossTags bosses={m.bosses} size={18} />
@@ -1342,7 +1362,8 @@ function ActivityCard({
           pendingPick ? (
             <>
               <div className="mb-2">
-                {pendingPick.ign} มีปาร์ตี้เวลาทับกันอยู่แล้ว — ยืนยันจัดลงเวลาซ้ำ?
+                {pendingPick.ign} มีปาร์ตี้เวลาทับกันอยู่แล้ว —
+                ยืนยันจัดลงเวลาซ้ำ?
               </div>
               {groupConflicts(
                 pendingPick.conflicts.map((c) => ({
@@ -1372,7 +1393,11 @@ function ActivityCard({
         confirmClass=""
         onConfirm={() =>
           pendingPick &&
-          applyPick(pendingPick.memberId, pendingPick.partyNo, pendingPick.slotNo)
+          applyPick(
+            pendingPick.memberId,
+            pendingPick.partyNo,
+            pendingPick.slotNo,
+          )
         }
         onCancel={() => setPendingPick(null)}
       />
@@ -1459,9 +1484,7 @@ function CreateActivityForm({
 
   return (
     <div className="panel w-full basis-full p-4">
-      <h3 className="mb-3 text-orange">
-        สร้างตารางบอสใหม่
-      </h3>
+      <h3 className="mb-3 text-orange">สร้างตารางบอสใหม่</h3>
       <label className="mb-1 block text-ink-soft">ชื่อกิจกรรม</label>
       <input
         className="input-pixel mb-3"
@@ -1499,9 +1522,7 @@ function CreateActivityForm({
             style={{ width: 64 }}
             inputMode="numeric"
             value={partyCount}
-            onChange={(e) =>
-              setPartyCount(clampInt(e.target.value, 1, 10))
-            }
+            onChange={(e) => setPartyCount(clampInt(e.target.value, 1, 10))}
           />
         </label>
         <label className="flex items-center gap-2 text-ink-soft">
@@ -1632,10 +1653,7 @@ function PartyTime({
 
   if (!canManage) {
     return value ? (
-      <p
-        className="mb-2 text-center text-ink-soft"
-        style={{ fontSize: 14 }}
-      >
+      <p className="mb-2 text-center text-ink-soft" style={{ fontSize: 14 }}>
         🕒 {fmtPartyTime(value)}
       </p>
     ) : null;
@@ -1674,7 +1692,9 @@ function PartyTime({
 
 type PartyImg = { id: string; partyNo: number; boss: string; url: string };
 
-// รูปสถิติแนบใต้ปาร์ตี้ — จัดกลุ่มตามบอส (≤4/บอส), ผู้จัดการแนบ/ลบได้
+const MAX_IMG_PER_BOSS = 5; // แนบรูปสถิติได้ไม่เกิน 5 รูปต่อบอส/ปาร์ตี้ (sync กับ backend)
+
+// รูปสถิติแนบใต้ปาร์ตี้ — หัวข้อ + ไอคอนบอสตามกิจกรรม → คลิกเปิด dialog ดู/แนบ/ลบ
 function PartyImages({
   guildId,
   activityId,
@@ -1697,6 +1717,8 @@ function PartyImages({
   const [busyBoss, setBusyBoss] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [lightbox, setLightbox] = useState<string | null>(null);
+  const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
+  const [openBoss, setOpenBoss] = useState<string | null>(null); // dialog ดูสถิติของบอส
 
   if (bosses.length === 0) return null; // ไม่มีบอสให้ tag
 
@@ -1736,115 +1758,220 @@ function PartyImages({
     : bosses.filter((b) => images.some((im) => im.boss === b));
   if (shownBosses.length === 0) return null;
 
+  const dialogImgs = openBoss
+    ? images.filter((im) => im.boss === openBoss)
+    : [];
+
   return (
-    <div className="mt-2 flex flex-col gap-2">
-      {shownBosses.map((boss) => {
-        const imgs = images.filter((im) => im.boss === boss);
-        return (
-          <div key={boss}>
-            <div
-              className="mb-1 flex items-center gap-1 text-ink-soft"
-              style={{ fontSize: 13 }}
+    <div className="mt-2">
+      {/* หัวข้อ + แถวไอคอนบอสตามกิจกรรม */}
+      <div
+        className="mb-1 flex items-center gap-1 text-ink-soft"
+        style={{ fontSize: 13 }}
+      >
+        📊 {canManage ? "อัปโหลดสถิติ" : "สถิติบอส"}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {shownBosses.map((boss) => {
+          const count = images.filter((im) => im.boss === boss).length;
+          return (
+            <button
+              key={boss}
+              className="flex items-center gap-1"
+              style={{
+                background: "var(--paper-2)",
+                border: "2px solid var(--wood-soft)",
+                borderRadius: 10,
+                padding: "3px 8px",
+                cursor: "pointer",
+              }}
+              title={`ดูสถิติ ${boss}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setErr("");
+                setOpenBoss(boss);
+              }}
             >
               {BOSS_ICON[boss] && (
                 <img
                   src={BOSS_ICON[boss]}
                   alt=""
-                  style={{ width: 16, height: 16, borderRadius: 4 }}
+                  style={{ width: 22, height: 22, borderRadius: 5 }}
                 />
               )}
-              <span>
-                📊 {boss} ({imgs.length}/4)
+              <span style={{ fontSize: 13, color: "var(--ink)" }}>{boss}</span>
+              <span
+                className="badge"
+                style={{
+                  background: count ? "var(--orange)" : "var(--paper-3)",
+                  color: count ? "#fff" : "var(--ink-soft)",
+                  padding: "0 6px",
+                }}
+              >
+                {count}
               </span>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {imgs.map((im) => (
+            </button>
+          );
+        })}
+      </div>
+
+      {/* overlay ทั้งหมด portal ออก document.body — กัน party ที่ "เคลียร์แล้ว"
+          (filter: grayscale) ดึง position:fixed มาอิง box ตัวเองแทน viewport */}
+      {(openBoss || lightbox || confirmDelId) &&
+        createPortal(
+          <>
+            {/* dialog ดูภาพสถิติของบอสที่เลือก */}
+            {openBoss && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                style={{ background: "rgba(0,0,0,0.6)" }}
+                onClick={() => setOpenBoss(null)}
+              >
                 <div
-                  key={im.id}
-                  style={{ position: "relative", width: 54, height: 54 }}
+                  className="panel max-h-[88vh] w-full max-w-md overflow-y-auto p-5"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  <img
-                    src={im.url}
-                    alt={boss}
-                    onClick={() => setLightbox(im.url)}
-                    style={{
-                      width: 54,
-                      height: 54,
-                      objectFit: "cover",
-                      borderRadius: 6,
-                      cursor: "pointer",
-                      border: "1px solid var(--wood-soft)",
-                    }}
-                  />
-                  {canManage && (
+                  <div className="flex items-center justify-between gap-2">
+                    <h3
+                      className="flex items-center gap-2 text-orange"
+                      style={{ margin: 0 }}
+                    >
+                      {BOSS_ICON[openBoss] && (
+                        <img
+                          src={BOSS_ICON[openBoss]}
+                          alt=""
+                          style={{ width: 28, height: 28, borderRadius: 6 }}
+                        />
+                      )}
+                      {openBoss}
+                    </h3>
                     <button
-                      className="badge"
-                      style={{
-                        position: "absolute",
-                        top: -6,
-                        right: -6,
-                        cursor: "pointer",
-                        background: "var(--red)",
-                        color: "#fff",
-                        padding: "0 5px",
-                      }}
-                      title="ลบรูป"
-                      onClick={() => handleDelete(im.id)}
+                      className="btn-pixel btn-ghost"
+                      style={{ padding: "2px 10px" }}
+                      onClick={() => setOpenBoss(null)}
                     >
                       ✕
                     </button>
+                  </div>
+                  <p className="mt-1 text-ink-soft" style={{ fontSize: 14 }}>
+                    ปาร์ตี้ {partyNo} · {dialogImgs.length}/{MAX_IMG_PER_BOSS}{" "}
+                    รูป
+                  </p>
+                  <hr className="divider my-3" />
+
+                  {err && (
+                    <p className="mb-2 text-red" style={{ fontSize: 14 }}>
+                      ⚠ {err}
+                    </p>
                   )}
+
+                  <div className="flex flex-wrap gap-2">
+                    {dialogImgs.map((im) => (
+                      <div
+                        key={im.id}
+                        style={{ position: "relative", width: 90, height: 90 }}
+                      >
+                        <img
+                          src={im.url}
+                          alt={openBoss}
+                          onClick={() => setLightbox(im.url)}
+                          style={{
+                            width: 90,
+                            height: 90,
+                            objectFit: "cover",
+                            borderRadius: 8,
+                            cursor: "pointer",
+                            border: "1px solid var(--wood-soft)",
+                          }}
+                        />
+                        {canManage && (
+                          <button
+                            className="badge"
+                            style={{
+                              position: "absolute",
+                              top: -6,
+                              right: -6,
+                              cursor: "pointer",
+                              background: "var(--red)",
+                              color: "#fff",
+                              padding: "0 6px",
+                            }}
+                            title="ลบรูป"
+                            onClick={() => setConfirmDelId(im.id)}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {canManage && dialogImgs.length < MAX_IMG_PER_BOSS && (
+                      <label
+                        className="slot slot--clickable"
+                        style={{
+                          width: 90,
+                          height: 90,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: 26,
+                          cursor: "pointer",
+                        }}
+                        title="แนบรูปสถิติ"
+                      >
+                        {busyBoss === openBoss ? "…" : "＋"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          hidden
+                          disabled={busyBoss === openBoss}
+                          onChange={(e) => {
+                            handleFile(openBoss, e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                    {dialogImgs.length === 0 && !canManage && (
+                      <p className="text-ink-soft" style={{ fontSize: 14 }}>
+                        ยังไม่มีรูปสถิติ
+                      </p>
+                    )}
+                  </div>
                 </div>
-              ))}
-              {canManage && imgs.length < 4 && (
-                <label
-                  className="slot slot--clickable"
+              </div>
+            )}
+
+            {lightbox && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                style={{ background: "rgba(0,0,0,0.85)" }}
+                onClick={() => setLightbox(null)}
+              >
+                <img
+                  src={lightbox}
+                  alt=""
                   style={{
-                    width: 54,
-                    height: 54,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 20,
-                    cursor: "pointer",
+                    maxWidth: "100%",
+                    maxHeight: "90vh",
+                    borderRadius: 8,
                   }}
-                  title="แนบรูปสถิติ"
-                >
-                  {busyBoss === boss ? "…" : "＋"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    disabled={busyBoss === boss}
-                    onChange={(e) => {
-                      handleFile(boss, e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              )}
-            </div>
-          </div>
-        );
-      })}
-      {err && (
-        <p className="text-red" style={{ fontSize: 13 }}>
-          ⚠ {err}
-        </p>
-      )}
-      {lightbox && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.85)" }}
-          onClick={() => setLightbox(null)}
-        >
-          <img
-            src={lightbox}
-            alt=""
-            style={{ maxWidth: "100%", maxHeight: "90vh", borderRadius: 8 }}
-          />
-        </div>
-      )}
+                />
+              </div>
+            )}
+            <ConfirmModal
+              open={!!confirmDelId}
+              title="ลบรูป"
+              message="เอารูปนี้ออกจากการแสดงผล? (ไฟล์จริงบนเซิร์ฟเวอร์ยังอยู่)"
+              confirmLabel="ลบ"
+              onConfirm={() => {
+                if (confirmDelId) handleDelete(confirmDelId);
+                setConfirmDelId(null);
+              }}
+              onCancel={() => setConfirmDelId(null)}
+            />
+          </>,
+          document.body,
+        )}
     </div>
   );
 }

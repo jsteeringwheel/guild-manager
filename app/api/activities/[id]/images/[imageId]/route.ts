@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeManage } from "@/lib/auth";
-import { deletePartyImages } from "@/lib/storage";
 
-// DELETE /api/activities/[id]/images/[imageId] — ลบรูปสถิติ (หัวกิลด์/admin)
+// DELETE /api/activities/[id]/images/[imageId] — เอารูปออกจากการแสดง (หัวกิลด์/admin)
+// ลบแค่ระเบียนใน DB — ไฟล์จริงใน storage คงไว้ (ไม่ลบ)
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string; imageId: string }> },
@@ -15,7 +15,6 @@ export async function DELETE(
     select: {
       id: true,
       activityId: true,
-      path: true,
       activity: { select: { guildId: true } },
     },
   });
@@ -28,7 +27,6 @@ export async function DELETE(
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
 
-  await deletePartyImages([img.path]);
   await prisma.partyImage.delete({ where: { id: imageId } });
 
   return NextResponse.json({ ok: true });
