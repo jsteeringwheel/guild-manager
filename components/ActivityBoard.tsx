@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   copyWeek,
   createActivity,
@@ -86,6 +86,32 @@ export function ActivityBoard({
     onChanged();
   }
 
+  // ── ติดตามกิจกรรมที่มีการแก้ไขค้าง (dirty) เพื่อกันเปลี่ยนสัปดาห์แล้วหาย ──
+  const [dirtyIds, setDirtyIds] = useState<Set<string>>(new Set());
+  const reportDirty = useCallback((id: string, dirty: boolean) => {
+    setDirtyIds((prev) => {
+      if (dirty === prev.has(id)) return prev;
+      const n = new Set(prev);
+      if (dirty) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  }, []);
+
+  // เปลี่ยนสัปดาห์ — ถ้ามีแก้ไขค้างให้เตือนก่อน
+  const [pendingWeek, setPendingWeek] = useState<string | null>(null);
+  function requestWeek(key: string) {
+    if (key === activeWeek) return;
+    if (dirtyIds.size > 0) setPendingWeek(key);
+    else setSelectedWeek(key);
+  }
+  function confirmWeekChange() {
+    if (!pendingWeek) return;
+    setSelectedWeek(pendingWeek); // การ์ดเก่า unmount → draft ที่ค้างถูกทิ้ง
+    setDirtyIds(new Set());
+    setPendingWeek(null);
+  }
+
   const [copyTarget, setCopyTarget] = useState<{
     from: string;
     to: string;
@@ -93,21 +119,29 @@ export function ActivityBoard({
   } | null>(null);
   const [copying, setCopying] = useState(false);
   const [copyError, setCopyError] = useState("");
-  async function doCopy() {
-    if (!copyTarget) return;
+  async function performCopy(from: string, to: string) {
     setCopying(true);
     setCopyError("");
     try {
-      await copyWeek(guild.id, copyTarget.from, copyTarget.to);
-      const dest = copyTarget.to;
+      await copyWeek(guild.id, from, to);
       setCopyTarget(null);
-      setSelectedWeek(dest);
+      setSelectedWeek(to);
       onChanged();
     } catch (e) {
       setCopyError(e instanceof Error ? e.message : "คัดลอกไม่สำเร็จ");
     } finally {
       setCopying(false);
     }
+  }
+  // ปลายทางมีข้อมูล → เตือนทับก่อน; ปลายทางว่าง → คัดลอกเลย
+  function requestCopy(from: string, to: string, label: string) {
+    setCopyError("");
+    const destHasData = guild.activities.some((a) => a.weekStart === to);
+    if (destHasData) setCopyTarget({ from, to, label });
+    else performCopy(from, to);
+  }
+  async function doCopy() {
+    if (copyTarget) await performCopy(copyTarget.from, copyTarget.to);
   }
 
   return (
@@ -131,7 +165,7 @@ export function ActivityBoard({
                       : { background: "var(--purple)", color: "#fff" }
                     : undefined
                 }
-                onClick={() => setSelectedWeek(w.key)}
+                onClick={() => requestWeek(w.key)}
               >
                 {w.label}
               </button>
@@ -155,27 +189,13 @@ export function ActivityBoard({
             <>
               <button
                 className="btn-pixel"
-                onClick={() => {
-                  setCopyError("");
-                  setCopyTarget({
-                    from: prevKey,
-                    to: thisKey,
-                    label: "สัปดาห์นี้",
-                  });
-                }}
+                onClick={() => requestCopy(prevKey, thisKey, "สัปดาห์นี้")}
               >
                 📋 คัดลอกไปสัปดาห์นี้
               </button>
               <button
                 className="btn-pixel"
-                onClick={() => {
-                  setCopyError("");
-                  setCopyTarget({
-                    from: prevKey,
-                    to: nextKey,
-                    label: "สัปดาห์หน้า",
-                  });
-                }}
+                onClick={() => requestCopy(prevKey, nextKey, "สัปดาห์หน้า")}
               >
                 📋 คัดลอกไปสัปดาห์หน้า
               </button>
@@ -184,14 +204,7 @@ export function ActivityBoard({
           {canManage && weekActivities.length > 0 && activeWeek === thisKey && (
             <button
               className="btn-pixel"
-              onClick={() => {
-                setCopyError("");
-                setCopyTarget({
-                  from: thisKey,
-                  to: nextKey,
-                  label: "สัปดาห์หน้า",
-                });
-              }}
+              onClick={() => requestCopy(thisKey, nextKey, "สัปดาห์หน้า")}
             >
               📋 คัดลอกไปสัปดาห์หน้า
             </button>
@@ -287,6 +300,7 @@ export function ActivityBoard({
               picking={picking}
               setPicking={setPicking}
               onChanged={onChanged}
+              onDirtyChange={reportDirty}
             />
           );
         })
@@ -295,13 +309,23 @@ export function ActivityBoard({
       <ConfirmModal
         open={!!copyTarget}
         title="คัดลอกตารางกิจกรรม"
-        message={`คัดลอกกิจกรรมทั้งหมดไป "${copyTarget?.label ?? ""}" แทนที่ของเดิม?`}
-        confirmLabel="คัดลอก"
+        message={`"${copyTarget?.label ?? ""}" มีตารางกิจกรรมอยู่แล้ว — คัดลอกทับของเดิมทั้งหมด?`}
+        confirmLabel="ทับเลย"
         confirmClass=""
         busy={copying}
         error={copyError}
         onConfirm={doCopy}
         onCancel={() => setCopyTarget(null)}
+      />
+
+      <ConfirmModal
+        open={!!pendingWeek}
+        title="มีการแก้ไขที่ยังไม่บันทึก"
+        message="ถ้าเปลี่ยนสัปดาห์ตอนนี้ การจัดสมาชิกที่ยังไม่บันทึกจะหายไป ยืนยันเปลี่ยนสัปดาห์?"
+        confirmLabel="เปลี่ยนสัปดาห์"
+        confirmClass="btn-red"
+        onConfirm={confirmWeekChange}
+        onCancel={() => setPendingWeek(null)}
       />
     </section>
   );
@@ -319,6 +343,7 @@ function ActivityCard({
   picking,
   setPicking,
   onChanged,
+  onDirtyChange,
 }: {
   activity: PublicActivity;
   guild: GuildDetail;
@@ -331,6 +356,7 @@ function ActivityCard({
   picking: SlotRef | null;
   setPicking: (s: SlotRef | null) => void;
   onChanged: () => void;
+  onDirtyChange: (id: string, dirty: boolean) => void;
 }) {
   // id สมาชิก -> ข้อมูล (ไว้โชว์ชื่อในช่อง)
   const memberById = useMemo(
@@ -389,6 +415,14 @@ function ActivityCard({
     setClearedDraft(cl);
   }
 
+  // เวลาแก้ไขล่าสุด — โชว์เวลา local ทันทีหลังบันทึก (ไม่ต้องรอ refetch)
+  const [editedAt, setEditedAt] = useState(activity.updatedAt);
+  const [prevUpdatedAt, setPrevUpdatedAt] = useState(activity.updatedAt);
+  if (activity.updatedAt !== prevUpdatedAt) {
+    setPrevUpdatedAt(activity.updatedAt);
+    setEditedAt(activity.updatedAt);
+  }
+
   // แก้หมายเหตุปาร์ตี้ใน draft (ว่าง = ลบ)
   function setNoteAt(partyNo: number, text: string) {
     setNoteDraft((d) => {
@@ -417,6 +451,13 @@ function ActivityCard({
     sigOf(draft) !== sigOf(baseline) ||
     sigOf(noteDraft) !== sigOf(noteBaseline) ||
     setSig(clearedDraft) !== setSig(clearedBaseline);
+
+  // รายงานสถานะ dirty ขึ้น board (กันเปลี่ยนสัปดาห์แล้วแก้ไขหาย) + เคลียร์ตอน unmount
+  const activityId = activity.id;
+  useEffect(() => {
+    onDirtyChange(activityId, dirty);
+    return () => onDirtyChange(activityId, false);
+  }, [dirty, activityId, onDirtyChange]);
 
   // คลิกที่ช่อง = เปิดตัวเลือกสมาชิก (ช่องว่าง=ใส่คน, ช่องมีคน=เปลี่ยนคน)
   function handleSlot(partyNo: number, slotNo: number) {
@@ -455,6 +496,7 @@ function ActivityCard({
       setBaseline(new Map(draft));
       setNoteBaseline(new Map(noteDraft));
       setClearedBaseline(new Set(clearedDraft));
+      setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
     } finally {
@@ -462,11 +504,13 @@ function ActivityCard({
     }
   }
 
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   function resetDraft() {
     setSaveError("");
     setDraft(new Map(baseline));
     setNoteDraft(new Map(noteBaseline));
     setClearedDraft(new Set(clearedBaseline));
+    setResetConfirmOpen(false);
   }
 
   const [editOpen, setEditOpen] = useState(false);
@@ -649,7 +693,7 @@ function ActivityCard({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-          <span>แก้ไขล่าสุด: {formatEdited(activity.updatedAt)}</span>
+          <span>แก้ไขล่าสุด: {formatEdited(editedAt)}</span>
           {effectiveCollapsed && (
             <span>
               · จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
@@ -676,7 +720,7 @@ function ActivityCard({
               className="btn-pixel btn-ghost"
               style={{ padding: "6px 12px", fontSize: "0.9rem" }}
               disabled={saving}
-              onClick={resetDraft}
+              onClick={() => setResetConfirmOpen(true)}
             >
               ↩ รีเซ็ต
             </button>
@@ -989,6 +1033,15 @@ function ActivityCard({
           onSaved={onChanged}
         />
       )}
+
+      <ConfirmModal
+        open={resetConfirmOpen}
+        title="รีเซ็ตการแก้ไข"
+        message="ยกเลิกการจัดสมาชิกที่ยังไม่บันทึก กลับไปเป็นค่าเดิม?"
+        confirmLabel="รีเซ็ต"
+        onConfirm={resetDraft}
+        onCancel={() => setResetConfirmOpen(false)}
+      />
 
       <ConfirmModal
         open={deleteOpen}
