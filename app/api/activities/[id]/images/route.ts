@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { authorizeManage } from "@/lib/auth";
 import { storageReady, uploadPartyImage } from "@/lib/storage";
 
-const MAX_PER_BOSS = 5; // แนบได้ไม่เกิน 5 รูปต่อบอส/ปาร์ตี้
+const MAX_PER_BOSS = 4; // แนบได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้
 const MAX_BYTES = 6 * 1024 * 1024; // 6MB
 
 // POST /api/activities/[id]/images — แนบรูปสถิติใต้ปาร์ตี้ (หัวกิลด์/admin)

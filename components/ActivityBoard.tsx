@@ -1692,7 +1692,7 @@ function PartyTime({
 
 type PartyImg = { id: string; partyNo: number; boss: string; url: string };
 
-const MAX_IMG_PER_BOSS = 5; // แนบรูปสถิติได้ไม่เกิน 5 รูปต่อบอส/ปาร์ตี้ (sync กับ backend)
+const MAX_IMG_PER_BOSS = 4; // แนบรูปสถิติได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้ (sync กับ backend)
 
 // รูปสถิติแนบใต้ปาร์ตี้ — หัวข้อ + ไอคอนบอสตามกิจกรรม → คลิกเปิด dialog ดู/แนบ/ลบ
 function PartyImages({
@@ -1961,7 +1961,7 @@ function PartyImages({
             <ConfirmModal
               open={!!confirmDelId}
               title="ลบรูป"
-              message="เอารูปนี้ออกจากการแสดงผล? (ไฟล์จริงบนเซิร์ฟเวอร์ยังอยู่)"
+              message="เอารูปนี้ออกจากการแสดงผล?"
               confirmLabel="ลบ"
               onConfirm={() => {
                 if (confirmDelId) handleDelete(confirmDelId);
