@@ -1243,7 +1243,11 @@ function ActivityCard({
                   <div style={{ color: "var(--ink)", fontWeight: 600 }}>
                     {g.title} ปาร์ตี้ {g.partyNo} ({fmtPartyTime(g.time)})
                   </div>
-                  <div style={{ fontSize: 15 }}>{g.igns.join(", ")}</div>
+                  {g.igns.map((ign, j) => (
+                    <div key={j} style={{ fontSize: 15 }}>
+                      {ign}
+                    </div>
+                  ))}
                 </div>
               ))}
             </>
