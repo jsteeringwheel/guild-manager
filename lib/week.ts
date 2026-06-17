@@ -1,14 +1,13 @@
 // ── ระบบสัปดาห์ผูกกับรอบรีเซ็ตบอส ────────────────────────────────
-// บอสรีเซ็ตทุกวันพฤหัส — หนึ่งสัปดาห์ "สลับ" ที่วันพฤหัส 23:00 เวลาไทย (UTC+7)
+// บอสรีเซ็ตทุกวันพฤหัส — หนึ่งสัปดาห์เริ่มวันพฤหัส 00:00 เวลาไทย (UTC+7)
 // ไฟล์นี้เป็น pure function ใช้ได้ทั้งฝั่ง server และ client
 
 const TZ = 7 * 60 * 60 * 1000; // Asia/Bangkok offset
 const DAY = 24 * 60 * 60 * 1000;
 const THURSDAY = 4; // 0=Sun ... 4=Thu
-const CUTOVER = 23 * 60 * 60 * 1000; // เส้นแบ่งสัปดาห์ = 23:00 ของวันพฤหัส (เลื่อนจาก 00:00)
 
 /** instant (UTC) ของวันพฤหัส 00:00 เวลาไทย ของสัปดาห์ที่ `date` อยู่ */
-function thursdayMidnight(date: Date): Date {
+export function getWeekStart(date: Date): Date {
   const shifted = new Date(date.getTime() + TZ); // อ่านฟิลด์เป็นเวลาไทย
   const since = (shifted.getUTCDay() - THURSDAY + 7) % 7; // กี่วันนับจากพฤหัสที่แล้ว
   const thaiMidnight =
@@ -19,13 +18,6 @@ function thursdayMidnight(date: Date): Date {
     ) -
     since * DAY;
   return new Date(thaiMidnight - TZ);
-}
-
-/** instant (UTC) ของ "ต้นสัปดาห์" = วันพฤหัส 23:00 เวลาไทย ของสัปดาห์ที่ `date` อยู่
- *  (เลื่อนเวลากลับ 23 ชม. หาพฤหัส 00:00 ของสัปดาห์ที่ถูกต้อง แล้วบวก 23 ชม. คืน) */
-export function getWeekStart(date: Date): Date {
-  const base = thursdayMidnight(new Date(date.getTime() - CUTOVER));
-  return new Date(base.getTime() + CUTOVER);
 }
 
 function toDate(w: Date | string): Date {

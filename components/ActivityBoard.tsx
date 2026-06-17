@@ -226,7 +226,7 @@ export function ActivityBoard({
           className="mt-2 text-center text-ink-soft"
           style={{ fontSize: 13 }}
         >
-          🔄 สลับสัปดาห์อัตโนมัติทุกวันพฤหัส เวลา 23:00 น.
+          🔄 สลับสัปดาห์อัตโนมัติทุกวันพฤหัส เวลา 00:00 น.
         </p>
       </div>
 
