@@ -811,8 +811,22 @@ function ActivityCard({
     });
   }
 
+  // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ไฮไลต์หัวข้อกรอบเขียว
+  const allCleared =
+    activity.partyCount > 0 && clearedDraft.size === activity.partyCount;
+
   return (
-    <article className="panel p-4">
+    <article
+      className="panel p-4"
+      style={
+        allCleared
+          ? {
+              borderColor: "var(--green)",
+              boxShadow: "0 0 0 2px var(--green)",
+            }
+          : undefined
+      }
+    >
       <div className="flex flex-wrap items-center gap-2">
         <div
           className="act-head flex min-w-0 flex-1 cursor-pointer items-center gap-2"
@@ -824,6 +838,14 @@ function ActivityCard({
           </span>
           <span style={{ fontSize: 20 }}>⚔️</span>
           <h3 className="truncate text-ink">{activity.title}</h3>
+          {allCleared && (
+            <span
+              className="badge shrink-0"
+              style={{ background: "var(--green)", color: "#fff" }}
+            >
+              ✓ เคลียร์หมดแล้ว
+            </span>
+          )}
         </div>
         {canManage && (
           // เมนู 3 จุด (ทุกขนาดจอ)
