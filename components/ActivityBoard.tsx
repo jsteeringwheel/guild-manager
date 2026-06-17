@@ -811,7 +811,7 @@ function ActivityCard({
     });
   }
 
-  // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ไฮไลต์หัวข้อกรอบเขียว
+  // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ทำโทนเทามืดเหมือนปาร์ตี้ที่เคลียร์แล้ว
   const allCleared =
     activity.partyCount > 0 && clearedDraft.size === activity.partyCount;
 
@@ -820,10 +820,7 @@ function ActivityCard({
       className="panel p-4"
       style={
         allCleared
-          ? {
-              borderColor: "var(--green)",
-              boxShadow: "0 0 0 2px var(--green)",
-            }
+          ? { filter: "grayscale(0.92)", opacity: 0.7 }
           : undefined
       }
     >
@@ -841,7 +838,7 @@ function ActivityCard({
           {allCleared && (
             <span
               className="badge shrink-0"
-              style={{ background: "var(--green)", color: "#fff" }}
+              style={{ background: "var(--wood)", color: "#fff" }}
             >
               ✓ เคลียร์หมดแล้ว
             </span>
