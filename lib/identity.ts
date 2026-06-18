@@ -25,32 +25,30 @@ const EMPTY: Identity = {
   unlocked: [],
 };
 
-// การปลดล็อกของ "ผู้ชม" เก็บในหน่วยความจำเท่านั้น — ไม่ persist
-// reload/เปิดใหม่ = ต้องใส่รหัสผ่านห้องอีกครั้ง (ตามที่ออกแบบ)
-let memUnlocked: string[] = [];
-// รหัสผ่านห้องที่ผู้ชมกรอก (memory-only) — ใช้เป็น credential ส่ง header เวลาผู้ชมเขียน
-// (เคลียร์ปาร์ตี้ / แนบ-ลบรูปสถิติ) ไม่ persist เช่นเดียวกับ memUnlocked
-let memCodes: Record<string, string> = {};
+// รหัสผ่านห้องที่ผู้ชมกรอก — ใช้เป็น credential ส่ง header เวลาผู้ชมเขียน
+// (เคลียร์ปาร์ตี้ / แนบ-ลบรูปสถิติ) — persist ไว้ใน localStorage เช่นกัน เพื่อให้
+// reload แล้วยังอยู่ในเซสชั่นเดิมไม่ต้องกรอกรหัสใหม่
+let codes: Record<string, string> = {};
 
 function read(): Identity {
   if (typeof window === "undefined") return EMPTY;
-  let persisted: Pick<Identity, "isAdmin" | "leaderKeys"> = {
-    isAdmin: false,
-    leaderKeys: {},
-  };
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
-      const o = JSON.parse(raw) as Partial<Identity>;
-      persisted = {
+      const o = JSON.parse(raw) as Partial<Identity> & {
+        codes?: Record<string, string>;
+      };
+      codes = o.codes ?? {}; // hydrate รหัสห้องจาก storage
+      return {
         isAdmin: Boolean(o.isAdmin),
         leaderKeys: o.leaderKeys ?? {},
+        unlocked: Array.isArray(o.unlocked) ? o.unlocked : [],
       };
     }
   } catch {
     // ใช้ค่าเริ่มต้น
   }
-  return { ...persisted, unlocked: memUnlocked };
+  return EMPTY;
 }
 
 // ── pub/sub ให้ทุก component ที่ใช้ hook อัปเดตพร้อมกัน ──
@@ -64,11 +62,16 @@ function emit() {
 
 function write(next: Identity) {
   if (typeof window === "undefined") return;
-  // persist เฉพาะ login จริง (admin/หัวกิลด์) — unlocked ของผู้ชมอยู่ในหน่วยความจำ
-  memUnlocked = next.unlocked;
+  // persist ทั้งหมด: login จริง (admin/หัวกิลด์) + การปลดล็อกของผู้ชม (unlocked + รหัสห้อง)
+  // → reload แล้วยังอยู่ในเซสชั่นเดิม
   window.localStorage.setItem(
     KEY,
-    JSON.stringify({ isAdmin: next.isAdmin, leaderKeys: next.leaderKeys }),
+    JSON.stringify({
+      isAdmin: next.isAdmin,
+      leaderKeys: next.leaderKeys,
+      unlocked: next.unlocked,
+      codes,
+    }),
   );
   emit();
 }
@@ -109,15 +112,17 @@ export function useIdentity() {
   }, []);
 
   const unlock = useCallback((guildId: string, code?: string) => {
-    // เก็บรหัสห้องไว้ใน memory เพื่อใช้เป็น credential เวลาผู้ชมเขียน
-    if (code) memCodes[guildId] = code;
+    // เก็บรหัสห้องไว้ (persist) เพื่อใช้เป็น credential เวลาผู้ชมเขียน + คงเซสชั่นข้าม reload
+    if (code) codes[guildId] = code;
     const cur = read();
-    if (cur.unlocked.includes(guildId)) return;
-    write({ ...cur, unlocked: [...cur.unlocked, guildId] });
+    const unlocked = cur.unlocked.includes(guildId)
+      ? cur.unlocked
+      : [...cur.unlocked, guildId];
+    write({ ...cur, unlocked });
   }, []);
 
   const reset = useCallback(() => {
-    memCodes = {};
+    codes = {};
     write(EMPTY);
   }, []);
 
@@ -150,9 +155,10 @@ export function readIdentity(): Identity {
   return read();
 }
 
-// รหัสผ่านห้องของผู้ชม (memory-only) — ใช้แนบ header เวลาเรียก API ที่ผู้ชมเขียนได้
+// รหัสผ่านห้องของผู้ชม — ใช้แนบ header เวลาเรียก API ที่ผู้ชมเขียนได้
 export function readAccessCode(guildId: string): string | undefined {
-  return memCodes[guildId];
+  read(); // hydrate codes จาก storage ก่อน (กรณีเรียกนอก React)
+  return codes[guildId];
 }
 
 // hook กันค่า hydrate ไม่ตรง: คืน true หลัง mount เท่านั้น

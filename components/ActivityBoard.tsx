@@ -148,6 +148,16 @@ export function ActivityBoard({
     });
   }, []);
 
+  // รีเฟรชตารางอัตโนมัติทุก 1 นาที ขณะค้างหน้าจอนี้ —
+  // งดถ้ามีแก้ไขค้าง (กันทับ draft) หรือแท็บไม่ได้เปิดอยู่
+  useEffect(() => {
+    if (dirtyIds.size > 0) return;
+    const t = setInterval(() => {
+      if (!document.hidden) onChanged();
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [onChanged, dirtyIds]);
+
   // เปลี่ยนสัปดาห์ — ถ้ามีแก้ไขค้างให้เตือนก่อน
   const [pendingWeek, setPendingWeek] = useState<string | null>(null);
   function requestWeek(key: string) {
@@ -196,7 +206,17 @@ export function ActivityBoard({
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-onbg">ตารางบอส &amp; ปาร์ตี้ลงบอส</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-onbg">ตารางบอส &amp; ปาร์ตี้ลงบอส</h2>
+        <button
+          className="btn-pixel btn-ghost shrink-0"
+          style={{ padding: "6px 12px", fontSize: "0.9rem" }}
+          title="รีเฟรชตารางตอนนี้"
+          onClick={() => onChanged()}
+        >
+          🔄 รีเฟรช
+        </button>
+      </div>
 
       {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
       <div className="panel p-3">
