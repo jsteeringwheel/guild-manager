@@ -119,6 +119,15 @@ export function GuildRoom({ header }: { header: Header }) {
           {guild?.name ?? header.name}
         </h1>
 
+        <button
+          className="btn-pixel btn-ghost shrink-0"
+          style={{ padding: "6px 10px", fontSize: "0.95rem", lineHeight: 1 }}
+          onClick={() => refresh()}
+          title="รีเฟรชข้อมูลทั้งหมด"
+        >
+          🔄
+        </button>
+
         <span
           className="badge shrink-0"
           style={{ background: "var(--green)", color: "#fff" }}

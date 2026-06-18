@@ -206,17 +206,7 @@ export function ActivityBoard({
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-onbg">ตารางบอส &amp; ปาร์ตี้ลงบอส</h2>
-        <button
-          className="btn-pixel btn-ghost shrink-0"
-          style={{ padding: "6px 12px", fontSize: "0.9rem" }}
-          title="รีเฟรชตารางตอนนี้"
-          onClick={() => onChanged()}
-        >
-          🔄 รีเฟรช
-        </button>
-      </div>
+      <h2 className="text-onbg">ตารางบอส &amp; ปาร์ตี้ลงบอส</h2>
 
       {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
       <div className="panel p-3">
