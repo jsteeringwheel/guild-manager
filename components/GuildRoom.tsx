@@ -119,21 +119,28 @@ export function GuildRoom({ header }: { header: Header }) {
           {guild?.name ?? header.name}
         </h1>
 
-        <button
-          className="btn-pixel btn-ghost shrink-0"
-          style={{ padding: "6px 10px", fontSize: "0.95rem", lineHeight: 1 }}
-          onClick={() => refresh()}
-          title="รีเฟรชข้อมูลทั้งหมด"
-        >
-          🔄
-        </button>
-
         <span
           className="badge shrink-0"
           style={{ background: "var(--green)", color: "#fff" }}
         >
           👥 {guild?.members.length ?? header.memberCount}
         </span>
+
+        <button
+          className="shrink-0"
+          style={{
+            background: "transparent",
+            border: "none",
+            cursor: "pointer",
+            fontSize: "1.15rem",
+            lineHeight: 1,
+            padding: 2,
+          }}
+          onClick={() => refresh()}
+          title="รีเฟรชข้อมูลทั้งหมด"
+        >
+          🔄
+        </button>
 
         {/* world + role — ซ่อนบนมือถือ (ห่อด้วย wrapper ให้ hidden ทำงานทับ .badge) */}
         {(guild?.world ?? header.world) && (
