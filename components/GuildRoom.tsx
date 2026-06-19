@@ -126,8 +126,9 @@ export function GuildRoom({ header }: { header: Header }) {
           👥 {guild?.members.length ?? header.memberCount}
         </span>
 
+        {/* มือถือ: ปุ่มรีเฟรชอยู่ขวาของจำนวนคน */}
         <button
-          className="shrink-0"
+          className="shrink-0 sm:hidden"
           style={{
             background: "transparent",
             border: "none",
@@ -176,6 +177,23 @@ export function GuildRoom({ header }: { header: Header }) {
             </span>
           )}
         </span>
+
+        {/* desktop: ปุ่มรีเฟรชอยู่ขวาสุด */}
+        <button
+          className="hidden shrink-0 sm:inline-flex sm:items-center"
+          style={{
+            background: "transparent",
+            border: "none",
+            cursor: "pointer",
+            fontSize: "1.6rem",
+            lineHeight: 1,
+            padding: 2,
+          }}
+          onClick={() => refresh()}
+          title="รีเฟรชข้อมูลทั้งหมด"
+        >
+          🔄
+        </button>
       </div>
 
       {editOpen && (
