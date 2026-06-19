@@ -132,7 +132,7 @@ export function GuildRoom({ header }: { header: Header }) {
             background: "transparent",
             border: "none",
             cursor: "pointer",
-            fontSize: "1.15rem",
+            fontSize: "1.6rem",
             lineHeight: 1,
             padding: 2,
           }}
