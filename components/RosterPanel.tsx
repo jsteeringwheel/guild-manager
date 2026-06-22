@@ -10,6 +10,7 @@ import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 
 const MAX_ADD = 40; // เพิ่มได้สูงสุดกี่ช่องต่อครั้ง
+const MEMBER_PREVIEW = 10; // แสดงกี่รายชื่อก่อนกด "ดูทั้งหมด"
 
 export function RosterPanel({
   guild,
@@ -43,6 +44,9 @@ export function RosterPanel({
   // ค้นหา/ไฮไลต์สมาชิก
   const [search, setSearch] = useState("");
   const searchQ = search.trim().toLowerCase();
+
+  // แสดงรายชื่อแค่ MEMBER_PREVIEW คนก่อน จนกว่าจะกดดูทั้งหมด
+  const [showAll, setShowAll] = useState(false);
 
   const byId = new Map(guild.members.map((m) => [m.id, m]));
 
@@ -102,6 +106,12 @@ export function RosterPanel({
         .map((id) => byId.get(id))
         .filter((m): m is (typeof guild.members)[number] => !!m)
     : guild.members;
+
+  // จำกัดพรีวิวเฉพาะมุมมองปกติ — โหมดแก้ไข/ค้นหา ต้องเห็นครบทุกคน
+  const limited = !editMode && !searchQ && !showAll;
+  const shownMembers = limited
+    ? displayMembers.slice(0, MEMBER_PREVIEW)
+    : displayMembers;
 
   async function saveNames() {
     if (memberUpdates.length === 0 && !orderChanged) {
@@ -328,7 +338,7 @@ export function RosterPanel({
       )}
 
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {displayMembers.map((m, i) => {
+        {shownMembers.map((m, i) => {
           const hl = !editMode && !!searchQ && m.ign.toLowerCase().includes(searchQ);
           return (
             <li
@@ -477,6 +487,18 @@ export function RosterPanel({
           );
         })}
       </ul>
+
+      {/* ปุ่มดูทั้งหมด / ย่อ — เฉพาะมุมมองปกติที่มีคนเกินพรีวิว */}
+      {!editMode && !searchQ && displayMembers.length > MEMBER_PREVIEW && (
+        <button
+          className="btn-pixel btn-ghost mt-3 w-full"
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll
+            ? "▲ ย่อรายชื่อ"
+            : `▼ ดูทั้งหมด (${displayMembers.length} คน)`}
+        </button>
+      )}
 
       <ConfirmModal
         open={!!kickTarget}
