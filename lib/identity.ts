@@ -112,9 +112,10 @@ export function useIdentity() {
   }, []);
 
   const unlock = useCallback((guildId: string, code?: string) => {
-    // เก็บรหัสห้องไว้ (persist) เพื่อใช้เป็น credential เวลาผู้ชมเขียน + คงเซสชั่นข้าม reload
-    if (code) codes[guildId] = code;
+    // อ่าน state ปัจจุบันก่อน (read() จะ hydrate codes จาก storage) แล้วค่อยตั้ง code ใหม่
+    // — ลำดับนี้สำคัญ: ถ้าตั้ง code ก่อน read() จะถูกเขียนทับด้วยค่าจาก storage (รหัสหาย)
     const cur = read();
+    if (code) codes[guildId] = code; // เก็บรหัสห้อง (persist) เป็น credential ผู้ชม + คงเซสชั่น
     const unlocked = cur.unlocked.includes(guildId)
       ? cur.unlocked
       : [...cur.unlocked, guildId];
