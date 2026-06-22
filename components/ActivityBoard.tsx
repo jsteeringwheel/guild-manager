@@ -821,9 +821,10 @@ function ActivityCard({
     });
   }
 
-  // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ทำโทนเทามืดเหมือนปาร์ตี้ที่เคลียร์แล้ว
+  // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ทำโทนเทามืดทั้งการ์ด
+  // อิง baseline (สถานะที่บันทึกแล้ว) ไม่ใช่ draft — กดยืนยันตี้สุดท้ายจะยังไม่เทา ต้องกดบันทึกก่อน
   const allCleared =
-    activity.partyCount > 0 && clearedDraft.size === activity.partyCount;
+    activity.partyCount > 0 && clearedBaseline.size === activity.partyCount;
 
   return (
     <article
