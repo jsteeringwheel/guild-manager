@@ -291,7 +291,7 @@ export function ActivityBoard({
             <input
               className="input-pixel"
               style={{ width: "100%" }}
-              placeholder="พิมพ์ชื่อ แล้วคลิกเลือกจากรายชื่อ"
+              placeholder="กรอกชื่อ ค้นหาปาร์ตี้"
               value={highlightName}
               onChange={(e) => {
                 setHighlightName(e.target.value);
