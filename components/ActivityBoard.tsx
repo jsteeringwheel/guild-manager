@@ -240,6 +240,11 @@ export function ActivityBoard({
         </p>
       </div>
 
+      {/* สรุปภาพรวมสัปดาห์ที่เลือก */}
+      {weekActivities.length > 0 && (
+        <WeekSummary members={guild.members} activities={weekActivities} />
+      )}
+
       {/* ปุ่มสร้าง + คัดลอก แถวเดียวกัน
           (คัดลอก: หน้าสัปดาห์ก่อน → นี้/หน้า · หน้าสัปดาห์นี้ → หน้า) */}
       {(canEdit || (canManage && weekActivities.length > 0)) && (
@@ -1743,6 +1748,102 @@ function PartyTime({
     >
       🕒 + เพิ่มเวลานัด
     </button>
+  );
+}
+
+// สรุปภาพรวมสัปดาห์ที่เลือก — คำนวณจากข้อมูลที่มี (ไม่แตะ API)
+function WeekSummary({
+  members,
+  activities,
+}: {
+  members: GuildDetail["members"];
+  activities: PublicActivity[];
+}) {
+  // ปาร์ตี้รวม + ที่เคลียร์แล้ว (clearedParties นับเฉพาะที่อยู่ในขอบเขต partyCount)
+  const totalParties = activities.reduce((s, a) => s + a.partyCount, 0);
+  const clearedParties = activities.reduce(
+    (s, a) => s + a.clearedParties.filter((n) => n >= 1 && n <= a.partyCount).length,
+    0,
+  );
+  const pct = totalParties ? Math.round((clearedParties / totalParties) * 100) : 0;
+  const fullyClearedTables = activities.filter(
+    (a) => a.partyCount > 0 && a.clearedParties.length >= a.partyCount,
+  ).length;
+
+  // สมาชิกที่ยังไม่ถูกจัดเข้าตารางใดเลยในสัปดาห์นี้
+  const assigned = new Set<string>();
+  for (const a of activities) for (const s of a.signups) assigned.add(s.memberId);
+  const unassigned = members.filter((m) => !assigned.has(m.id));
+
+  const stat = (label: string, value: string) => (
+    <div className="flex flex-col items-center" style={{ minWidth: 64 }}>
+      <span className="text-ink" style={{ fontSize: 22, fontWeight: 700 }}>
+        {value}
+      </span>
+      <span className="text-ink-soft" style={{ fontSize: 13 }}>
+        {label}
+      </span>
+    </div>
+  );
+
+  return (
+    <div className="panel-inset p-3">
+      <div className="mb-2 flex items-center gap-2 text-ink-soft" style={{ fontSize: 14 }}>
+        📊 ภาพรวมสัปดาห์นี้
+      </div>
+
+      <div className="mb-3 flex flex-wrap items-center justify-around gap-3">
+        {stat("ตารางบอส", String(activities.length))}
+        {stat("ปาร์ตี้เคลียร์", `${clearedParties}/${totalParties}`)}
+        {stat("ตารางจบ", String(fullyClearedTables))}
+        {stat("สมาชิก", String(members.length))}
+      </div>
+
+      {/* progress bar เคลียร์ */}
+      <div
+        style={{
+          height: 14,
+          borderRadius: 8,
+          background: "var(--paper-2)",
+          border: "1px solid var(--wood-soft)",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${pct}%`,
+            height: "100%",
+            background: pct === 100 ? "var(--green)" : "var(--orange)",
+            transition: "width 0.3s",
+          }}
+        />
+      </div>
+      <p className="mt-1 text-center text-ink-soft" style={{ fontSize: 13 }}>
+        เคลียร์แล้ว {pct}%
+      </p>
+
+      {unassigned.length > 0 && (
+        <details className="mt-2">
+          <summary
+            className="cursor-pointer text-ink-soft"
+            style={{ fontSize: 14 }}
+          >
+            🪑 ยังไม่ถูกจัดเข้าตาราง ({unassigned.length})
+          </summary>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {unassigned.map((m) => (
+              <span
+                key={m.id}
+                className="badge"
+                style={{ background: "var(--paper-2)", color: "var(--ink)", fontSize: 13 }}
+              >
+                {m.ign}
+              </span>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
   );
 }
 
