@@ -18,7 +18,7 @@ const itim = Itim({
 });
 
 export const metadata: Metadata = {
-  title: "GUILD MANAGER — Maplestory M",
+  title: "ตารางบอส — Maplestory M",
   description: "จัดการรายชื่อกิลด์ Maplestory M",
 };
 
