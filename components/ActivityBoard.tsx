@@ -1253,8 +1253,8 @@ function ActivityCard({
                                 {isAbsent ? "🚫 " : conflict ? "⚠️ " : hl ? "⭐ " : ""}
                                 {filled.ign}
                               </span>
-                              {/* ปุ่ม "ไม่มา" — ทุกคนกดได้ (toggle) */}
-                              {canContribute && (
+                              {/* ปุ่ม "ไม่มา" — ทุกคนกดได้ (toggle) · ซ่อนเมื่อปาร์ตี้เคลียร์แล้ว */}
+                              {canContribute && !isCleared && (
                                 <button
                                   className="badge shrink-0"
                                   style={{
