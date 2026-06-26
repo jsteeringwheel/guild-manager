@@ -452,6 +452,9 @@ function ActivityCard({
   function clearedFromActivity() {
     return new Set<number>(activity.clearedParties);
   }
+  function absentFromActivity() {
+    return new Set<string>(activity.absentSlots);
+  }
   function timesFromActivity() {
     return new Map<string, PartyTime>(Object.entries(activity.partyTimes));
   }
@@ -467,7 +470,9 @@ function ActivityCard({
     "||" +
     JSON.stringify(activity.partyTimes) +
     "||" +
-    JSON.stringify([...activity.clearedParties].sort());
+    JSON.stringify([...activity.clearedParties].sort()) +
+    "||" +
+    JSON.stringify([...activity.absentSlots].sort());
 
   const [draft, setDraft] = useState<Map<string, string>>(mapFromSignups);
   const [baseline, setBaseline] = useState<Map<string, string>>(mapFromSignups); // ช่องที่บันทึกล่าสุด
@@ -479,6 +484,9 @@ function ActivityCard({
     useState<Set<number>>(clearedFromActivity);
   const [clearedBaseline, setClearedBaseline] =
     useState<Set<number>>(clearedFromActivity);
+  const [absentDraft, setAbsentDraft] = useState<Set<string>>(absentFromActivity);
+  const [absentBaseline, setAbsentBaseline] =
+    useState<Set<string>>(absentFromActivity);
   const [timeDraft, setTimeDraft] =
     useState<Map<string, PartyTime>>(timesFromActivity);
   const [timeBaseline, setTimeBaseline] =
@@ -499,6 +507,9 @@ function ActivityCard({
     const cl = clearedFromActivity();
     setClearedBaseline(cl);
     setClearedDraft(cl);
+    const ab = absentFromActivity();
+    setAbsentBaseline(ab);
+    setAbsentDraft(ab);
     const tm = timesFromActivity();
     setTimeBaseline(tm);
     setTimeDraft(tm);
@@ -551,13 +562,25 @@ function ActivityCard({
     });
   }
 
+  // toggle "ไม่มา" ของช่อง (key "partyNo:slotNo")
+  function toggleAbsent(partyNo: number, slotNo: number) {
+    const key = `${partyNo}:${slotNo}`;
+    setAbsentDraft((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+  }
+
   // มีการเปลี่ยนแปลงที่ยังไม่บันทึก? (ช่อง / หมายเหตุ / เคลียร์)
   const sigOf = (m: Map<string, string>) =>
     [...m.entries()]
       .map(([k, v]) => `${k}=${v.trim()}`)
       .sort()
       .join("|");
-  const setSig = (s: Set<number>) => [...s].sort().join(",");
+  const setSig = (s: Set<number> | Set<string>) =>
+    [...s].map(String).sort().join(",");
   const timeSig = (m: Map<string, PartyTime>) =>
     [...m.entries()]
       .map(([k, t]) => `${k}=${t.day}:${t.start}`)
@@ -567,6 +590,7 @@ function ActivityCard({
     sigOf(draft) !== sigOf(baseline) ||
     sigOf(noteDraft) !== sigOf(noteBaseline) ||
     setSig(clearedDraft) !== setSig(clearedBaseline) ||
+    setSig(absentDraft) !== setSig(absentBaseline) ||
     timeSig(timeDraft) !== timeSig(timeBaseline);
 
   // รายงานสถานะ dirty ขึ้น board (กันเปลี่ยนสัปดาห์แล้วแก้ไขหาย) + เคลียร์ตอน unmount
@@ -724,11 +748,13 @@ function ActivityCard({
         notesObj,
         [...clearedDraft],
         timesObj,
+        [...absentDraft],
       );
       // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
       setBaseline(new Map(draft));
       setNoteBaseline(new Map(noteDraft));
       setClearedBaseline(new Set(clearedDraft));
+      setAbsentBaseline(new Set(absentDraft));
       setTimeBaseline(new Map(timeDraft));
       setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที
     } catch (e) {
@@ -744,6 +770,7 @@ function ActivityCard({
     setDraft(new Map(baseline));
     setNoteDraft(new Map(noteBaseline));
     setClearedDraft(new Set(clearedBaseline));
+    setAbsentDraft(new Set(absentBaseline));
     setTimeDraft(new Map(timeBaseline));
     setResetConfirmOpen(false);
   }
@@ -859,6 +886,9 @@ function ActivityCard({
               ✓ เคลียร์หมดแล้ว
             </span>
           )}
+          <span className="shrink-0 text-ink-soft" style={{ fontSize: 13 }}>
+            แก้ไขล่าสุด: {formatEdited(editedAt)}
+          </span>
         </div>
         {canManage && (
           // เมนู 3 จุด (ทุกขนาดจอ)
@@ -959,15 +989,14 @@ function ActivityCard({
             <BossTags bosses={activity.bosses} size={56} />
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-          <span>แก้ไขล่าสุด: {formatEdited(editedAt)}</span>
-          {effectiveCollapsed && (
+        {effectiveCollapsed && (
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <span>
-              · จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
+              จัดแล้ว {draft.size}/{activity.partyCount * activity.partySize}
               {clearedDraft.size > 0 ? ` · เคลียร์ ${clearedDraft.size}` : ""}
             </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* เนื้อหา (รายชื่อ) — พับได้ */}
@@ -1012,6 +1041,11 @@ function ActivityCard({
             {Array.from({ length: activity.partyCount }, (_, p) => {
               const partyNo = p + 1;
               const isCleared = clearedDraft.has(partyNo);
+              // เคลียร์แล้ว = โทนเทา — ใส่รายส่วน (ไม่ใส่ที่ block) เพื่อให้ช่อง "ไม่มา"
+              // ยังเป็นสีส้มเด่นได้แม้ปาร์ตี้เคลียร์ (filter ที่ parent ลูกหนีไม่ได้)
+              const dimStyle = isCleared
+                ? { filter: "grayscale(0.92)", opacity: 0.7 }
+                : undefined;
               // ตอนค้นหา: ซ่อนปาร์ตี้ที่ไม่มีชื่อที่ค้นหา
               if (searchActive) {
                 const hasName = Array.from(
@@ -1023,19 +1057,8 @@ function ActivityCard({
                 if (!hasName) return null;
               }
               return (
-                <div
-                  key={partyNo}
-                  className="panel-inset p-2"
-                  style={
-                    isCleared
-                      ? {
-                          // เคลียร์แล้ว = โทนเทาเหมือนล็อค
-                          filter: "grayscale(0.92)",
-                          opacity: 0.7,
-                        }
-                      : undefined
-                  }
-                >
+                <div key={partyNo} className="panel-inset p-2">
+                  <div style={dimStyle}>
                   <div
                     className="mb-2 text-center font-display text-ink-soft"
                     style={{ fontSize: 15, fontWeight: 600 }}
@@ -1102,6 +1125,7 @@ function ActivityCard({
                       {isCleared ? "↺ ยกเลิกเคลียร์" : "✓ ยืนยันเคลียร์"}
                     </button>
                   )}
+                  </div>
                   <div className="flex flex-col gap-1">
                     {Array.from({ length: activity.partySize }, (_, s) => {
                       const slotNo = s + 1;
@@ -1111,6 +1135,7 @@ function ActivityCard({
                         : undefined;
                       const hl =
                         !!highlightName && filled?.ign === highlightName;
+                      const isAbsent = !!filled && absentDraft.has(`${partyNo}:${slotNo}`);
                       const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
                       const isVice = !!filled && slotNo === 2; // ช่องสอง = รองหัวหน้าปาร์ตี้
                       const conflict =
@@ -1126,7 +1151,14 @@ function ActivityCard({
                           style={{
                             minHeight: 34,
                             padding: "3px 10px",
-                            ...(conflict
+                            // "ไม่มา" = กรอบส้มเด่นสุด (อยู่เหนือทุกสถานะ) — ไม่โดน dim ตอนเคลียร์
+                            ...(isAbsent
+                              ? {
+                                  background: "rgba(232,146,12,0.18)",
+                                  borderColor: "var(--orange)",
+                                  boxShadow: "0 0 0 2px var(--orange)",
+                                }
+                              : conflict
                               ? {
                                   // เวลาชนกับปาร์ตี้อื่น = กรอบแดงเตือน
                                   background: "rgba(220,70,70,0.14)",
@@ -1150,6 +1182,10 @@ function ActivityCard({
                                         boxShadow: "inset 4px 0 0 #c8ccd2",
                                       }
                                     : null),
+                            // เคลียร์แล้ว → ทำเทาเฉพาะช่องที่ "มา" (ช่องไม่มาคงสีส้มไว้)
+                            ...(isCleared && !isAbsent
+                              ? { filter: "grayscale(0.92)", opacity: 0.7 }
+                              : null),
                           }}
                           onClick={() => handleSlot(partyNo, slotNo)}
                           draggable={canManage && !!filled}
@@ -1214,12 +1250,33 @@ function ActivityCard({
                                     : undefined
                                 }
                               >
-                                {conflict ? "⚠️ " : hl ? "⭐ " : ""}
+                                {isAbsent ? "🚫 " : conflict ? "⚠️ " : hl ? "⭐ " : ""}
                                 {filled.ign}
                               </span>
+                              {/* ปุ่ม "ไม่มา" — ทุกคนกดได้ (toggle) */}
+                              {canContribute && (
+                                <button
+                                  className="badge shrink-0"
+                                  style={{
+                                    cursor: "pointer",
+                                    background: isAbsent
+                                      ? "var(--orange)"
+                                      : "var(--paper-3)",
+                                    color: isAbsent ? "#fff" : "var(--ink-soft)",
+                                    border: "1px solid var(--orange)",
+                                  }}
+                                  title={isAbsent ? "กดเพื่อยกเลิกไม่มา" : "ทำเครื่องหมายไม่มา"}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleAbsent(partyNo, slotNo);
+                                  }}
+                                >
+                                  ไม่มา
+                                </button>
+                              )}
                               {canManage && (
                                 <button
-                                  className="badge"
+                                  className="badge shrink-0"
                                   style={{
                                     cursor: "pointer",
                                     background: "var(--red)",
@@ -1250,18 +1307,20 @@ function ActivityCard({
 
                   {/* รูปสถิติแนบใต้ปาร์ตี้ — แสดงเฉพาะกิจกรรมที่ตั้งให้เก็บภาพสถิติ */}
                   {activity.collectStats && (
-                    <PartyImages
-                      guildId={guild.id}
-                      activityId={activity.id}
-                      partyNo={partyNo}
-                      bosses={activity.bosses}
-                      images={images.filter((im) => im.partyNo === partyNo)}
-                      canManage={canContribute}
-                      onUploaded={(im) => setImages((p) => [...p, im])}
-                      onDeleted={(imgId) =>
-                        setImages((p) => p.filter((x) => x.id !== imgId))
-                      }
-                    />
+                    <div style={dimStyle}>
+                      <PartyImages
+                        guildId={guild.id}
+                        activityId={activity.id}
+                        partyNo={partyNo}
+                        bosses={activity.bosses}
+                        images={images.filter((im) => im.partyNo === partyNo)}
+                        canManage={canContribute}
+                        onUploaded={(im) => setImages((p) => [...p, im])}
+                        onDeleted={(imgId) =>
+                          setImages((p) => p.filter((x) => x.id !== imgId))
+                        }
+                      />
+                    </div>
                   )}
                 </div>
               );

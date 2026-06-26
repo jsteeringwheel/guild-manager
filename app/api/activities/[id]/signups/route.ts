@@ -35,6 +35,7 @@ export async function PUT(
     notes?: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
     times?: Record<string, { day?: unknown; start?: unknown }>;
     cleared?: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว
+    absent?: string[]; // ช่องที่คนไม่มา key "partyNo:slotNo"
   };
   try {
     body = await request.json();
@@ -113,11 +114,25 @@ export async function PUT(
     ? JSON.stringify([...clearedSet])
     : null;
 
-  // ผู้ชม: แก้ได้แค่สถานะ "เคลียร์แล้ว" — ไม่แตะ slot/หมายเหตุ/เวลา (กันเขียนทับงานหัวกิลด์)
+  // clean ช่องที่คนไม่มา (key "p:s" ในขอบเขต)
+  const absentSet = new Set<string>();
+  for (const k of Array.isArray(body.absent) ? body.absent : []) {
+    if (typeof k !== "string") continue;
+    const [p, s] = k.split(":").map(Number);
+    if (
+      Number.isInteger(p) && p >= 1 && p <= activity.partyCount &&
+      Number.isInteger(s) && s >= 1 && s <= activity.partySize
+    ) {
+      absentSet.add(`${p}:${s}`);
+    }
+  }
+  const absentSlots = absentSet.size ? JSON.stringify([...absentSet]) : null;
+
+  // ผู้ชม: แก้ได้แค่สถานะ "เคลียร์แล้ว" + "ไม่มา" — ไม่แตะ slot/หมายเหตุ/เวลา (กันเขียนทับงานหัวกิลด์)
   if (auth.role === "viewer") {
     await prisma.activity.update({
       where: { id },
-      data: { clearedParties },
+      data: { clearedParties, absentSlots },
     });
     return NextResponse.json({ ok: true, count: 0, viewer: true });
   }
@@ -127,7 +142,7 @@ export async function PUT(
     ...(data.length ? [prisma.signup.createMany({ data })] : []),
     prisma.activity.update({
       where: { id },
-      data: { partyNotes, partyTimes, clearedParties },
+      data: { partyNotes, partyTimes, clearedParties, absentSlots },
     }),
   ]);
 

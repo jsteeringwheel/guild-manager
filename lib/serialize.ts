@@ -47,6 +47,7 @@ export type PublicActivity = {
   partyNotes: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
   partyTimes: Record<string, PartyTime>; // { "1": { day, start, dur }, ... }
   clearedParties: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว เช่น [1, 3]
+  absentSlots: string[]; // ช่องที่คนไม่มา key "partyNo:slotNo" เช่น ["1:3"]
   signups: {
     memberId: string;
     ign: string;
@@ -130,6 +131,20 @@ function parseClearedParties(raw: string | null): number[] {
   return [];
 }
 
+// ช่องที่คนไม่มา — JSON array ของ key "partyNo:slotNo"
+function parseAbsentSlots(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      return [...new Set(arr.filter((s) => typeof s === "string" && /^\d+:\d+$/.test(s)))];
+    }
+  } catch {
+    // ใช้ค่าว่าง
+  }
+  return [];
+}
+
 export function toGuildDetail(
   guild: Guild & {
     members: Member[];
@@ -175,6 +190,7 @@ export function toGuildDetail(
       partyNotes: parsePartyNotes(a.partyNotes),
       partyTimes: parsePartyTimes(a.partyTimes),
       clearedParties: parseClearedParties(a.clearedParties),
+      absentSlots: parseAbsentSlots(a.absentSlots),
       signups: a.signups.map((s) => ({
         memberId: s.memberId,
         ign: s.member.ign,
