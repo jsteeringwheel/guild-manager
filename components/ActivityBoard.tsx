@@ -1274,6 +1274,15 @@ function ActivityCard({
                                   ไม่มา
                                 </button>
                               )}
+                              {/* เคลียร์แล้ว: ปุ่มหายไป แต่ช่องที่มาร์คไว้ยังโชว์ป้าย "ไม่มา" (กดไม่ได้) */}
+                              {isCleared && isAbsent && (
+                                <span
+                                  className="badge shrink-0"
+                                  style={{ background: "var(--orange)", color: "#fff" }}
+                                >
+                                  ไม่มา
+                                </span>
+                              )}
                               {canManage && (
                                 <button
                                   className="badge shrink-0"
