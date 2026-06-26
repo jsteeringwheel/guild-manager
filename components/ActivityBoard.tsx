@@ -781,6 +781,7 @@ function ActivityCard({
   const [deleteError, setDeleteError] = useState("");
   const [collapsed, setCollapsed] = useState(!searchActive); // ค้นหาอยู่=เปิด, ปกติ=พับ
   const [menuOpen, setMenuOpen] = useState(false); // เมนู action บนมือถือ
+  const [slotMenu, setSlotMenu] = useState<string | null>(null); // เมนู ⋯ ต่อช่อง (key "p:s")
   const [prevSearch, setPrevSearch] = useState(searchActive);
   // เริ่ม/เลิกค้นหา → เปิด/พับให้อัตโนมัติ แต่ผู้ใช้ยังกดสลับเองได้
   if (searchActive !== prevSearch) {
@@ -1253,8 +1254,17 @@ function ActivityCard({
                                 {isAbsent ? "🚫 " : conflict ? "⚠️ " : hl ? "⭐ " : ""}
                                 {filled.ign}
                               </span>
-                              {/* ปุ่ม "ไม่มา" — ทุกคนกดได้ (toggle) · ซ่อนเมื่อปาร์ตี้เคลียร์แล้ว */}
-                              {canContribute && !isCleared && (
+                              {/* เคลียร์แล้ว: ไม่มีปุ่มแก้ — ช่องที่มาร์คไว้โชว์ป้าย "ไม่มา" (กดไม่ได้) */}
+                              {isCleared && isAbsent && (
+                                <span
+                                  className="badge shrink-0"
+                                  style={{ background: "var(--orange)", color: "#fff" }}
+                                >
+                                  ไม่มา
+                                </span>
+                              )}
+                              {/* ผู้ชม (ไม่ใช่ผู้จัดการ): ปุ่ม "ไม่มา" toggle ตรง ๆ */}
+                              {canContribute && !canManage && !isCleared && (
                                 <button
                                   className="badge shrink-0"
                                   style={{
@@ -1274,31 +1284,80 @@ function ActivityCard({
                                   ไม่มา
                                 </button>
                               )}
-                              {/* เคลียร์แล้ว: ปุ่มหายไป แต่ช่องที่มาร์คไว้ยังโชว์ป้าย "ไม่มา" (กดไม่ได้) */}
-                              {isCleared && isAbsent && (
-                                <span
-                                  className="badge shrink-0"
-                                  style={{ background: "var(--orange)", color: "#fff" }}
-                                >
-                                  ไม่มา
-                                </span>
-                              )}
-                              {canManage && (
-                                <button
-                                  className="badge shrink-0"
-                                  style={{
-                                    cursor: "pointer",
-                                    background: "var(--red)",
-                                    color: "#fff",
-                                  }}
-                                  title="เอาออก"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    clearSlot(partyNo, slotNo);
-                                  }}
-                                >
-                                  ✕
-                                </button>
+                              {/* ผู้จัดการ: เมนู ⋯ → เลือกไม่มา/ลบรายชื่อ (ซ่อนเมื่อเคลียร์แล้ว) */}
+                              {canManage && !isCleared && (
+                                <div className="relative shrink-0">
+                                  <button
+                                    className="badge"
+                                    style={{
+                                      cursor: "pointer",
+                                      background: isAbsent
+                                        ? "var(--orange)"
+                                        : "var(--paper-3)",
+                                      color: isAbsent ? "#fff" : "var(--ink-soft)",
+                                    }}
+                                    title="ตัวเลือก"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSlotMenu((cur) =>
+                                        cur === `${partyNo}:${slotNo}`
+                                          ? null
+                                          : `${partyNo}:${slotNo}`,
+                                      );
+                                    }}
+                                  >
+                                    {isAbsent ? "🚫" : "⋯"}
+                                  </button>
+                                  {slotMenu === `${partyNo}:${slotNo}` && (
+                                    <>
+                                      <div
+                                        className="fixed inset-0 z-20"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setSlotMenu(null);
+                                        }}
+                                      />
+                                      <div
+                                        className="panel"
+                                        style={{
+                                          position: "absolute",
+                                          right: 0,
+                                          top: "calc(100% + 4px)",
+                                          zIndex: 25,
+                                          padding: 6,
+                                          minWidth: 130,
+                                        }}
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        <ul className="flex flex-col gap-1">
+                                          <li>
+                                            <button
+                                              className="slot slot--clickable w-full"
+                                              onClick={() => {
+                                                toggleAbsent(partyNo, slotNo);
+                                                setSlotMenu(null);
+                                              }}
+                                            >
+                                              {isAbsent ? "↺ ยกเลิกไม่มา" : "🚫 ไม่มา"}
+                                            </button>
+                                          </li>
+                                          <li>
+                                            <button
+                                              className="slot slot--clickable w-full"
+                                              style={{ color: "var(--red)" }}
+                                              onClick={() => {
+                                                clearSlot(partyNo, slotNo);
+                                                setSlotMenu(null);
+                                              }}
+                                            >
+                                              ✕
+                                            </button>
+                                          </li>
+                                        </ul>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
                               )}
                             </>
                           ) : (
