@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useIdentity, useMounted } from "@/lib/identity";
 import { useTheme } from "@/lib/theme";
+import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 
 // แถบบนสุด: โลโก้ + สถานะ admin + สลับธีม + logout
@@ -13,6 +15,7 @@ export function TopBar() {
   const { theme, toggle } = useTheme();
   const router = useRouter();
   const mounted = useMounted();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   // มี session อยู่ไหม (admin / หัวกิลด์ / ผู้ชมที่ปลดล็อก)
   const hasSession =
@@ -21,11 +24,12 @@ export function TopBar() {
       Object.keys(identity.leaderKeys).length > 0 ||
       identity.unlocked.length > 0);
 
-  // logout ทุก role — ล้าง session ทั้งหมดแล้วกลับหน้าแรก
+  // logout ทุก role — ไปหน้าแรกทันที แล้วค่อยล้าง session (ไม่รอเช็คเซสชั่น)
   function logout() {
+    setConfirmOpen(false);
+    router.push("/");
     window.localStorage.removeItem("gm.adminCode");
     reset();
-    router.push("/");
   }
 
   return (
@@ -68,7 +72,7 @@ export function TopBar() {
           {hasSession && (
             <button
               className="btn-pixel btn-red"
-              onClick={logout}
+              onClick={() => setConfirmOpen(true)}
               title="ออกจากระบบ"
             >
               🚪<span className="hidden sm:inline"> ออกจากระบบ</span>
@@ -76,6 +80,16 @@ export function TopBar() {
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        open={confirmOpen}
+        title="ออกจากระบบ"
+        message="ต้องการออกจากระบบใช่ไหม?"
+        confirmLabel="ออกจากระบบ"
+        confirmClass="btn-red"
+        onConfirm={logout}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </header>
   );
 }
