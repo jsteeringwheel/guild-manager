@@ -1263,29 +1263,8 @@ function ActivityCard({
                                   ไม่มา
                                 </span>
                               )}
-                              {/* ผู้ชม (ไม่ใช่ผู้จัดการ): ปุ่ม "ไม่มา" toggle ตรง ๆ */}
-                              {canContribute && !canManage && !isCleared && (
-                                <button
-                                  className="badge shrink-0"
-                                  style={{
-                                    cursor: "pointer",
-                                    background: isAbsent
-                                      ? "var(--orange)"
-                                      : "var(--paper-3)",
-                                    color: isAbsent ? "#fff" : "var(--ink-soft)",
-                                    border: "1px solid var(--orange)",
-                                  }}
-                                  title={isAbsent ? "กดเพื่อยกเลิกไม่มา" : "ทำเครื่องหมายไม่มา"}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleAbsent(partyNo, slotNo);
-                                  }}
-                                >
-                                  ไม่มา
-                                </button>
-                              )}
-                              {/* ผู้จัดการ: เมนู ⋯ → เลือกไม่มา/ลบรายชื่อ (ซ่อนเมื่อเคลียร์แล้ว) */}
-                              {canManage && !isCleared && (
+                              {/* ทุกคนในห้อง: เมนู ⋯ → ไม่มา (ผู้จัดการมี ✕ ลบเพิ่ม) · ซ่อนเมื่อเคลียร์แล้ว */}
+                              {canContribute && !isCleared && (
                                 <div className="relative shrink-0">
                                   <button
                                     className="badge"
@@ -1341,18 +1320,20 @@ function ActivityCard({
                                               {isAbsent ? "↺ ยกเลิกไม่มา" : "🚫 ไม่มา"}
                                             </button>
                                           </li>
-                                          <li>
-                                            <button
-                                              className="slot slot--clickable w-full"
-                                              style={{ color: "var(--red)" }}
-                                              onClick={() => {
-                                                clearSlot(partyNo, slotNo);
-                                                setSlotMenu(null);
-                                              }}
-                                            >
-                                              ✕
-                                            </button>
-                                          </li>
+                                          {canManage && (
+                                            <li>
+                                              <button
+                                                className="slot slot--clickable w-full"
+                                                style={{ color: "var(--red)" }}
+                                                onClick={() => {
+                                                  clearSlot(partyNo, slotNo);
+                                                  setSlotMenu(null);
+                                                }}
+                                              >
+                                                ✕
+                                              </button>
+                                            </li>
+                                          )}
                                         </ul>
                                       </div>
                                     </>
