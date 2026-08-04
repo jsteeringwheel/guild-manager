@@ -22,6 +22,13 @@ export default function PollsPage() {
         />
         {/* ตารางทุกโพล — ดูย้อนหลัง (คลิกแถวเปิดรายละเอียด) */}
         <PollTable guild={guild} canManage={canManage} onChanged={refresh} />
+
+        {/* ผู้ชม + ยังไม่มีโพล → แจ้งให้รู้ (หัวกิลด์เห็น empty state พร้อมปุ่มตั้งโพลใน PollBoard อยู่แล้ว) */}
+        {guild.polls.length === 0 && !canManage && (
+          <div className="panel p-8 text-center text-ink-soft">
+            ยังไม่มีโพล
+          </div>
+        )}
       </div>
     </>
   );
