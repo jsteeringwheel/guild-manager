@@ -10,7 +10,6 @@ export default function GuildMenuPage() {
 
   const cards: {
     href: string;
-    icon: string;
     title: string;
     desc: string;
     count: number;
@@ -20,7 +19,6 @@ export default function GuildMenuPage() {
   }[] = [
     {
       href: `/guild/${guild.id}/polls`,
-      icon: "📊",
       title: "โพลนัดหมาย",
       desc: "ตั้งโพลถามสมาชิกว่าใครสะดวกรอบไหน",
       count: guild.polls.length,
@@ -30,7 +28,6 @@ export default function GuildMenuPage() {
     },
     {
       href: `/guild/${guild.id}/activities`,
-      icon: "⚔️",
       title: "ตารางบอส",
       desc: "จัดปาร์ตี้ลงบอส หลายรอบหลายเวลา",
       count: guild.activities.length,
@@ -40,7 +37,6 @@ export default function GuildMenuPage() {
     },
     {
       href: `/guild/${guild.id}/members`,
-      icon: "👥",
       title: "สมาชิก",
       desc: "รายชื่อสมาชิกในกิลด์ + บอสที่ลง",
       count: guild.members.length,
@@ -81,7 +77,6 @@ export default function GuildMenuPage() {
           >
             {c.bg && <div className="menu-card__scrim" />}
             <div className="menu-card__body flex flex-col items-center gap-2">
-              <span style={{ fontSize: 56, lineHeight: 1 }}>{c.icon}</span>
               <h2 className={c.bg ? "text-onbg" : "text-orange"}>{c.title}</h2>
               <span
                 className="badge"
