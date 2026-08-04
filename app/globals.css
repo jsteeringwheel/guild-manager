@@ -27,6 +27,7 @@
   /* ตัวแปรที่ธีมมืดต้อง override (เลี่ยง hardcode) */
   --heading: #6b4422;
   --badge-ink: var(--wood);
+  --badge-bg: transparent; /* badge เปล่า (ไม่ตั้งสี) โปร่งบนพาเนลครีม */
   --slot-fill: linear-gradient(#fff6e0, #ffedca);
   --slot-hover: #fff3dc;
   --overlay: rgba(20, 24, 40, 0.55);
@@ -58,6 +59,7 @@
 
   --heading: #ffe0a8;
   --badge-ink: #211c33;
+  --badge-bg: #cfc8e0; /* badge เปล่าในธีมมืด: พื้นสว่างเทาม่วง ให้ตัวอักษรเข้มอ่านออก */
   --slot-fill: linear-gradient(#3b3556, #332f4a);
   --slot-hover: #403a5e;
   --overlay: rgba(0, 0, 0, 0.62);
@@ -198,6 +200,87 @@ a {
   box-shadow: inset 0 2px 6px rgba(122, 74, 33, 0.18);
 }
 
+/* ── แถบผลโหวตโพล (%) ────────────────────────────────────────── */
+.votebar-track {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(122, 74, 33, 0.16);
+  overflow: hidden;
+  display: flex;
+}
+.votebar-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+/* ── ตารางประวัติโพล ─────────────────────────────────────────── */
+.poll-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.poll-table th,
+.poll-table td {
+  padding: 10px 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+.poll-table thead th {
+  color: var(--ink-soft);
+  font-weight: 600;
+  border-bottom: 2px solid var(--wood-soft);
+}
+.poll-table tbody tr + tr td {
+  border-top: 1px solid var(--wood-soft);
+}
+.poll-row {
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+.poll-row:hover {
+  background: var(--paper-2);
+}
+
+/* ── การ์ดเมนูห้อง: hover ยกตัว กดแล้วยุบ ─────────────────────── */
+.menu-card {
+  color: inherit;
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.menu-card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 10px 0 0 rgba(122, 74, 33, 0.18),
+    0 18px 30px rgba(40, 60, 90, 0.2);
+}
+.menu-card:active {
+  transform: translateY(0);
+}
+/* การ์ดเมนูที่มีภาพพื้นหลัง — คลุม scrim มืดให้ตัวอักษรอ่านออก */
+.menu-card--bg {
+  position: relative;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center 45%;
+  border-color: var(--wood);
+}
+.menu-card__scrim {
+  position: absolute;
+  inset: 0;
+  /* ทับมืดทั้งใบให้ภาพจางลง + เข้มขึ้นด้านล่างให้ตัวหนังสืออ่านออก */
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.5) 45%,
+    rgba(0, 0, 0, 0.78) 100%
+  );
+}
+.menu-card__body {
+  position: relative;
+  z-index: 1;
+}
+
 /* ── ปุ่ม Maple: มน นูน กดแล้วยุบ ────────────────────────────── */
 .btn-pixel {
   font-family: var(--font-display), system-ui, sans-serif;
@@ -292,6 +375,7 @@ a {
   padding: 3px 11px;
   border-radius: 999px;
   border: 2px solid rgba(0, 0, 0, 0.14);
+  background: var(--badge-bg); /* เปล่า = โปร่ง (light) / พื้นสว่าง (dark) — override ได้ด้วย inline */
   color: var(--badge-ink); /* ตัวอักษรเข้ม อ่านง่ายบนพิลสีสด */
   line-height: 1.5;
   display: inline-block;

@@ -15,6 +15,7 @@ import {
 import { BOSSES, BOSS_ICON } from "@/lib/game";
 import type { GuildDetail, PartyTime, PublicActivity } from "@/lib/serialize";
 import { currentWeekKey } from "@/lib/week";
+import { formatThaiDateTime } from "@/lib/datetime";
 import { BossTags } from "./BossTags";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
@@ -888,7 +889,7 @@ function ActivityCard({
             </span>
           )}
           <span className="shrink-0 text-ink-soft" style={{ fontSize: 13 }}>
-            แก้ไขล่าสุด: {formatEdited(editedAt)}
+            แก้ไขล่าสุด: {formatThaiDateTime(editedAt)}
           </span>
         </div>
         {canManage && (
@@ -1722,21 +1723,6 @@ function CreateActivityForm({
       </div>
     </div>
   );
-}
-
-// วัน + วันที่ + เวลา (เวลาไทย ไม่เอาเดือน/ปี) เช่น "พฤ. 12 · 20:30"
-function formatEdited(iso: string): string {
-  const d = new Date(iso);
-  const tz = "Asia/Bangkok";
-  const day = d.toLocaleDateString("th-TH", { timeZone: tz, weekday: "short" });
-  const date = d.toLocaleDateString("th-TH", { timeZone: tz, day: "numeric" });
-  const time = d.toLocaleTimeString("th-TH", {
-    timeZone: tz,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${day} ${date} · ${time}`;
 }
 
 function clampInt(raw: string, min: number, max: number): number {

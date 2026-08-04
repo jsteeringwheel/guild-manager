@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { deleteGuild, fetchGuild } from "@/lib/api";
 import { useIdentity, useMounted } from "@/lib/identity";
 import type { GuildDetail } from "@/lib/serialize";
 import { AccessGate } from "./AccessGate";
-import { RosterPanel } from "./RosterPanel";
-import { ActivityBoard } from "./ActivityBoard";
 import { Emblem } from "./Emblem";
 import { EditGuildModal } from "./EditGuildModal";
 import { ConfirmModal } from "./ConfirmModal";
@@ -23,9 +28,33 @@ type Header = {
   activityCount: number;
 };
 
-export function GuildRoom({ header }: { header: Header }) {
+// ── Context: แชร์ guild + สิทธิ์ + refresh ให้หน้าย่อยทุกหน้า ──
+type GuildContextValue = {
+  guild: GuildDetail; // non-null เสมอ (Shell แสดง loading จนกว่าจะโหลดเสร็จ)
+  canManage: boolean;
+  canContribute: boolean;
+  refresh: () => void;
+};
+
+const GuildContext = createContext<GuildContextValue | null>(null);
+
+// hook ให้หน้าย่อยดึง guild/สิทธิ์/refresh — ต้องอยู่ใต้ <GuildShell>
+export function useGuild(): GuildContextValue {
+  const ctx = useContext(GuildContext);
+  if (!ctx) throw new Error("useGuild ต้องอยู่ภายใน <GuildShell>");
+  return ctx;
+}
+
+export function GuildShell({
+  header,
+  children,
+}: {
+  header: Header;
+  children: ReactNode;
+}) {
   const mounted = useMounted();
   const router = useRouter();
+  const pathname = usePathname();
   const { identity, canView, isLeaderOf } = useIdentity();
   const [guild, setGuild] = useState<GuildDetail | null>(null);
   const [error, setError] = useState("");
@@ -48,9 +77,11 @@ export function GuildRoom({ header }: { header: Header }) {
 
   const allowed = mounted && canView(header.id);
   const canManage = mounted && (isLeaderOf(header.id) || identity.isAdmin);
-  // ผู้ชม (ปลดล็อกด้วยรหัสห้อง) ก็ทำได้บางอย่าง: ยืนยัน/ยกเลิกเคลียร์ + แนบ/ลบรูปสถิติ
-  // = ใครก็ตามที่เข้าห้องได้ (หัวกิลด์/admin/ผู้ชม)
+  // ผู้ชม (ปลดล็อกด้วยรหัสห้อง) ก็ทำได้บางอย่าง — = ใครก็ตามที่เข้าห้องได้
   const canContribute = allowed;
+
+  // อยู่ในหน้าย่อยหรือไม่ (ไม่ใช่หน้าเมนู) → โชว์ปุ่ม "เมนู"
+  const inSubPage = pathname !== `/guild/${header.id}`;
 
   const refresh = useCallback(async () => {
     try {
@@ -106,6 +137,19 @@ export function GuildRoom({ header }: { header: Header }) {
         >
           ←
         </Link>
+
+        {/* ปุ่มกลับเมนู — โชว์เฉพาะเมื่ออยู่ในหน้าย่อย */}
+        {inSubPage && (
+          <Link
+            href={`/guild/${header.id}`}
+            className="btn-pixel btn-ghost shrink-0 no-underline"
+            style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+            title="กลับเมนูห้อง"
+          >
+            🏠<span className="hidden sm:inline"> เมนู</span>
+          </Link>
+        )}
+
         <div
           className="panel-inset flex shrink-0 items-center justify-center overflow-hidden"
           style={{ width: 38, height: 38 }}
@@ -143,7 +187,7 @@ export function GuildRoom({ header }: { header: Header }) {
           🔄
         </button>
 
-        {/* world + role — ซ่อนบนมือถือ (ห่อด้วย wrapper ให้ hidden ทำงานทับ .badge) */}
+        {/* world + role — ซ่อนบนมือถือ */}
         {(guild?.world ?? header.world) && (
           <span className="hidden shrink-0 sm:inline-flex">
             <span
@@ -169,7 +213,9 @@ export function GuildRoom({ header }: { header: Header }) {
         <span className="hidden shrink-0 sm:inline-flex">
           {canManage ? (
             <span className="badge" style={{ background: "var(--gold)" }}>
-              {identity.isAdmin && !isLeaderOf(header.id) ? "★ ADMIN" : "👑 หัวกิลด์"}
+              {identity.isAdmin && !isLeaderOf(header.id)
+                ? "★ ADMIN"
+                : "👑 หัวกิลด์"}
             </span>
           ) : (
             <span className="badge" style={{ background: "var(--teal)" }}>
@@ -222,28 +268,18 @@ export function GuildRoom({ header }: { header: Header }) {
         onCancel={() => setDeleteOpen(false)}
       />
 
-      {error && (
-        <div className="panel mb-4 p-4 text-red">⚠ {error}</div>
-      )}
+      {error && <div className="panel mb-4 p-4 text-red">⚠ {error}</div>}
 
       {!guild ? (
         <div className="panel p-8 text-center text-ink-soft">
           <span className="blink">โหลดรายชื่อ...</span>
         </div>
       ) : (
-        <div className="flex flex-col gap-5">
-          <ActivityBoard
-            guild={guild}
-            canManage={canManage}
-            canContribute={canContribute}
-            onChanged={refresh}
-          />
-          <RosterPanel
-            guild={guild}
-            canManage={canManage}
-            onChanged={refresh}
-          />
-        </div>
+        <GuildContext.Provider
+          value={{ guild, canManage, canContribute, refresh }}
+        >
+          {children}
+        </GuildContext.Provider>
       )}
     </div>
   );

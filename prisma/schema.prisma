@@ -28,6 +28,7 @@ model Guild {
 
   members    Member[]
   activities Activity[]
+  polls      Poll[]
 }
 
 /// สมาชิกในกิลด์
@@ -44,6 +45,7 @@ model Member {
   createdAt DateTime @default(now())
 
   signups Signup[]
+  votes   PollVote[]
 
   @@index([guildId])
 }
@@ -100,4 +102,49 @@ model Signup {
 
   @@unique([activityId, partyNo, slotNo]) // หนึ่งช่อง = หนึ่งคน
   @@index([activityId, memberId]) // คนซ้ำหลายช่องได้ (ไม่ unique แล้ว)
+}
+
+/// โพลนัดหมาย เช่น "ลงบอส VHilla รอบพิเศษ 22:00 ใครสะดวกบ้าง" — หัวกิลด์ตั้ง, ใครก็โหวตได้
+model Poll {
+  id        String   @id @default(cuid())
+  guildId   String
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  question  String // คำถามของโพล
+  closed    Boolean  @default(false) // ปิดรับโหวตแล้ว (ยังแสดงผลอยู่ แต่โหวตไม่ได้)
+  closedAt  DateTime? // เวลาที่กดปิดโพล (null = ยังไม่เคยปิด)
+  sortOrder Int      @default(0) // ลำดับการแสดง (น้อย = ขึ้นก่อน)
+  createdAt DateTime @default(now()) // เวลาสร้างโพล
+
+  options PollOption[]
+  votes   PollVote[]
+
+  @@index([guildId])
+}
+
+/// ตัวเลือกของโพล — หัวกิลด์กำหนดเองได้กี่ตัวก็ได้ (เช่น "สะดวก", "ไม่สะดวก", "มาสาย")
+model PollOption {
+  id        String @id @default(cuid())
+  pollId    String
+  poll      Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  label     String // ข้อความตัวเลือก
+  sortOrder Int    @default(0) // ลำดับการแสดง (น้อย = ซ้ายก่อน)
+
+  votes PollVote[]
+
+  @@index([pollId])
+}
+
+/// การเลือกชื่อสมาชิกลงตัวเลือกของโพล — หนึ่งสมาชิกอยู่ได้ตัวเลือกเดียวต่อโพล
+model PollVote {
+  id       String     @id @default(cuid())
+  pollId   String
+  poll     Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId String
+  option   PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  memberId String
+  member   Member     @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, memberId]) // หนึ่งสมาชิก = หนึ่งตัวเลือกต่อโพล (ย้ายได้ผ่าน upsert)
+  @@index([pollId])
+  @@index([optionId])
 }

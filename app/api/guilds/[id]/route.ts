@@ -21,6 +21,13 @@ export async function GET(
           images: { orderBy: { createdAt: "asc" } },
         },
       },
+      polls: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+        include: {
+          options: { orderBy: { sortOrder: "asc" } },
+          votes: { include: { member: { select: { ign: true } } } },
+        },
+      },
     },
   });
 

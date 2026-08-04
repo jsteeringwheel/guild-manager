@@ -6,6 +6,9 @@ import type {
   Guild,
   Member,
   PartyImage,
+  Poll,
+  PollOption,
+  PollVote,
   Signup,
 } from "@prisma/client";
 import { getWeekStart } from "./week";
@@ -62,6 +65,17 @@ export type PublicActivity = {
   }[]; // รูปสถิติแนบใต้ปาร์ตี้
 };
 
+// โพลนัดหมาย — คำถาม + ตัวเลือกที่กำหนดเอง + รายชื่อสมาชิกที่ถูกจัดลงแต่ละตัวเลือก
+export type PublicPoll = {
+  id: string;
+  question: string;
+  closed: boolean;
+  createdAt: string; // ISO เวลาสร้างโพล
+  closedAt: string | null; // ISO เวลาที่กดปิด (null = ยังไม่เคยปิด)
+  options: { id: string; label: string }[]; // ตัวเลือกของโพล (เรียงตาม sortOrder)
+  votes: { memberId: string; ign: string; optionId: string }[];
+};
+
 export type GuildDetail = {
   id: string;
   name: string;
@@ -70,6 +84,7 @@ export type GuildDetail = {
   emblem: string;
   members: PublicMember[];
   activities: PublicActivity[];
+  polls: PublicPoll[];
 };
 
 type ActivityWithSignups = Activity & {
@@ -145,10 +160,16 @@ function parseAbsentSlots(raw: string | null): string[] {
   return [];
 }
 
+type PollWithVotes = Poll & {
+  options: PollOption[];
+  votes: (PollVote & { member: Pick<Member, "ign"> })[];
+};
+
 export function toGuildDetail(
   guild: Guild & {
     members: Member[];
     activities: ActivityWithSignups[];
+    polls: PollWithVotes[];
   },
 ): GuildDetail {
   return {
@@ -202,6 +223,19 @@ export function toGuildDetail(
         partyNo: im.partyNo,
         boss: im.boss,
         url: im.url,
+      })),
+    })),
+    polls: guild.polls.map((p) => ({
+      id: p.id,
+      question: p.question,
+      closed: p.closed,
+      createdAt: p.createdAt.toISOString(),
+      closedAt: p.closedAt ? p.closedAt.toISOString() : null,
+      options: p.options.map((o) => ({ id: o.id, label: o.label })),
+      votes: p.votes.map((v) => ({
+        memberId: v.memberId,
+        ign: v.member.ign,
+        optionId: v.optionId,
       })),
     })),
   };

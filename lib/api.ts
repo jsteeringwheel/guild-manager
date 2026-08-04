@@ -330,6 +330,75 @@ export async function deletePartyImage(
   return parse<{ ok: boolean }>(res);
 }
 
+// ── โพลโหวต ────────────────────────────────────────────────
+
+// ตั้งโพลใหม่ พร้อมตัวเลือกที่กำหนดเอง (หัวกิลด์/admin)
+export async function createPoll(
+  guildId: string,
+  question: string,
+  options: string[],
+) {
+  const res = await apiFetch(`/api/guilds/${guildId}/polls`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ question, options }),
+  });
+  return parse<{ poll: { id: string } }>(res);
+}
+
+// แก้คำถาม / ปิด-เปิดรับโหวต (หัวกิลด์/admin)
+export async function updatePoll(
+  guildId: string,
+  pollId: string,
+  input: { question?: string; closed?: boolean },
+) {
+  const res = await apiFetch(`/api/polls/${pollId}`, {
+    method: "PATCH",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// ลบโพล (หัวกิลด์/admin)
+export async function deletePoll(guildId: string, pollId: string) {
+  const res = await apiFetch(`/api/polls/${pollId}`, {
+    method: "DELETE",
+    headers: manageHeaders(guildId),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// เลือกชื่อสมาชิกลงตัวเลือก หรือถอนออก (optionId = "none" คือถอน) (contribute — ผู้ชมก็ทำได้)
+export async function votePoll(
+  guildId: string,
+  pollId: string,
+  memberId: string,
+  optionId: string,
+) {
+  const res = await apiFetch(`/api/polls/${pollId}/vote`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ memberId, optionId }),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// เลือกหลายชื่อลงตัวเลือกเดียวกันทีเดียว (กดยืนยันโหวตครั้งเดียว)
+export async function votePollMany(
+  guildId: string,
+  pollId: string,
+  memberIds: string[],
+  optionId: string,
+) {
+  const res = await apiFetch(`/api/polls/${pollId}/vote`, {
+    method: "POST",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ memberIds, optionId }),
+  });
+  return parse<{ ok: boolean; count: number }>(res);
+}
+
 export async function assignSlot(
   guildId: string,
   activityId: string,
