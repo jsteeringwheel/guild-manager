@@ -265,10 +265,13 @@ a {
   background-position: center 45%;
   border-color: var(--wood);
 }
+/* light: ไม่มี scrim — ภาพเต็มสี (ตัวหนังสือขาวขอบดำอ่านออกเอง) */
 .menu-card__scrim {
   position: absolute;
   inset: 0;
-  /* ทับมืดทั้งใบให้ภาพจางลง + เข้มขึ้นด้านล่างให้ตัวหนังสืออ่านออก */
+}
+/* dark: ทับมืดให้ภาพเข้ากับธีม + ตัวหนังสืออ่านออก */
+:root[data-theme="dark"] .menu-card__scrim {
   background: linear-gradient(
     180deg,
     rgba(0, 0, 0, 0.42) 0%,
@@ -279,6 +282,17 @@ a {
 .menu-card__body {
   position: relative;
   z-index: 1;
+}
+/* ตัวหนังสือบนการ์ดภาพ — ขาว + ขอบดำ (อ่านออกบนภาพสีทั้ง 2 ธีม) */
+.menu-card__title,
+.menu-card__desc {
+  color: #fff;
+  text-shadow:
+    -1.5px -1.5px 0 rgba(0, 0, 0, 0.55),
+    1.5px -1.5px 0 rgba(0, 0, 0, 0.55),
+    -1.5px 1.5px 0 rgba(0, 0, 0, 0.55),
+    1.5px 1.5px 0 rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
 /* ── ปุ่ม Maple: มน นูน กดแล้วยุบ ────────────────────────────── */

@@ -77,7 +77,9 @@ export default function GuildMenuPage() {
           >
             {c.bg && <div className="menu-card__scrim" />}
             <div className="menu-card__body flex flex-col items-center gap-2">
-              <h2 className={c.bg ? "text-onbg" : "text-orange"}>{c.title}</h2>
+              <h2 className={c.bg ? "menu-card__title" : "text-orange"}>
+                {c.title}
+              </h2>
               <span
                 className="badge"
                 style={{ background: c.accent, color: "#fff" }}
@@ -85,7 +87,7 @@ export default function GuildMenuPage() {
                 {c.count} {c.unit}
               </span>
               <p
-                className={c.bg ? "text-onbg" : "text-ink-soft"}
+                className={c.bg ? "menu-card__desc" : "text-ink-soft"}
                 style={{ fontSize: 15 }}
               >
                 {c.desc}
