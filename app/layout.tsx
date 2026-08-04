@@ -18,7 +18,7 @@ const itim = Itim({
 });
 
 export const metadata: Metadata = {
-  title: "ตารางบอส — Maplestory M",
+  title: "กิลด์บอร์ด — Maplestory M",
   description: "จัดการรายชื่อกิลด์ Maplestory M",
 };
 
