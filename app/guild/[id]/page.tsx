@@ -48,15 +48,7 @@ export default function GuildMenuPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* โพลที่ยังเปิดอยู่ — เห็นแล้วโหวตได้เลยจากหน้าเมนู */}
-      <PollBoard
-        guild={guild}
-        canManage={canManage}
-        canContribute={canContribute}
-        onChanged={refresh}
-        activeOnly
-      />
-
+      {/* เมนู 3 การ์ด — บนสุด */}
       <div
         className="grid gap-4"
         style={{
@@ -96,6 +88,15 @@ export default function GuildMenuPage() {
           </Link>
         ))}
       </div>
+
+      {/* โพลที่ยังเปิดอยู่ — เห็นแล้วโหวตได้เลยจากหน้าเมนู */}
+      <PollBoard
+        guild={guild}
+        canManage={canManage}
+        canContribute={canContribute}
+        onChanged={refresh}
+        activeOnly
+      />
     </div>
   );
 }

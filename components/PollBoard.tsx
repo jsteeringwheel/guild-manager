@@ -26,9 +26,51 @@ export const OPTION_ACCENTS = [
   "var(--orange)",
 ];
 const MAX_OPTIONS = 10;
+const MAX_VISIBLE_VOTES = 4; // แสดงชื่อในการ์ดสูงสุด 4 คน ที่เหลือกด "ดูทั้งหมด"
 
 // modal เลือกชื่อสมาชิกลงตัวเลือกหนึ่ง
 type Picking = { pollId: string; optionId: string };
+// ชื่อที่รอยืนยันถอน / modal ดูรายชื่อทั้งหมด
+type RemoveTarget = { pollId: string; memberId: string; ign: string };
+type ShowAll = { pollId: string; optionId: string };
+
+// chip ชื่อผู้โหวต + ปุ่มถอน (ใช้ทั้งในการ์ดและ modal)
+function VoteChip({
+  ign,
+  removable,
+  working,
+  onRemove,
+}: {
+  ign: string;
+  removable: boolean;
+  working: boolean;
+  onRemove: () => void;
+}) {
+  return (
+    <span
+      className="badge"
+      style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+    >
+      {ign}
+      {removable && (
+        <button
+          onClick={onRemove}
+          disabled={working}
+          aria-label={`เอา ${ign} ออก`}
+          style={{
+            marginLeft: 2,
+            lineHeight: 1,
+            fontSize: 14,
+            opacity: 0.7,
+            cursor: "pointer",
+          }}
+        >
+          ✕
+        </button>
+      )}
+    </span>
+  );
+}
 
 export function PollBoard({
   guild,
@@ -62,6 +104,9 @@ export function PollBoard({
   // เมนู ⋯ ต่อโพล + ยืนยันลบ
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<PublicPoll | null>(null);
+  // ยืนยันถอนชื่อ + modal ดูรายชื่อทั้งหมด
+  const [confirmRemove, setConfirmRemove] = useState<RemoveTarget | null>(null);
+  const [showAll, setShowAll] = useState<ShowAll | null>(null);
 
   // โหมดเมนูแสดงเฉพาะโพลที่ยังไม่ปิด
   const polls = activeOnly
@@ -243,9 +288,10 @@ export function PollBoard({
             setPicking({ pollId: poll.id, optionId });
             setPickQuery("");
           }}
-          onRemove={(memberId) =>
-            run(() => votePoll(guild.id, poll.id, memberId, "none"))
+          onRemove={(memberId, ign) =>
+            setConfirmRemove({ pollId: poll.id, memberId, ign })
           }
+          onShowAll={(optionId) => setShowAll({ pollId: poll.id, optionId })}
         />
       ))}
 
@@ -292,6 +338,53 @@ export function PollBoard({
           />,
           document.body,
         )}
+
+      {/* ดูรายชื่อทั้งหมดของตัวเลือก (popup) */}
+      {showAll &&
+        typeof document !== "undefined" &&
+        (() => {
+          const p = guild.polls.find((x) => x.id === showAll.pollId);
+          const opt = p?.options.find((o) => o.id === showAll.optionId);
+          if (!p || !opt) return null;
+          return createPortal(
+            <VotesModal
+              label={opt.label}
+              votes={p.votes.filter((v) => v.optionId === showAll.optionId)}
+              editable={canContribute && !p.closed}
+              working={working}
+              onRemove={(memberId, ign) =>
+                setConfirmRemove({ pollId: p.id, memberId, ign })
+              }
+              onClose={() => setShowAll(null)}
+            />,
+            document.body,
+          );
+        })()}
+
+      {/* ยืนยันถอนชื่อ (ซ้อนบน modal ดูทั้งหมดได้) */}
+      {confirmRemove &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <ConfirmModal
+            open
+            title="เอาชื่อออก?"
+            message={`เอา “${confirmRemove.ign}” ออกจากโพล?`}
+            confirmLabel="เอาออก"
+            busy={working}
+            onConfirm={() =>
+              run(() =>
+                votePoll(
+                  guild.id,
+                  confirmRemove.pollId,
+                  confirmRemove.memberId,
+                  "none",
+                ),
+              ).then(() => setConfirmRemove(null))
+            }
+            onCancel={() => setConfirmRemove(null)}
+          />,
+          document.body,
+        )}
     </section>
   );
 }
@@ -309,6 +402,7 @@ function PollCard({
   onAskDelete,
   onAdd,
   onRemove,
+  onShowAll,
 }: {
   poll: PublicPoll;
   canManage: boolean;
@@ -320,7 +414,8 @@ function PollCard({
   onToggleClosed: () => void;
   onAskDelete: () => void;
   onAdd: (optionId: string) => void;
-  onRemove: (memberId: string) => void;
+  onRemove: (memberId: string, ign: string) => void;
+  onShowAll: (optionId: string) => void;
 }) {
   // ถอน/เพิ่มชื่อได้เมื่อมีสิทธิ์ร่วม + โพลยังเปิดรับ
   const editable = canContribute && !poll.closed;
@@ -406,6 +501,7 @@ function PollCard({
             working={working}
             onAdd={() => onAdd(opt.id)}
             onRemove={onRemove}
+            onShowAll={() => onShowAll(opt.id)}
           />
         ))}
       </div>
@@ -423,6 +519,7 @@ function OptionColumn({
   working,
   onAdd,
   onRemove,
+  onShowAll,
 }: {
   label: string;
   accent: string;
@@ -431,9 +528,12 @@ function OptionColumn({
   editable: boolean;
   working: boolean;
   onAdd: () => void;
-  onRemove: (memberId: string) => void;
+  onRemove: (memberId: string, ign: string) => void;
+  onShowAll: () => void;
 }) {
   const pct = total > 0 ? Math.round((votes.length / total) * 100) : 0;
+  const shown = votes.slice(0, MAX_VISIBLE_VOTES);
+  const hidden = votes.length - shown.length;
   return (
     <div className="panel-inset p-3" style={{ borderTop: `3px solid ${accent}` }}>
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -459,31 +559,24 @@ function OptionColumn({
         </p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {votes.map((v) => (
-            <span
+          {shown.map((v) => (
+            <VoteChip
               key={v.memberId}
-              className="badge"
-              style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
-            >
-              {v.ign}
-              {editable && (
-                <button
-                  onClick={() => onRemove(v.memberId)}
-                  disabled={working}
-                  aria-label={`เอา ${v.ign} ออก`}
-                  style={{
-                    marginLeft: 2,
-                    lineHeight: 1,
-                    fontSize: 14,
-                    opacity: 0.7,
-                    cursor: "pointer",
-                  }}
-                >
-                  ✕
-                </button>
-              )}
-            </span>
+              ign={v.ign}
+              removable={editable}
+              working={working}
+              onRemove={() => onRemove(v.memberId, v.ign)}
+            />
           ))}
+          {hidden > 0 && (
+            <button
+              className="badge"
+              style={{ cursor: "pointer" }}
+              onClick={onShowAll}
+            >
+              +{hidden} ดูทั้งหมด
+            </button>
+          )}
         </div>
       )}
       {editable && (
@@ -496,6 +589,58 @@ function OptionColumn({
           + เพิ่มโหวตชื่อ
         </button>
       )}
+    </div>
+  );
+}
+
+// ── modal ดูรายชื่อผู้โหวตทั้งหมดของตัวเลือก ────────────────────
+function VotesModal({
+  label,
+  votes,
+  editable,
+  working,
+  onRemove,
+  onClose,
+}: {
+  label: string;
+  votes: PublicPoll["votes"];
+  editable: boolean;
+  working: boolean;
+  onRemove: (memberId: string, ign: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.7)" }}
+      onClick={onClose}
+    >
+      <div
+        className="panel max-h-[80vh] w-full max-w-sm overflow-auto p-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="mb-3 text-orange break-words">
+          {label} · {votes.length} คน
+        </h3>
+        {votes.length === 0 ? (
+          <p className="text-ink-soft">ยังไม่มีใคร</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {votes.map((v) => (
+              <VoteChip
+                key={v.memberId}
+                ign={v.ign}
+                removable={editable}
+                working={working}
+                onRemove={() => onRemove(v.memberId, v.ign)}
+              />
+            ))}
+          </div>
+        )}
+        <button className="btn-pixel btn-ghost mt-4" onClick={onClose}>
+          ปิด
+        </button>
+      </div>
     </div>
   );
 }
