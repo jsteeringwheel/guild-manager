@@ -30,9 +30,9 @@ const MAX_VISIBLE_VOTES = 4; // แสดงชื่อในการ์ดส
 
 // modal เลือกชื่อสมาชิกลงตัวเลือกหนึ่ง
 type Picking = { pollId: string; optionId: string };
-// ชื่อที่รอยืนยันถอน / modal ดูรายชื่อทั้งหมด
+// ชื่อที่รอยืนยันถอน / modal ดูรายชื่อทั้งหมด (optionId = null คือ "ยังไม่โหวต")
 type RemoveTarget = { pollId: string; memberId: string; ign: string };
-type ShowAll = { pollId: string; optionId: string };
+type ShowAll = { pollId: string; optionId: string | null };
 
 // chip ชื่อผู้โหวต + ปุ่มถอน (ใช้ทั้งในการ์ดและ modal)
 function VoteChip({
@@ -268,6 +268,7 @@ export function PollBoard({
         <PollCard
           key={poll.id}
           poll={poll}
+          members={guild.members}
           canManage={canManage}
           canContribute={canContribute}
           working={working}
@@ -292,6 +293,9 @@ export function PollBoard({
             setConfirmRemove({ pollId: poll.id, memberId, ign })
           }
           onShowAll={(optionId) => setShowAll({ pollId: poll.id, optionId })}
+          onShowNotVoted={() =>
+            setShowAll({ pollId: poll.id, optionId: null })
+          }
         />
       ))}
 
@@ -339,13 +343,34 @@ export function PollBoard({
           document.body,
         )}
 
-      {/* ดูรายชื่อทั้งหมดของตัวเลือก (popup) */}
+      {/* ดูรายชื่อทั้งหมด — ตัวเลือก หรือ "ยังไม่โหวต" (popup) */}
       {showAll &&
         typeof document !== "undefined" &&
         (() => {
           const p = guild.polls.find((x) => x.id === showAll.pollId);
-          const opt = p?.options.find((o) => o.id === showAll.optionId);
-          if (!p || !opt) return null;
+          if (!p) return null;
+
+          // "ยังไม่โหวต" — read-only
+          if (showAll.optionId === null) {
+            const votedIds = new Set(p.votes.map((v) => v.memberId));
+            const notVoted = guild.members
+              .filter((m) => !votedIds.has(m.id))
+              .map((m) => ({ memberId: m.id, ign: m.ign, optionId: "" }));
+            return createPortal(
+              <VotesModal
+                label="ยังไม่โหวต"
+                votes={notVoted}
+                editable={false}
+                working={working}
+                onRemove={() => {}}
+                onClose={() => setShowAll(null)}
+              />,
+              document.body,
+            );
+          }
+
+          const opt = p.options.find((o) => o.id === showAll.optionId);
+          if (!opt) return null;
           return createPortal(
             <VotesModal
               label={opt.label}
@@ -392,6 +417,7 @@ export function PollBoard({
 // ── การ์ดโพลหนึ่งใบ ──────────────────────────────────────────
 function PollCard({
   poll,
+  members,
   canManage,
   canContribute,
   working,
@@ -403,8 +429,10 @@ function PollCard({
   onAdd,
   onRemove,
   onShowAll,
+  onShowNotVoted,
 }: {
   poll: PublicPoll;
+  members: GuildDetail["members"];
   canManage: boolean;
   canContribute: boolean;
   working: boolean;
@@ -416,9 +444,15 @@ function PollCard({
   onAdd: (optionId: string) => void;
   onRemove: (memberId: string, ign: string) => void;
   onShowAll: (optionId: string) => void;
+  onShowNotVoted: () => void;
 }) {
   // ถอน/เพิ่มชื่อได้เมื่อมีสิทธิ์ร่วม + โพลยังเปิดรับ
   const editable = canContribute && !poll.closed;
+  // สมาชิกที่ยังไม่โหวต (ไม่มีชื่อในตัวเลือกใดเลย)
+  const votedIds = new Set(poll.votes.map((v) => v.memberId));
+  const notVoted = members.filter((m) => !votedIds.has(m.id));
+  const notVotedShown = notVoted.slice(0, MAX_VISIBLE_VOTES);
+  const notVotedHidden = notVoted.length - notVotedShown.length;
 
   return (
     <div className="panel p-4" style={poll.closed ? { opacity: 0.75 } : undefined}>
@@ -505,6 +539,36 @@ function PollCard({
           />
         ))}
       </div>
+
+      {/* สมาชิกที่ยังไม่โหวต */}
+      {notVoted.length > 0 && (
+        <div className="mt-3 border-t-2 border-dashed border-wood-soft pt-3">
+          <div className="mb-2 flex items-center gap-2 text-ink-soft">
+            <span style={{ fontWeight: 600 }}>⬜ ยังไม่โหวต</span>
+            <span className="badge">{notVoted.length} คน</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {notVotedShown.map((m) => (
+              <VoteChip
+                key={m.id}
+                ign={m.ign}
+                removable={false}
+                working={working}
+                onRemove={() => {}}
+              />
+            ))}
+            {notVotedHidden > 0 && (
+              <button
+                className="badge"
+                style={{ cursor: "pointer" }}
+                onClick={onShowNotVoted}
+              >
+                +{notVotedHidden} ดูทั้งหมด
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
