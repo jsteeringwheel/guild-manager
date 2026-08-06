@@ -9,6 +9,7 @@ import {
   deletePartyImage,
   deleteActivity,
   reorderActivities,
+  reorderPartyImages,
   setSignups,
   uploadPartyImage,
 } from "@/lib/api";
@@ -525,13 +526,23 @@ function ActivityCard({
   }
 
   // รูปสถิติแนบใต้ปาร์ตี้ — เก็บ local อัปเดตทันทีหลัง upload/delete (ไม่ refetch)
+  // baseline คู่กัน เพื่อรู้ว่าลำดับปาร์ตี้ของรูปเปลี่ยน (ตอนลากสลับปาร์ตี้)
   const [images, setImages] = useState(activity.images);
+  const [imagesBaseline, setImagesBaseline] = useState(activity.images);
   const imgSig = JSON.stringify(activity.images);
   const [prevImgSig, setPrevImgSig] = useState(imgSig);
   if (imgSig !== prevImgSig) {
     setPrevImgSig(imgSig);
     setImages(activity.images);
+    setImagesBaseline(activity.images);
   }
+  // ลำดับปาร์ตี้ของรูปเปลี่ยนไหม (id→partyNo)
+  const imgOrderSig = (list: typeof images) =>
+    list
+      .map((im) => `${im.id}:${im.partyNo}`)
+      .sort()
+      .join("|");
+  const imagesDirty = imgOrderSig(images) !== imgOrderSig(imagesBaseline);
 
   // แก้หมายเหตุปาร์ตี้ใน draft (ว่าง = ลบ)
   function setNoteAt(partyNo: number, text: string) {
@@ -592,7 +603,8 @@ function ActivityCard({
     sigOf(noteDraft) !== sigOf(noteBaseline) ||
     setSig(clearedDraft) !== setSig(clearedBaseline) ||
     setSig(absentDraft) !== setSig(absentBaseline) ||
-    timeSig(timeDraft) !== timeSig(timeBaseline);
+    timeSig(timeDraft) !== timeSig(timeBaseline) ||
+    imagesDirty;
 
   // รายงานสถานะ dirty ขึ้น board (กันเปลี่ยนสัปดาห์แล้วแก้ไขหาย) + เคลียร์ตอน unmount
   const activityId = activity.id;
@@ -751,12 +763,21 @@ function ActivityCard({
         timesObj,
         [...absentDraft],
       );
+      // ลำดับปาร์ตี้ของรูปเปลี่ยน (จากการลากสลับปาร์ตี้) → ย้ายรูปไปปาร์ตี้ใหม่
+      if (imagesDirty) {
+        await reorderPartyImages(
+          guild.id,
+          activity.id,
+          images.map((im) => ({ id: im.id, partyNo: im.partyNo })),
+        );
+      }
       // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
       setBaseline(new Map(draft));
       setNoteBaseline(new Map(noteDraft));
       setClearedBaseline(new Set(clearedDraft));
       setAbsentBaseline(new Set(absentDraft));
       setTimeBaseline(new Map(timeDraft));
+      setImagesBaseline(images);
       setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
@@ -853,6 +874,30 @@ function ActivityCard({
       else n.delete(fk);
       return n;
     });
+  }
+
+  // ── ลากวางสลับลำดับปาร์ตี้ (แก้ draft ทั้งหมด + รูป — บันทึกทีหลัง) ──
+  const [dragFromParty, setDragFromParty] = useState<number | null>(null);
+  function reorderParty(from: number, to: number) {
+    if (from === to) return;
+    // ลำดับใหม่: ย้าย from ไปตำแหน่งของ to
+    const order = Array.from({ length: activity.partyCount }, (_, i) => i + 1);
+    order.splice(order.indexOf(from), 1);
+    order.splice(order.indexOf(to), 0, from);
+    const map = new Map<number, number>(); // partyNo เดิม → partyNo ใหม่
+    order.forEach((oldP, i) => map.set(oldP, i + 1));
+    const mp = (p: number) => map.get(p) ?? p;
+    const remapPS = (key: string) => {
+      const [p, s] = key.split(":");
+      return `${mp(Number(p))}:${s}`;
+    };
+    // remap ทุก draft (สร้างใหม่)
+    setDraft((d) => new Map([...d].map(([k, v]) => [remapPS(k), v])));
+    setNoteDraft((d) => new Map([...d].map(([k, v]) => [String(mp(Number(k))), v])));
+    setTimeDraft((d) => new Map([...d].map(([k, v]) => [String(mp(Number(k))), v])));
+    setClearedDraft((s) => new Set([...s].map((p) => mp(p))));
+    setAbsentDraft((s) => new Set([...s].map((k) => remapPS(k))));
+    setImages((list) => list.map((im) => ({ ...im, partyNo: mp(im.partyNo) })));
   }
 
   // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ทำโทนเทามืดทั้งการ์ด
@@ -1059,12 +1104,41 @@ function ActivityCard({
                 if (!hasName) return null;
               }
               return (
-                <div key={partyNo} className="panel-inset p-2">
+                <div
+                  key={partyNo}
+                  className="panel-inset p-2"
+                  onDragOver={(e) => {
+                    if (dragFromParty !== null) e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    if (dragFromParty !== null) {
+                      e.preventDefault();
+                      reorderParty(dragFromParty, partyNo);
+                      setDragFromParty(null);
+                    }
+                  }}
+                  style={
+                    dragFromParty !== null && dragFromParty !== partyNo
+                      ? { outline: "2px dashed var(--orange)" }
+                      : undefined
+                  }
+                >
                   <div style={dimStyle}>
                   <div
                     className="mb-2 text-center font-display text-ink-soft"
                     style={{ fontSize: 15, fontWeight: 600 }}
                   >
+                    {canManage && (
+                      <span
+                        draggable
+                        onDragStart={() => setDragFromParty(partyNo)}
+                        onDragEnd={() => setDragFromParty(null)}
+                        title="ลากเพื่อสลับลำดับปาร์ตี้"
+                        style={{ cursor: "grab", marginRight: 6 }}
+                      >
+                        ⠿
+                      </span>
+                    )}
                     ปาร์ตี้ {partyNo}
                     {isCleared && (
                       <span
