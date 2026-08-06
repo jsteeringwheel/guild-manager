@@ -76,6 +76,15 @@ export type PublicPoll = {
   votes: { memberId: string; ign: string; optionId: string }[];
 };
 
+// ประวัติการเตะสมาชิก — ส่งผ่าน endpoint แยก (เฉพาะหัวกิลด์) ไม่อยู่ใน GuildDetail
+export type PublicKickLog = {
+  id: string;
+  ign: string;
+  job: string | null;
+  reason: string;
+  kickedAt: string; // ISO
+};
+
 export type GuildDetail = {
   id: string;
   name: string;

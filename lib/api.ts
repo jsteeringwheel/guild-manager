@@ -2,7 +2,7 @@
 
 import { readAccessCode, readIdentity } from "./identity";
 import { beginLoading, endLoading } from "./loading";
-import type { GuildCard, GuildDetail } from "./serialize";
+import type { GuildCard, GuildDetail, PublicKickLog } from "./serialize";
 
 // fetch ที่นับ loading ให้อัตโนมัติ (โชว์ overlay ทั้งจอ)
 async function apiFetch(input: RequestInfo | URL, init?: RequestInit) {
@@ -122,8 +122,33 @@ export async function renameMembers(
   return parse<{ ok: boolean; count: number }>(res);
 }
 
-export async function removeMember(guildId: string, memberId: string) {
+// เตะสมาชิก — ต้องระบุเหตุผล (บันทึกประวัติ)
+export async function removeMember(
+  guildId: string,
+  memberId: string,
+  reason: string,
+) {
   const res = await apiFetch(`/api/guilds/${guildId}/members/${memberId}`, {
+    method: "DELETE",
+    headers: manageHeaders(guildId),
+    body: JSON.stringify({ reason }),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+// ประวัติการเตะ (หัวกิลด์/admin)
+export async function fetchKicks(guildId: string) {
+  const res = await apiFetch(`/api/guilds/${guildId}/kicks`, {
+    headers: manageHeaders(guildId),
+    cache: "no-store",
+  });
+  const data = await parse<{ kicks: PublicKickLog[] }>(res);
+  return data.kicks;
+}
+
+// ลบรายการประวัติการเตะ (หัวกิลด์/admin)
+export async function deleteKick(guildId: string, kickId: string) {
+  const res = await apiFetch(`/api/guilds/${guildId}/kicks/${kickId}`, {
     method: "DELETE",
     headers: manageHeaders(guildId),
   });

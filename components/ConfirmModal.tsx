@@ -10,6 +10,7 @@ export function ConfirmModal({
   confirmLabel = "ยืนยัน",
   confirmClass = "btn-red",
   busy = false,
+  confirmDisabled = false,
   error = "",
   onConfirm,
   onCancel,
@@ -20,6 +21,7 @@ export function ConfirmModal({
   confirmLabel?: string;
   confirmClass?: string;
   busy?: boolean;
+  confirmDisabled?: boolean;
   error?: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -58,7 +60,7 @@ export function ConfirmModal({
           <button
             className={`btn-pixel ${confirmClass}`}
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
           >
             {busy ? "..." : confirmLabel}
           </button>

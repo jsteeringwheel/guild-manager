@@ -2,9 +2,16 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useState } from "react";
-import { addMembers, removeMember, renameMembers } from "@/lib/api";
+import {
+  addMembers,
+  deleteKick,
+  fetchKicks,
+  removeMember,
+  renameMembers,
+} from "@/lib/api";
+import { formatThaiDateTime } from "@/lib/datetime";
 import { BOSSES, BOSS_ICON } from "@/lib/game";
-import type { GuildDetail } from "@/lib/serialize";
+import type { GuildDetail, PublicKickLog } from "@/lib/serialize";
 import { BossTags } from "./BossTags";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
@@ -31,6 +38,13 @@ export function RosterPanel({
   );
   const [kicking, setKicking] = useState(false);
   const [kickError, setKickError] = useState("");
+  const [kickReason, setKickReason] = useState("");
+
+  // ── ประวัติการเตะ (เฉพาะหัวกิลด์) ──
+  const [showKicks, setShowKicks] = useState(false);
+  const [kicks, setKicks] = useState<PublicKickLog[] | null>(null);
+  const [loadingKicks, setLoadingKicks] = useState(false);
+  const [kickHistError, setKickHistError] = useState("");
 
   // ── โหมดแก้ชื่อ/บอส + จัดลำดับสมาชิก (draft หลายคน บันทึกทีเดียว) ──
   const [editMode, setEditMode] = useState(false);
@@ -170,17 +184,47 @@ export function RosterPanel({
   }
 
   async function doKick() {
-    if (!kickTarget) return;
+    if (!kickTarget || !kickReason.trim()) return;
     setKicking(true);
     setKickError("");
     try {
-      await removeMember(guild.id, kickTarget.id);
+      await removeMember(guild.id, kickTarget.id, kickReason.trim());
       setKickTarget(null);
+      setKickReason("");
+      if (showKicks) loadKicks(); // รีเฟรชประวัติถ้ากำลังเปิดดู
       onChanged();
     } catch (e) {
       setKickError(e instanceof Error ? e.message : "ลบไม่สำเร็จ");
     } finally {
       setKicking(false);
+    }
+  }
+
+  // โหลดประวัติการเตะ (lazy)
+  async function loadKicks() {
+    setLoadingKicks(true);
+    setKickHistError("");
+    try {
+      setKicks(await fetchKicks(guild.id));
+    } catch (e) {
+      setKickHistError(e instanceof Error ? e.message : "โหลดประวัติไม่สำเร็จ");
+    } finally {
+      setLoadingKicks(false);
+    }
+  }
+
+  function toggleKicks() {
+    const next = !showKicks;
+    setShowKicks(next);
+    if (next && kicks === null) loadKicks();
+  }
+
+  async function removeKickLog(kickId: string) {
+    try {
+      await deleteKick(guild.id, kickId);
+      setKicks((cur) => (cur ? cur.filter((k) => k.id !== kickId) : cur));
+    } catch (e) {
+      setKickHistError(e instanceof Error ? e.message : "ลบไม่สำเร็จ");
     }
   }
 
@@ -500,16 +544,109 @@ export function RosterPanel({
         </button>
       )}
 
+      {/* ประวัติการเตะ — เฉพาะหัวกิลด์/admin */}
+      {canManage && (
+        <div className="mt-4 border-t-2 border-dashed border-wood-soft pt-3">
+          <button className="btn-pixel btn-ghost" onClick={toggleKicks}>
+            {showKicks ? "▲ ซ่อนประวัติการเตะ" : "📋 ประวัติการเตะ"}
+          </button>
+          {showKicks && (
+            <div className="mt-3">
+              {kickHistError && (
+                <div className="panel mb-2 p-3 text-red">⚠ {kickHistError}</div>
+              )}
+              {loadingKicks ? (
+                <p className="text-ink-soft">
+                  <span className="blink">โหลด...</span>
+                </p>
+              ) : !kicks || kicks.length === 0 ? (
+                <p className="text-ink-soft">ยังไม่มีประวัติการเตะ</p>
+              ) : (
+                <div
+                  className="panel"
+                  style={{ overflowX: "auto", padding: 4 }}
+                >
+                  <table className="poll-table">
+                    <thead>
+                      <tr>
+                        <th style={{ textAlign: "left" }}>ชื่อ</th>
+                        <th style={{ textAlign: "left" }}>เหตุผล</th>
+                        <th>ถูกเตะเมื่อ</th>
+                        <th>ลบ</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {kicks.map((k) => (
+                        <tr key={k.id}>
+                          <td style={{ textAlign: "left", fontWeight: 600 }}>
+                            {k.ign}
+                          </td>
+                          <td
+                            style={{
+                              textAlign: "left",
+                              whiteSpace: "normal",
+                            }}
+                          >
+                            {k.reason}
+                          </td>
+                          <td style={{ whiteSpace: "nowrap" }}>
+                            {formatThaiDateTime(k.kickedAt)}
+                          </td>
+                          <td>
+                            <button
+                              className="badge"
+                              style={{
+                                cursor: "pointer",
+                                background: "var(--red)",
+                                color: "#fff",
+                              }}
+                              onClick={() => removeKickLog(k.id)}
+                              title="ลบรายการ"
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <ConfirmModal
         open={!!kickTarget}
         title="เตะสมาชิก"
-        message={`เตะ ${kickTarget?.ign ?? ""} ออกจากกิลด์?`}
+        message={
+          <div className="flex flex-col gap-2">
+            <span>เตะ {kickTarget?.ign ?? ""} ออกจากกิลด์?</span>
+            <input
+              className="input-pixel"
+              style={{ width: "100%" }}
+              placeholder="เหตุผลไล่ออก (บังคับ)"
+              value={kickReason}
+              maxLength={300}
+              autoFocus
+              onChange={(e) => setKickReason(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && kickReason.trim()) doKick();
+              }}
+            />
+          </div>
+        }
         confirmLabel="เตะออก"
         confirmClass="btn-red"
         busy={kicking}
+        confirmDisabled={!kickReason.trim()}
         error={kickError}
         onConfirm={doKick}
-        onCancel={() => setKickTarget(null)}
+        onCancel={() => {
+          setKickTarget(null);
+          setKickReason("");
+        }}
       />
     </section>
   );

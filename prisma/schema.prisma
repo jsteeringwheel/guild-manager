@@ -29,6 +29,7 @@ model Guild {
   members    Member[]
   activities Activity[]
   polls      Poll[]
+  kickLogs   KickLog[]
 }
 
 /// สมาชิกในกิลด์
@@ -117,6 +118,19 @@ model Poll {
 
   options PollOption[]
   votes   PollVote[]
+
+  @@index([guildId])
+}
+
+/// บันทึกการเตะสมาชิก — snapshot ชื่อ (เพราะสมาชิกถูกลบจริง) ดูได้เฉพาะหัวกิลด์
+model KickLog {
+  id       String   @id @default(cuid())
+  guildId  String
+  guild    Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  ign      String // ชื่อสมาชิกตอนถูกเตะ
+  job      String? // อาชีพตอนถูกเตะ
+  reason   String // เหตุผลไล่ออก (บังคับกรอก)
+  kickedAt DateTime @default(now())
 
   @@index([guildId])
 }
