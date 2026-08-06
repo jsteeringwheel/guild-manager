@@ -30,13 +30,13 @@ const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as co
 const DEFAULT_PARTY_TIME = { day: 0, start: "20:00" };
 
 // ระยะเวลาขั้นต่ำที่ต้องเว้นระหว่างปาร์ตี้ (นาที) — ห่างกันน้อยกว่านี้ถือว่าชน
-const PARTY_GAP_MIN = 20;
+const PARTY_GAP_MIN = 30;
 // แปลง "HH:mm" → นาทีจากเที่ยงคืน
 function toMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
 }
-// เวลานัดชนกันไหม — วันเดียวกัน + เวลาเริ่มห่างกัน ≤ 20 นาที (เว้นช่องไม่พอ)
+// เวลานัดชนกันไหม — วันเดียวกัน + เวลาเริ่มห่างกัน ≤ 30 นาที (เว้นช่องไม่พอ)
 function timesOverlap(a: PartyTime, b: PartyTime): boolean {
   if (a.day !== b.day) return false;
   return Math.abs(toMinutes(a.start) - toMinutes(b.start)) <= PARTY_GAP_MIN;
