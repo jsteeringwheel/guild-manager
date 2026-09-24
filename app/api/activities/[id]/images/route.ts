@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { authorizeContribute, authorizeManage } from "@/lib/auth";
+import { authorizeContribute } from "@/lib/auth";
 import { storageReady, uploadPartyImage } from "@/lib/storage";
 
 const MAX_PER_BOSS = 4; // แนบได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้
@@ -99,62 +99,4 @@ export async function POST(
     { image: { id: image.id, partyNo, boss, url: image.url } },
     { status: 201 },
   );
-}
-
-// PATCH /api/activities/[id]/images — ย้ายรูปไปปาร์ตี้ใหม่ (ตอนสลับลำดับปาร์ตี้) (หัวกิลด์/admin)
-// body: { items: { id: string, partyNo: number }[] }
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  const { id } = await params;
-
-  const activity = await prisma.activity.findUnique({
-    where: { id },
-    select: { guildId: true, partyCount: true },
-  });
-  if (!activity) {
-    return NextResponse.json({ error: "ไม่พบตารางบอส" }, { status: 404 });
-  }
-
-  const auth = await authorizeManage(activity.guildId, request.headers);
-  if (!auth.ok) {
-    return NextResponse.json({ error: auth.reason }, { status: 403 });
-  }
-
-  let body: { items?: { id?: string; partyNo?: number }[] };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "body ไม่ถูกต้อง" }, { status: 400 });
-  }
-
-  // รูปที่มีจริงในตารางบอสนี้ (กันแก้รูปตารางอื่น)
-  const owned = await prisma.partyImage.findMany({
-    where: { activityId: id },
-    select: { id: true },
-  });
-  const ownedIds = new Set(owned.map((im) => im.id));
-
-  const updates: { id: string; partyNo: number }[] = [];
-  for (const it of Array.isArray(body.items) ? body.items : []) {
-    const imgId = String(it?.id ?? "");
-    const pn = Number(it?.partyNo);
-    if (!ownedIds.has(imgId)) continue;
-    if (!Number.isInteger(pn) || pn < 1 || pn > activity.partyCount) continue;
-    updates.push({ id: imgId, partyNo: pn });
-  }
-
-  if (updates.length) {
-    await prisma.$transaction(
-      updates.map((u) =>
-        prisma.partyImage.update({
-          where: { id: u.id },
-          data: { partyNo: u.partyNo },
-        }),
-      ),
-    );
-  }
-
-  return NextResponse.json({ ok: true, count: updates.length });
 }

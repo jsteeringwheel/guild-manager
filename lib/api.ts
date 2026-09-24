@@ -327,20 +327,6 @@ export async function uploadPartyImage(
   );
 }
 
-// ย้ายรูปสถิติไปปาร์ตี้ใหม่ (ตอนสลับลำดับปาร์ตี้)
-export async function reorderPartyImages(
-  guildId: string,
-  activityId: string,
-  items: { id: string; partyNo: number }[],
-) {
-  const res = await apiFetch(`/api/activities/${activityId}/images`, {
-    method: "PATCH",
-    headers: manageHeaders(guildId),
-    body: JSON.stringify({ items }),
-  });
-  return parse<{ ok: boolean; count: number }>(res);
-}
-
 // ลบรูปสถิติ
 export async function deletePartyImage(
   guildId: string,

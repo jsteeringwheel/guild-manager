@@ -9,7 +9,6 @@ import {
   deletePartyImage,
   deleteActivity,
   reorderActivities,
-  reorderPartyImages,
   setSignups,
   uploadPartyImage,
 } from "@/lib/api";
@@ -33,45 +32,19 @@ const DEFAULT_PARTY_TIME = { day: 0, start: "20:00" };
 const DEFAULT_PARTY_COUNT = 1;
 const DEFAULT_PARTY_SIZE = 10;
 
-// ระยะเวลาขั้นต่ำที่ต้องเว้นระหว่างปาร์ตี้ (นาที) — ห่างกันน้อยกว่านี้ถือว่าชน
-const PARTY_GAP_MIN = 30;
-// แปลง "HH:mm" → นาทีจากเที่ยงคืน
-function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(":").map(Number);
-  return h * 60 + m;
-}
-// เวลานัดชนกันไหม — วันเดียวกัน + เวลาเริ่มห่างกัน ≤ 30 นาที (เว้นช่องไม่พอ)
-function timesOverlap(a: PartyTime, b: PartyTime): boolean {
-  if (a.day !== b.day) return false;
-  return Math.abs(toMinutes(a.start) - toMinutes(b.start)) <= PARTY_GAP_MIN;
-}
 // ป้ายเวลาแบบอ่านง่าย เช่น "พฤ 20:00"
 function fmtPartyTime(t: PartyTime): string {
   return `${DAY_LABELS[t.day] ?? "?"} ${t.start}`;
 }
 
-// จัดกลุ่มรายการเวลาชน ตามปาร์ตี้ (หัวปาร์ตี้ + รายชื่อคนที่ชน)
-function groupConflicts(
-  items: { ign: string; title: string; partyNo: number; time: PartyTime }[],
-) {
-  const map = new Map<
-    string,
-    { title: string; partyNo: number; time: PartyTime; igns: string[] }
-  >();
-  for (const it of items) {
-    const key = `${it.title}|${it.partyNo}|${it.time.day}|${it.time.start}`;
-    const g = map.get(key);
-    if (g) g.igns.push(it.ign);
-    else
-      map.set(key, {
-        title: it.title,
-        partyNo: it.partyNo,
-        time: it.time,
-        igns: [it.ign],
-      });
-  }
-  return [...map.values()];
+// คีย์เรียงปาร์ตี้ตามเวลานัด — วันมาก่อน แล้วค่อยเวลาเริ่ม
+// ปาร์ตี้ที่ยังไม่ตั้งเวลา = ท้ายสุดเสมอ
+function timeRank(t: PartyTime | undefined): number {
+  if (!t) return Number.POSITIVE_INFINITY;
+  const [h, m] = t.start.split(":").map(Number);
+  return t.day * 1440 + h * 60 + m;
 }
+
 
 export function ActivityBoard({
   guild,
@@ -529,23 +502,13 @@ function ActivityCard({
   }
 
   // รูปสถิติแนบใต้ปาร์ตี้ — เก็บ local อัปเดตทันทีหลัง upload/delete (ไม่ refetch)
-  // baseline คู่กัน เพื่อรู้ว่าลำดับปาร์ตี้ของรูปเปลี่ยน (ตอนลากสลับปาร์ตี้)
   const [images, setImages] = useState(activity.images);
-  const [imagesBaseline, setImagesBaseline] = useState(activity.images);
   const imgSig = JSON.stringify(activity.images);
   const [prevImgSig, setPrevImgSig] = useState(imgSig);
   if (imgSig !== prevImgSig) {
     setPrevImgSig(imgSig);
     setImages(activity.images);
-    setImagesBaseline(activity.images);
   }
-  // ลำดับปาร์ตี้ของรูปเปลี่ยนไหม (id→partyNo)
-  const imgOrderSig = (list: typeof images) =>
-    list
-      .map((im) => `${im.id}:${im.partyNo}`)
-      .sort()
-      .join("|");
-  const imagesDirty = imgOrderSig(images) !== imgOrderSig(imagesBaseline);
 
   // แก้หมายเหตุปาร์ตี้ใน draft (ว่าง = ลบ)
   function setNoteAt(partyNo: number, text: string) {
@@ -606,8 +569,7 @@ function ActivityCard({
     sigOf(noteDraft) !== sigOf(noteBaseline) ||
     setSig(clearedDraft) !== setSig(clearedBaseline) ||
     setSig(absentDraft) !== setSig(absentBaseline) ||
-    timeSig(timeDraft) !== timeSig(timeBaseline) ||
-    imagesDirty;
+    timeSig(timeDraft) !== timeSig(timeBaseline);
 
   // รายงานสถานะ dirty ขึ้น board (กันเปลี่ยนสัปดาห์แล้วแก้ไขหาย) + เคลียร์ตอน unmount
   const activityId = activity.id;
@@ -632,119 +594,12 @@ function ActivityCard({
     });
   }
 
-  // รวบรวมปาร์ตี้ที่สมาชิกคนนี้อยู่ "ในสัปดาห์เดียวกัน" ที่มีเวลานัด
-  // กิจกรรมนี้ใช้ draft+timeDraft, กิจกรรมอื่นใช้ข้อมูลที่บันทึกแล้ว
-  function memberSchedule(memberId: string) {
-    const out: {
-      actId: string;
-      partyNo: number;
-      title: string;
-      bosses: string[];
-      time: PartyTime;
-    }[] = [];
-    const seenThis = new Set<number>();
-    for (const [k, v] of draft) {
-      if (v !== memberId) continue;
-      const p = Number(k.split(":")[0]);
-      if (seenThis.has(p)) continue;
-      seenThis.add(p);
-      const t = timeDraft.get(String(p));
-      if (t)
-        out.push({
-          actId: activity.id,
-          partyNo: p,
-          title: activity.title,
-          bosses: activity.bosses,
-          time: t,
-        });
-    }
-    for (const a of guild.activities) {
-      if (a.id === activity.id || a.weekStart !== activity.weekStart) continue;
-      const seen = new Set<number>();
-      for (const s of a.signups) {
-        if (s.memberId !== memberId || seen.has(s.partyNo)) continue;
-        seen.add(s.partyNo);
-        const t = a.partyTimes[String(s.partyNo)];
-        if (t)
-          out.push({
-            actId: a.id,
-            partyNo: s.partyNo,
-            title: a.title,
-            bosses: a.bosses,
-            time: t,
-          });
-      }
-    }
-    return out;
-  }
-
-  function applyPick(memberId: string, partyNo: number, slotNo: number) {
-    setDraft((d) => new Map(d).set(`${partyNo}:${slotNo}`, memberId));
-    setPicking(null);
-    setPendingPick(null);
-  }
-
+  // วางคนลงช่อง (แก้ draft อย่างเดียว)
   function pick(memberId: string) {
     if (!picking) return;
     const { partyNo, slotNo } = picking;
-    const targetTime = timeDraft.get(String(partyNo));
-    if (targetTime) {
-      const conflicts = memberSchedule(memberId).filter(
-        (e) =>
-          !(e.actId === activity.id && e.partyNo === partyNo) &&
-          timesOverlap(e.time, targetTime),
-      );
-      if (conflicts.length) {
-        const ign = memberById.get(memberId)?.ign ?? "สมาชิก";
-        setPendingPick({ memberId, partyNo, slotNo, ign, conflicts });
-        setPicking(null);
-        return;
-      }
-    }
-    applyPick(memberId, partyNo, slotNo);
-  }
-
-  // หลังเปลี่ยนเวลานัด (กดเสร็จ) — เช็คว่าสมาชิกในปาร์ตี้นี้เวลาชนกับตารางอื่นไหม
-  function checkPartyTimeConflicts(partyNo: number) {
-    const t = timeDraft.get(String(partyNo));
-    if (!t) return; // ปาร์ตี้นี้ไม่มีเวลา ไม่ต้องเช็ค
-    const membersHere = new Set<string>();
-    for (const [k, v] of draft) {
-      if (Number(k.split(":")[0]) === partyNo) membersHere.add(v);
-    }
-    const items: {
-      ign: string;
-      title: string;
-      partyNo: number;
-      time: PartyTime;
-    }[] = [];
-    for (const mid of membersHere) {
-      const conflicts = memberSchedule(mid).filter(
-        (e) =>
-          !(e.actId === activity.id && e.partyNo === partyNo) &&
-          timesOverlap(e.time, t),
-      );
-      for (const c of conflicts) {
-        items.push({
-          ign: memberById.get(mid)?.ign ?? "สมาชิก",
-          title: c.title,
-          partyNo: c.partyNo,
-          time: c.time,
-        });
-      }
-    }
-    if (items.length) setTimeConflictWarn({ items });
-  }
-
-  // ช่องนี้ (สมาชิก) เวลาชนกับปาร์ตี้อื่นไหม — ใช้ทำกรอบเตือนในตาราง
-  function slotHasTimeConflict(memberId: string, partyNo: number): boolean {
-    const t = timeDraft.get(String(partyNo));
-    if (!t) return false;
-    return memberSchedule(memberId).some(
-      (e) =>
-        !(e.actId === activity.id && e.partyNo === partyNo) &&
-        timesOverlap(e.time, t),
-    );
+    setDraft((d) => new Map(d).set(`${partyNo}:${slotNo}`, memberId));
+    setPicking(null);
   }
 
   async function saveDraft() {
@@ -766,21 +621,12 @@ function ActivityCard({
         timesObj,
         [...absentDraft],
       );
-      // ลำดับปาร์ตี้ของรูปเปลี่ยน (จากการลากสลับปาร์ตี้) → ย้ายรูปไปปาร์ตี้ใหม่
-      if (imagesDirty) {
-        await reorderPartyImages(
-          guild.id,
-          activity.id,
-          images.map((im) => ({ id: im.id, partyNo: im.partyNo })),
-        );
-      }
       // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
       setBaseline(new Map(draft));
       setNoteBaseline(new Map(noteDraft));
       setClearedBaseline(new Set(clearedDraft));
       setAbsentBaseline(new Set(absentDraft));
       setTimeBaseline(new Map(timeDraft));
-      setImagesBaseline(images);
       setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
@@ -838,18 +684,6 @@ function ActivityCard({
         m.bosses.some((b) => activity.bosses.includes(b))),
   );
   const [pickQuery, setPickQuery] = useState("");
-  // จัดคนแล้วเจอเวลาทับซ้อน — เก็บไว้รอยืนยัน
-  const [pendingPick, setPendingPick] = useState<{
-    memberId: string;
-    partyNo: number;
-    slotNo: number;
-    ign: string;
-    conflicts: { title: string; partyNo: number; time: PartyTime }[];
-  } | null>(null);
-  // แจ้งเตือนหลังเปลี่ยนเวลานัด — รายชื่อสมาชิกที่เวลาชนกับตารางอื่น
-  const [timeConflictWarn, setTimeConflictWarn] = useState<{
-    items: { ign: string; title: string; partyNo: number; time: PartyTime }[];
-  } | null>(null);
   const pickQ = pickQuery.trim().toLowerCase();
   const shownPick = pickQ
     ? pickList.filter((m) => m.ign.toLowerCase().includes(pickQ))
@@ -879,29 +713,18 @@ function ActivityCard({
     });
   }
 
-  // ── ลากวางสลับลำดับปาร์ตี้ (แก้ draft ทั้งหมด + รูป — บันทึกทีหลัง) ──
-  const [dragFromParty, setDragFromParty] = useState<number | null>(null);
-  function reorderParty(from: number, to: number) {
-    if (from === to) return;
-    // ลำดับใหม่: ย้าย from ไปตำแหน่งของ to
-    const order = Array.from({ length: activity.partyCount }, (_, i) => i + 1);
-    order.splice(order.indexOf(from), 1);
-    order.splice(order.indexOf(to), 0, from);
-    const map = new Map<number, number>(); // partyNo เดิม → partyNo ใหม่
-    order.forEach((oldP, i) => map.set(oldP, i + 1));
-    const mp = (p: number) => map.get(p) ?? p;
-    const remapPS = (key: string) => {
-      const [p, s] = key.split(":");
-      return `${mp(Number(p))}:${s}`;
-    };
-    // remap ทุก draft (สร้างใหม่)
-    setDraft((d) => new Map([...d].map(([k, v]) => [remapPS(k), v])));
-    setNoteDraft((d) => new Map([...d].map(([k, v]) => [String(mp(Number(k))), v])));
-    setTimeDraft((d) => new Map([...d].map(([k, v]) => [String(mp(Number(k))), v])));
-    setClearedDraft((s) => new Set([...s].map((p) => mp(p))));
-    setAbsentDraft((s) => new Set([...s].map((k) => remapPS(k))));
-    setImages((list) => list.map((im) => ({ ...im, partyNo: mp(im.partyNo) })));
-  }
+  // ── ลำดับการแสดงปาร์ตี้: เรียงตามวันแล้วเวลาที่ตั้งไว้ (ยังไม่ตั้งเวลา = ท้ายสุด) ──
+  // เก็บ partyNo จริงไว้เหมือนเดิม (signup/หมายเหตุ/รูป ไม่ขยับ) — เปลี่ยนแค่ลำดับที่วาง
+  // และป้ายหัวปาร์ตี้ที่ผู้ใช้เห็น (ดู partyLabel ตอน render)
+  const orderedParties = useMemo(() => {
+    const list = Array.from({ length: activity.partyCount }, (_, i) => i + 1);
+    return list.sort((a, b) => {
+      const ra = timeRank(timeDraft.get(String(a)));
+      const rb = timeRank(timeDraft.get(String(b)));
+      if (ra !== rb) return ra - rb;
+      return a - b; // เวลาเท่ากัน/ไม่มีเวลา → เรียงตามเลขปาร์ตี้จริง
+    });
+  }, [activity.partyCount, timeDraft]);
 
   // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ทำโทนเทามืดทั้งการ์ด
   // อิง baseline (สถานะที่บันทึกแล้ว) ไม่ใช่ draft — กดยืนยันตี้สุดท้ายจะยังไม่เทา ต้องกดบันทึกก่อน
@@ -1088,8 +911,8 @@ function ActivityCard({
           )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: activity.partyCount }, (_, p) => {
-              const partyNo = p + 1;
+            {orderedParties.map((partyNo, idx) => {
+              const partyLabel = idx + 1; // เลขที่ผู้ใช้เห็น — เรียง 1,2,3 ตามเวลาเสมอ
               const isCleared = clearedDraft.has(partyNo);
               // เคลียร์แล้ว = โทนเทา — ใส่รายส่วน (ไม่ใส่ที่ block) เพื่อให้ช่อง "ไม่มา"
               // ยังเป็นสีส้มเด่นได้แม้ปาร์ตี้เคลียร์ (filter ที่ parent ลูกหนีไม่ได้)
@@ -1107,42 +930,13 @@ function ActivityCard({
                 if (!hasName) return null;
               }
               return (
-                <div
-                  key={partyNo}
-                  className="panel-inset p-2"
-                  onDragOver={(e) => {
-                    if (dragFromParty !== null) e.preventDefault();
-                  }}
-                  onDrop={(e) => {
-                    if (dragFromParty !== null) {
-                      e.preventDefault();
-                      reorderParty(dragFromParty, partyNo);
-                      setDragFromParty(null);
-                    }
-                  }}
-                  style={
-                    dragFromParty !== null && dragFromParty !== partyNo
-                      ? { outline: "2px dashed var(--orange)" }
-                      : undefined
-                  }
-                >
+                <div key={partyNo} className="panel-inset p-2">
                   <div style={dimStyle}>
                   <div
                     className="mb-2 text-center font-display text-ink-soft"
                     style={{ fontSize: 15, fontWeight: 600 }}
                   >
-                    {canManage && (
-                      <span
-                        draggable
-                        onDragStart={() => setDragFromParty(partyNo)}
-                        onDragEnd={() => setDragFromParty(null)}
-                        title="ลากเพื่อสลับลำดับปาร์ตี้"
-                        style={{ cursor: "grab", marginRight: 6 }}
-                      >
-                        ⠿
-                      </span>
-                    )}
-                    ปาร์ตี้ {partyNo}
+                    ปาร์ตี้ {partyLabel}
                     {isCleared && (
                       <span
                         className="badge ml-2"
@@ -1156,7 +950,6 @@ function ActivityCard({
                     value={timeDraft.get(String(partyNo)) ?? null}
                     canManage={canManage}
                     onChange={(t) => setTimeAt(partyNo, t)}
-                    onDone={() => checkPartyTimeConflicts(partyNo)}
                   />
                   <PartyNote
                     value={noteDraft.get(String(partyNo)) ?? ""}
@@ -1217,10 +1010,6 @@ function ActivityCard({
                       const isAbsent = !!filled && absentDraft.has(`${partyNo}:${slotNo}`);
                       const isLeader = !!filled && slotNo === 1; // ช่องแรก = หัวหน้าปาร์ตี้
                       const isVice = !!filled && slotNo === 2; // ช่องสอง = รองหัวหน้าปาร์ตี้
-                      const conflict =
-                        canManage &&
-                        !!memberId &&
-                        slotHasTimeConflict(memberId, partyNo);
                       return (
                         <div
                           key={slotNo}
@@ -1236,13 +1025,6 @@ function ActivityCard({
                                   background: "rgba(232,146,12,0.18)",
                                   borderColor: "var(--orange)",
                                   boxShadow: "0 0 0 2px var(--orange)",
-                                }
-                              : conflict
-                              ? {
-                                  // เวลาชนกับปาร์ตี้อื่น = กรอบแดงเตือน
-                                  background: "rgba(220,70,70,0.14)",
-                                  borderColor: "var(--red)",
-                                  boxShadow: "0 0 0 2px var(--red)",
                                 }
                               : hl
                                 ? {
@@ -1323,13 +1105,8 @@ function ActivityCard({
                                   color: hl ? "var(--wood)" : "var(--ink)",
                                   fontWeight: hl ? 700 : undefined,
                                 }}
-                                title={
-                                  conflict
-                                    ? "เวลานัดชนกับปาร์ตี้อื่น"
-                                    : undefined
-                                }
                               >
-                                {isAbsent ? "🚫 " : conflict ? "⚠️ " : hl ? "⭐ " : ""}
+                                {isAbsent ? "🚫 " : hl ? "⭐ " : ""}
                                 {filled.ign}
                               </span>
                               {/* เคลียร์แล้ว: ไม่มีปุ่มแก้ — ช่องที่มาร์คไว้โชว์ป้าย "ไม่มา" (กดไม่ได้) */}
@@ -1439,6 +1216,7 @@ function ActivityCard({
                         guildId={guild.id}
                         activityId={activity.id}
                         partyNo={partyNo}
+                        partyLabel={partyLabel}
                         bosses={activity.bosses}
                         images={images.filter((im) => im.partyNo === partyNo)}
                         canManage={canContribute}
@@ -1497,7 +1275,8 @@ function ActivityCard({
               >
                 <h3 className="mb-1 text-orange">เลือกคนลง</h3>
                 <p className="mb-2 text-ink-soft" style={{ fontSize: 15 }}>
-                  ปาร์ตี้ {picking.partyNo} · ช่อง {picking.slotNo}
+                  ปาร์ตี้ {orderedParties.indexOf(picking.partyNo) + 1} · ช่อง{" "}
+                  {picking.slotNo}
                 </p>
                 <input
                   className="input-pixel mb-3"
@@ -1557,85 +1336,6 @@ function ActivityCard({
           }}
         />
       )}
-
-      <ConfirmModal
-        open={!!timeConflictWarn}
-        title="⚠️ มีสมาชิกเวลาชนกับตารางอื่น"
-        message={
-          timeConflictWarn ? (
-            <>
-              <div className="mb-2">
-                หลังเปลี่ยนเวลานัด สมาชิกเหล่านี้มีเวลาชนกับปาร์ตี้อื่น:
-              </div>
-              {groupConflicts(timeConflictWarn.items).map((g, i) => (
-                <div key={i} className="mb-2">
-                  <div style={{ color: "var(--ink)", fontWeight: 600 }}>
-                    {g.title} ปาร์ตี้ {g.partyNo} ({fmtPartyTime(g.time)})
-                  </div>
-                  {g.igns.map((ign, j) => (
-                    <div key={j} style={{ fontSize: 15 }}>
-                      {ign}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </>
-          ) : (
-            ""
-          )
-        }
-        confirmLabel="เข้าใจแล้ว"
-        confirmClass=""
-        onConfirm={() => setTimeConflictWarn(null)}
-        onCancel={() => setTimeConflictWarn(null)}
-      />
-
-      <ConfirmModal
-        open={!!pendingPick}
-        title="⚠️ เวลานัดทับซ้อน"
-        message={
-          pendingPick ? (
-            <>
-              <div className="mb-2">
-                {pendingPick.ign} มีปาร์ตี้เวลาทับกันอยู่แล้ว —
-                ยืนยันจัดลงเวลาซ้ำ?
-              </div>
-              {groupConflicts(
-                pendingPick.conflicts.map((c) => ({
-                  ign: pendingPick.ign,
-                  title: c.title,
-                  partyNo: c.partyNo,
-                  time: c.time,
-                })),
-              ).map((g, i) => (
-                <div key={i} className="mb-2">
-                  <div style={{ color: "var(--ink)", fontWeight: 600 }}>
-                    {g.title} ปาร์ตี้ {g.partyNo} ({fmtPartyTime(g.time)})
-                  </div>
-                  {g.igns.map((ign, j) => (
-                    <div key={j} style={{ fontSize: 15 }}>
-                      {ign}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </>
-          ) : (
-            ""
-          )
-        }
-        confirmLabel="ยืนยันลง"
-        confirmClass=""
-        onConfirm={() =>
-          pendingPick &&
-          applyPick(
-            pendingPick.memberId,
-            pendingPick.partyNo,
-            pendingPick.slotNo,
-          )
-        }
-        onCancel={() => setPendingPick(null)}
-      />
 
       <ConfirmModal
         open={resetConfirmOpen}
@@ -1813,12 +1513,10 @@ function PartyTime({
   value,
   canManage,
   onChange,
-  onDone,
 }: {
   value: PartyTime | null;
   canManage: boolean;
   onChange: (t: PartyTime | null) => void;
-  onDone?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -1861,10 +1559,7 @@ function PartyTime({
           <button
             className="btn-pixel btn-green"
             style={{ padding: "3px 12px", fontSize: "0.8rem" }}
-            onClick={() => {
-              setEditing(false);
-              onDone?.();
-            }}
+            onClick={() => setEditing(false)}
           >
             เสร็จ
           </button>
@@ -2028,6 +1723,7 @@ function PartyImages({
   guildId,
   activityId,
   partyNo,
+  partyLabel,
   bosses,
   images,
   canManage,
@@ -2036,7 +1732,8 @@ function PartyImages({
 }: {
   guildId: string;
   activityId: string;
-  partyNo: number;
+  partyNo: number; // partyNo จริงใน DB (ใช้ยิง API)
+  partyLabel: number; // เลขที่ผู้ใช้เห็น (ลำดับตามเวลา)
   bosses: string[];
   images: PartyImg[];
   canManage: boolean;
@@ -2219,7 +1916,7 @@ function PartyImages({
                     </button>
                   </div>
                   <p className="mt-1 text-ink-soft" style={{ fontSize: 14 }}>
-                    ปาร์ตี้ {partyNo} · {dialogImgs.length}/{MAX_IMG_PER_BOSS}{" "}
+                    ปาร์ตี้ {partyLabel} · {dialogImgs.length}/{MAX_IMG_PER_BOSS}{" "}
                     รูป
                   </p>
                   {canManage && dialogImgs.length < MAX_IMG_PER_BOSS && (
