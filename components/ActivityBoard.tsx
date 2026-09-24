@@ -29,6 +29,9 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 // ชื่อวันในรอบบอส (เริ่มพฤหัส 00:00 เวลาไทย) — index 0-6 จากต้นสัปดาห์
 const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as const;
 const DEFAULT_PARTY_TIME = { day: 0, start: "20:00" };
+// ค่าตั้งต้นของฟอร์มสร้างตารางบอส — ใช้ทั้งตอนเปิดฟอร์มและตอนรีเซ็ตหลังสร้าง
+const DEFAULT_PARTY_COUNT = 1;
+const DEFAULT_PARTY_SIZE = 10;
 
 // ระยะเวลาขั้นต่ำที่ต้องเว้นระหว่างปาร์ตี้ (นาที) — ห่างกันน้อยกว่านี้ถือว่าชน
 const PARTY_GAP_MIN = 30;
@@ -1670,8 +1673,8 @@ function CreateActivityForm({
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [bosses, setBosses] = useState<string[]>([]);
-  const [partyCount, setPartyCount] = useState(1);
-  const [partySize, setPartySize] = useState(10);
+  const [partyCount, setPartyCount] = useState(DEFAULT_PARTY_COUNT);
+  const [partySize, setPartySize] = useState(DEFAULT_PARTY_SIZE);
   const [collectStats, setCollectStats] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1697,8 +1700,8 @@ function CreateActivityForm({
       });
       setTitle("");
       setBosses([]);
-      setPartyCount(1);
-      setPartySize(6);
+      setPartyCount(DEFAULT_PARTY_COUNT);
+      setPartySize(DEFAULT_PARTY_SIZE);
       setCollectStats(true);
       setOpen(false);
       onCreated();

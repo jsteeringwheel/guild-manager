@@ -6,6 +6,11 @@ import { getWeekStart } from "@/lib/week";
 // POST /api/guilds/[id]/copy-week — คัดลอกกิจกรรม+ปาร์ตี้ จากสัปดาห์ fromWeek
 // ไปแทนที่สัปดาห์ toWeek ทั้งหมด (หัวกิลด์/admin)
 // body: { fromWeek: ISO, toWeek: ISO }
+//
+// คัดลอก "โครงตาราง + คน + เวลา": title/boss/partyCount/partySize/collectStats/sortOrder
+// + partyNotes + partyTimes + signups
+// ไม่คัดลอก "สถานะของรอบที่ผ่านมา": clearedParties / absentSlots / รูปสถิติ
+// — สัปดาห์ใหม่ยังไม่ได้ลงบอส จึงต้องเริ่มจากยังไม่เคลียร์เสมอ
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -66,7 +71,7 @@ export async function POST(
           partySize: src.partySize,
           collectStats: src.collectStats,
           partyNotes: src.partyNotes,
-          clearedParties: src.clearedParties,
+          partyTimes: src.partyTimes, // เวลานัดของแต่ละปาร์ตี้ติดไปด้วย
           sortOrder: src.sortOrder,
           weekStart: toWeek,
         },

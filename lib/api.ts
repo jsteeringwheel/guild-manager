@@ -284,21 +284,6 @@ export async function deleteActivity(guildId: string, activityId: string) {
   return parse<{ ok: boolean }>(res);
 }
 
-// ตั้ง/ลบ หมายเหตุของปาร์ตี้ (note ว่าง = ลบ)
-export async function setPartyNote(
-  guildId: string,
-  activityId: string,
-  partyNo: number,
-  note: string,
-) {
-  const res = await apiFetch(`/api/activities/${activityId}/note`, {
-    method: "POST",
-    headers: manageHeaders(guildId),
-    body: JSON.stringify({ partyNo, note }),
-  });
-  return parse<{ ok: boolean }>(res);
-}
-
 // บันทึกการจัดสมาชิก + หมายเหตุปาร์ตี้ ทั้งกิจกรรมทีเดียว (จาก draft)
 export async function setSignups(
   guildId: string,
@@ -436,26 +421,4 @@ export async function votePollMany(
     body: JSON.stringify({ memberIds, optionId }),
   });
   return parse<{ ok: boolean; count: number }>(res);
-}
-
-export async function assignSlot(
-  guildId: string,
-  activityId: string,
-  input:
-    | { action: "assign"; memberId: string; partyNo: number; slotNo: number }
-    | { action: "clear"; partyNo: number; slotNo: number }
-    | {
-        action: "move";
-        fromParty: number;
-        fromSlot: number;
-        toParty: number;
-        toSlot: number;
-      },
-) {
-  const res = await apiFetch(`/api/activities/${activityId}/assign`, {
-    method: "POST",
-    headers: manageHeaders(guildId),
-    body: JSON.stringify(input),
-  });
-  return parse<{ ok: boolean }>(res);
 }
