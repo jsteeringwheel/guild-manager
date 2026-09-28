@@ -1,5 +1,5 @@
 // ── ตรรกะร่วมของ "ปาร์ตี้ในตารางบอส" ─────────────────────────────
-// ใช้ร่วมกันระหว่างหน้าตารางบอส (ActivityBoard) และหน้าลำดับปาร์ตี้บอส (PartyQueue)
+// ใช้ร่วมกันระหว่างหน้าตารางบอส (ActivityBoard) และ "ตารางบอส (ใหม่)" (PartyQueue)
 // NO MAGIC: กฎการเรียงปาร์ตี้ตามเวลานัด + ชื่อวัน อยู่ที่ไฟล์นี้ที่เดียว
 
 import type { PartyTime, PublicActivity } from "./serialize";
@@ -54,17 +54,21 @@ export function orderedPartyNos(
   });
 }
 
-// ── คิวลงบอสรวมทุกตาราง (หน้าลำดับปาร์ตี้บอส) ─────────────────────
+// ── คิวลงบอสรวมทุกตาราง (หน้า "ตารางบอส (ใหม่)") ──────────────────
 
 /** หนึ่งคิว = หนึ่งปาร์ตี้จากตารางใดก็ได้ */
 export type QueueItem = {
   key: string;
+  activityId: string; // ตารางต้นทาง (ไว้ยิง API ตอนกดเคลียร์)
+  partyNo: number; // partyNo จริงใน DB (ไม่ใช่เลขที่ผู้ใช้เห็น)
   time: PartyTime | null;
   bosses: string[]; // บอสของตารางนั้น (ว่าง = ใช้ชื่อตารางแทน)
   title: string;
   partyLabel: number; // เลขปาร์ตี้ที่ผู้ใช้เห็น (ลำดับตามเวลาในตารางนั้น)
   cleared: boolean;
+  collectStats: boolean; // ตารางนี้เปิดให้แนบรูปสถิติไหม
   members: { ign: string; slotNo: number; absent: boolean }[];
+  images: PublicActivity["images"]; // รูปสถิติของปาร์ตี้นี้
 };
 
 /** กลุ่มตามวัน — day = null คือ "ยังไม่กำหนดเวลา" (ท้ายสุด) */
@@ -96,12 +100,16 @@ export function buildPartyQueue(
             }));
           items.push({
             key: `${a.id}:${partyNo}`,
+            activityId: a.id,
+            partyNo,
             time: a.partyTimes[String(partyNo)] ?? null,
             bosses: a.bosses,
             title: a.title,
             partyLabel: idx + 1,
             cleared: a.clearedParties.includes(partyNo),
+            collectStats: a.collectStats,
             members,
+            images: a.images.filter((im) => im.partyNo === partyNo),
             actIndex,
           });
         },
@@ -125,4 +133,30 @@ export function buildPartyQueue(
     else out.push({ day, items: [it] });
   }
   return out;
+}
+
+/**
+ * แยกคิวเป็น 2 ชุด: ยังไม่เคลียร์ (ขึ้นก่อน) กับเคลียร์แล้ว (ลงท้าย)
+ * ลำดับภายในแต่ละชุดยังเป็นลำดับเดิม (วัน → เวลา) และกลุ่มวันที่ว่างจะถูกตัดทิ้ง
+ */
+export function splitQueueByCleared(groups: DayGroup[]): {
+  pending: DayGroup[];
+  cleared: DayGroup[];
+  clearedCount: number;
+} {
+  const pending: DayGroup[] = [];
+  const cleared: DayGroup[] = [];
+  let clearedCount = 0;
+
+  for (const g of groups) {
+    const todo = g.items.filter((i) => !i.cleared);
+    const done = g.items.filter((i) => i.cleared);
+    if (todo.length) pending.push({ day: g.day, items: todo });
+    if (done.length) {
+      cleared.push({ day: g.day, items: done });
+      clearedCount += done.length;
+    }
+  }
+
+  return { pending, cleared, clearedCount };
 }

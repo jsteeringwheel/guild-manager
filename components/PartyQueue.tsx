@@ -2,16 +2,33 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useMemo, useState } from "react";
+import { setSignups } from "@/lib/api";
 import { BOSS_ICON } from "@/lib/game";
-import { DAY_FULL, buildPartyQueue, type QueueItem } from "@/lib/party";
+import {
+  DAY_FULL,
+  buildPartyQueue,
+  splitQueueByCleared,
+  type DayGroup,
+  type QueueItem,
+} from "@/lib/party";
 import type { GuildDetail } from "@/lib/serialize";
 import { Mushroom } from "./Mushroom";
+import { PartyImages } from "./PartyImages";
 import { WeekPicker, useWeekKeys } from "./WeekPicker";
 
-// ── หน้าลำดับปาร์ตี้บอส ──────────────────────────────────────────
+// ── หน้า "ตารางบอส (ใหม่)" (route /queue) ────────────────────────
 // เอาปาร์ตี้ทุกตารางในสัปดาห์มาต่อคิวเดียว เรียงตามวันแล้วเวลา
 // (ตรรกะรวมคิว/เรียง/จัดกลุ่ม อยู่ที่ lib/party.ts) · อ่านอย่างเดียว ไม่มีการแก้ไข
-export function PartyQueue({ guild }: { guild: GuildDetail }) {
+export function PartyQueue({
+  guild,
+  canContribute,
+  onChanged,
+}: {
+  guild: GuildDetail;
+  // ผู้ชมก็กดยืนยัน/ยกเลิกเคลียร์ได้ (เหมือนหน้าตารางบอส)
+  canContribute: boolean;
+  onChanged: () => void;
+}) {
   const { thisKey, weekKeys } = useWeekKeys();
   const [selectedWeek, setSelectedWeek] = useState(thisKey);
   const activeWeek = weekKeys.includes(selectedWeek) ? selectedWeek : thisKey;
@@ -21,6 +38,11 @@ export function PartyQueue({ guild }: { guild: GuildDetail }) {
     [guild.activities, activeWeek],
   );
   const totalQueues = groups.reduce((n, g) => n + g.items.length, 0);
+  // ตี้ที่เคลียร์แล้วลงไปอยู่ท้ายหน้า — ที่ยังไม่เคลียร์ (ยังต้องลง) อยู่บนสุดเสมอ
+  const { pending, cleared, clearedCount } = useMemo(
+    () => splitQueueByCleared(groups),
+    [groups],
+  );
 
   // ── ค้นหาชื่อ → ไฮไลต์อย่างเดียว ไม่กรอง (ทุกคิวยังแสดงครบ) ──
   const [highlightName, setHighlightName] = useState("");
@@ -34,6 +56,66 @@ export function PartyQueue({ guild }: { guild: GuildDetail }) {
       ].sort(),
     [groups],
   );
+  // ── ยืนยัน/ยกเลิกเคลียร์ — บันทึกทันที (ไม่มี draft เหมือนหน้าตารางบอส) ──
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [error, setError] = useState("");
+
+  // PUT /signups แทนที่ทั้งตาราง — ส่งค่าเดิมกลับไปครบ เปลี่ยนแค่ cleared/absent
+  // (ฝั่ง server ถ้าเป็นผู้ชมจะเขียนแค่ cleared/absent ให้อยู่แล้ว)
+  async function saveActivity(
+    item: QueueItem,
+    patch: (act: GuildDetail["activities"][number]) => {
+      cleared: number[];
+      absent: string[];
+    },
+  ) {
+    const act = guild.activities.find((a) => a.id === item.activityId);
+    if (!act || busyKey) return;
+    setBusyKey(item.key);
+    setError("");
+    try {
+      const { cleared: nextCleared, absent: nextAbsent } = patch(act);
+      await setSignups(
+        guild.id,
+        act.id,
+        act.signups.map((sg) => ({
+          partyNo: sg.partyNo,
+          slotNo: sg.slotNo,
+          memberId: sg.memberId,
+        })),
+        act.partyNotes,
+        nextCleared,
+        act.partyTimes,
+        nextAbsent,
+      );
+      onChanged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  function toggleCleared(item: QueueItem) {
+    return saveActivity(item, (act) => ({
+      cleared: act.clearedParties.includes(item.partyNo)
+        ? act.clearedParties.filter((n) => n !== item.partyNo)
+        : [...act.clearedParties, item.partyNo],
+      absent: act.absentSlots,
+    }));
+  }
+
+  // สลับสถานะ "ไม่มา" ของช่องหนึ่ง (เหมือนเมนู ⋯ ในหน้าตารางบอส)
+  function toggleAbsent(item: QueueItem, slotNo: number) {
+    const key = `${item.partyNo}:${slotNo}`;
+    return saveActivity(item, (act) => ({
+      cleared: act.clearedParties,
+      absent: act.absentSlots.includes(key)
+        ? act.absentSlots.filter((k) => k !== key)
+        : [...act.absentSlots, key],
+    }));
+  }
+
   const q = highlightName.trim().toLowerCase();
   const filteredNames = (
     q ? memberNames.filter((n) => n.toLowerCase().includes(q)) : memberNames
@@ -50,6 +132,8 @@ export function PartyQueue({ guild }: { guild: GuildDetail }) {
   return (
     <section className="flex flex-col gap-4">
       <WeekPicker active={activeWeek} onSelect={setSelectedWeek} />
+
+      {error && <div className="panel p-3 text-red">⚠ {error}</div>}
 
       {/* ค้นหาชื่อ → ไฮไลต์ในคิว (ไม่กรอง — ยังเห็นทุกปาร์ตี้เหมือนเดิม) */}
       {memberNames.length > 0 && (
@@ -123,27 +207,108 @@ export function PartyQueue({ guild }: { guild: GuildDetail }) {
           ยังไม่มีปาร์ตี้ในสัปดาห์นี้ — จัดได้ที่เมนู &quot;ตารางบอส&quot;
         </div>
       ) : (
-        groups.map((g) => (
-          <div key={g.day ?? "no-time"} className="flex flex-col gap-2">
-            <h3 className="text-onbg">
-              {g.day === null
-                ? "⏳ ยังไม่กำหนดเวลา"
-                : `📅 ${DAY_FULL[g.day] ?? "?"}`}
-            </h3>
-            <div className="panel flex flex-col p-0">
-              {g.items.map((it, i) => (
-                <QueueRow
-                  key={it.key}
-                  item={it}
-                  first={i === 0}
-                  highlightName={highlightName}
-                />
-              ))}
+        <>
+          {/* ยังไม่เคลียร์ — เรียงตามวัน/เวลา */}
+          {pending.map((g) => (
+            <DaySection
+              key={`todo-${g.day ?? "no-time"}`}
+              group={g}
+              highlightName={highlightName}
+              canContribute={canContribute}
+              busyKey={busyKey}
+              onToggleCleared={toggleCleared}
+              onToggleAbsent={toggleAbsent}
+              guildId={guild.id}
+              onChanged={onChanged}
+            />
+          ))}
+
+          {pending.length === 0 && (
+            <div className="panel p-6 text-center text-ink-soft">
+              🎉 เคลียร์ครบทุกตี้ของสัปดาห์นี้แล้ว
             </div>
-          </div>
-        ))
+          )}
+
+          {/* เคลียร์แล้ว — ยุบไว้ท้ายหน้า (กดเปิดดูได้) */}
+          {clearedCount > 0 && (
+            <details className="flex flex-col gap-2" open>
+              <summary className="text-onbg cursor-pointer" style={{ fontSize: "1.05rem" }}>
+                ✓ เคลียร์แล้ว ({clearedCount} ตี้)
+              </summary>
+              <div className="mt-2 flex flex-col gap-2">
+                {cleared.map((g) => (
+                  <DaySection
+                    key={`done-${g.day ?? "no-time"}`}
+                    group={g}
+                    highlightName={highlightName}
+                    small
+                    canContribute={canContribute}
+                    busyKey={busyKey}
+                    onToggleCleared={toggleCleared}
+                    onToggleAbsent={toggleAbsent}
+                    guildId={guild.id}
+                    onChanged={onChanged}
+                  />
+                ))}
+              </div>
+            </details>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+// หนึ่งวัน = หัวข้อวัน + คิวของวันนั้น
+function DaySection({
+  group,
+  highlightName,
+  small = false,
+  canContribute,
+  busyKey,
+  onToggleCleared,
+  onToggleAbsent,
+  guildId,
+  onChanged,
+}: {
+  group: DayGroup;
+  highlightName: string;
+  small?: boolean;
+  canContribute: boolean;
+  busyKey: string | null;
+  onToggleCleared: (item: QueueItem) => void;
+  onToggleAbsent: (item: QueueItem, slotNo: number) => void;
+  guildId: string;
+  onChanged: () => void;
+}) {
+  const title =
+    group.day === null ? "⏳ ยังไม่กำหนดเวลา" : `📅 ${DAY_FULL[group.day] ?? "?"}`;
+  return (
+    <div className="flex flex-col gap-2">
+      {small ? (
+        <span className="text-onbg" style={{ fontSize: 15 }}>
+          {title}
+        </span>
+      ) : (
+        <h3 className="text-onbg">{title}</h3>
+      )}
+      <div className="panel flex flex-col p-0">
+        {group.items.map((it, i) => (
+          <QueueRow
+            key={it.key}
+            item={it}
+            first={i === 0}
+            highlightName={highlightName}
+            canContribute={canContribute}
+            busy={busyKey === it.key}
+            onToggleCleared={() => onToggleCleared(it)}
+            onToggleAbsent={(slotNo) => onToggleAbsent(it, slotNo)}
+            guildId={guildId}
+            onChanged={onChanged}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -152,10 +317,22 @@ function QueueRow({
   item,
   first,
   highlightName,
+  canContribute,
+  busy,
+  onToggleCleared,
+  onToggleAbsent,
+  guildId,
+  onChanged,
 }: {
   item: QueueItem;
   first: boolean;
   highlightName: string;
+  canContribute: boolean;
+  busy: boolean;
+  onToggleCleared: () => void;
+  onToggleAbsent: (slotNo: number) => void;
+  guildId: string;
+  onChanged: () => void;
 }) {
   const label = item.bosses.length ? item.bosses.join(" + ") : item.title;
   // คิวนี้มีชื่อที่ค้นหาอยู่ไหม — ทำแถบทองซ้ายให้กวาดตาเจอง่าย (ไม่ซ่อนคิวอื่น)
@@ -231,6 +408,18 @@ function QueueRow({
         <span className="badge shrink-0" style={{ background: "var(--paper-3)" }}>
           {item.members.length} คน
         </span>
+
+        {/* ยืนยัน/ยกเลิกเคลียร์ — บันทึกทันที (ผู้ชมก็กดได้) */}
+        {canContribute && (
+          <button
+            className={`btn-pixel shrink-0 ${item.cleared ? "btn-ghost" : "btn-green"}`}
+            style={{ padding: "5px 10px", fontSize: "0.85rem" }}
+            disabled={busy}
+            onClick={onToggleCleared}
+          >
+            {busy ? "..." : item.cleared ? "↺ ยกเลิกเคลียร์" : "✓ ยืนยันเคลียร์"}
+          </button>
+        )}
       </div>
 
       {item.members.length === 0 ? (
@@ -244,34 +433,73 @@ function QueueRow({
         >
           {item.members.map((m, i) => {
             const hl = !!highlightName && m.ign === highlightName;
+            // ปาร์ตี้ที่เคลียร์แล้วแก้ไม่ได้ (โชว์ป้ายไม่มาไว้เฉย ๆ) — เหมือนหน้าตารางบอส
+            const canMark = canContribute && !item.cleared;
+            const nameStyle = {
+              ...(m.absent
+                ? { textDecoration: "line-through" as const, fontWeight: 600 }
+                : {}),
+              ...(hl
+                ? {
+                    background: "var(--gold)",
+                    color: "var(--wood)",
+                    fontWeight: 700,
+                    borderRadius: 6,
+                    padding: "1px 6px",
+                  }
+                : {}),
+            };
+            const text = `${m.absent ? "🚫 " : hl ? "⭐ " : ""}${m.ign}`;
             return (
               <span key={`${m.slotNo}`} className="flex items-center gap-1">
                 {i > 0 && <span className="text-ink-soft">·</span>}
                 {m.slotNo === 1 && <span title="หัวหน้าปาร์ตี้">👑</span>}
-                <span
-                  className={m.absent ? "text-orange" : "text-ink"}
-                  style={{
-                    ...(m.absent
-                      ? { textDecoration: "line-through", fontWeight: 600 }
-                      : {}),
-                    ...(hl
-                      ? {
-                          background: "var(--gold)",
-                          color: "var(--wood)",
-                          fontWeight: 700,
-                          borderRadius: 6,
-                          padding: "1px 6px",
-                        }
-                      : {}),
-                  }}
-                  title={m.absent ? "ไม่มา" : undefined}
-                >
-                  {m.absent ? "🚫 " : hl ? "⭐ " : ""}
-                  {m.ign}
-                </span>
+                {canMark ? (
+                  <button
+                    className={m.absent ? "text-orange" : "text-ink"}
+                    style={{
+                      ...nameStyle,
+                      background: hl ? "var(--gold)" : "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                      font: "inherit",
+                      padding: hl ? "1px 6px" : 0,
+                    }}
+                    disabled={busy}
+                    title={m.absent ? "กดเพื่อกลับเป็น 'มา'" : "กดเพื่อทำเครื่องหมาย 'ไม่มา'"}
+                    onClick={() => onToggleAbsent(m.slotNo)}
+                  >
+                    {text}
+                  </button>
+                ) : (
+                  <span
+                    className={m.absent ? "text-orange" : "text-ink"}
+                    style={nameStyle}
+                    title={m.absent ? "ไม่มา" : undefined}
+                  >
+                    {text}
+                  </span>
+                )}
               </span>
             );
           })}
+        </div>
+      )}
+
+      {/* รูปสถิติใต้ปาร์ตี้ — ชุดเดียวกับหน้าตารางบอส (แคปมาแปะ Ctrl+V ได้) */}
+      {item.collectStats && item.bosses.length > 0 && (
+        <div className="mt-2">
+          <PartyImages
+            guildId={guildId}
+            activityId={item.activityId}
+            partyNo={item.partyNo}
+            partyLabel={item.partyLabel}
+            bosses={item.bosses}
+            images={item.images}
+            canManage={canContribute}
+            onUploaded={onChanged}
+            onDeleted={onChanged}
+          />
         </div>
       )}
     </div>

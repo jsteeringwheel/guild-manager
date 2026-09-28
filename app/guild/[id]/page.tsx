@@ -25,13 +25,13 @@ export default function GuildMenuPage() {
     bg?: string;
   }[] = [
     {
-      href: `/guild/${guild.id}/polls`,
-      title: "โพลนัดหมาย",
-      desc: "ตั้งโพลถามสมาชิกว่าใครสะดวกรอบไหน",
-      count: guild.polls.length,
-      unit: "โพล",
-      accent: "var(--blue)",
-      bg: "/poll-bg.jpg",
+      href: `/guild/${guild.id}/queue`,
+      title: "ตารางบอส (ใหม่)",
+      desc: "รวมปาร์ตี้ทุกบอสมาต่อคิวตามวัน/เวลา",
+      count: queueCount,
+      unit: "คิว",
+      accent: "var(--purple)",
+      bg: "/queue-bg.jpg",
     },
     {
       href: `/guild/${guild.id}/activities`,
@@ -43,13 +43,13 @@ export default function GuildMenuPage() {
       bg: "/boss-bg.jpg",
     },
     {
-      href: `/guild/${guild.id}/queue`,
-      title: "ลำดับปาร์ตี้บอส",
-      desc: "รวมปาร์ตี้ทุกบอสมาต่อคิวตามวัน/เวลา",
-      count: queueCount,
-      unit: "คิว",
-      accent: "var(--purple)",
-      bg: "/maple-bg.jpg",
+      href: `/guild/${guild.id}/polls`,
+      title: "โพลนัดหมาย",
+      desc: "ตั้งโพลถามสมาชิกว่าใครสะดวกรอบไหน",
+      count: guild.polls.length,
+      unit: "โพล",
+      accent: "var(--blue)",
+      bg: "/poll-bg.jpg",
     },
     {
       href: `/guild/${guild.id}/members`,

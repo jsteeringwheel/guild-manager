@@ -5,11 +5,15 @@ import { GuildSubHeader } from "@/components/GuildSubHeader";
 import { PartyQueue } from "@/components/PartyQueue";
 
 export default function QueuePage() {
-  const { guild } = useGuild();
+  const { guild, canContribute, refresh } = useGuild();
   return (
     <>
-      <GuildSubHeader icon="🧭" title="ลำดับปาร์ตี้บอส" />
-      <PartyQueue guild={guild} />
+      <GuildSubHeader icon="🧭" title="ตารางบอส (ใหม่)" />
+      <PartyQueue
+        guild={guild}
+        canContribute={canContribute}
+        onChanged={refresh}
+      />
     </>
   );
 }
