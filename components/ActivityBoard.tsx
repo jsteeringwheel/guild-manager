@@ -13,37 +13,25 @@ import {
   uploadPartyImage,
 } from "@/lib/api";
 import { BOSSES, BOSS_ICON } from "@/lib/game";
+import {
+  DAY_LABELS,
+  DEFAULT_PARTY_TIME,
+  fmtPartyTime,
+  orderedPartyNos,
+} from "@/lib/party";
 import type { GuildDetail, PartyTime, PublicActivity } from "@/lib/serialize";
-import { currentWeekKey } from "@/lib/week";
 import { formatThaiDateTime } from "@/lib/datetime";
 import { BossTags } from "./BossTags";
+import { WeekPicker, useWeekKeys } from "./WeekPicker";
 import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 import { EditActivityModal } from "./EditActivityModal";
 
 type SlotRef = { activityId: string; partyNo: number; slotNo: number };
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
-// ชื่อวันในรอบบอส (เริ่มพฤหัส 00:00 เวลาไทย) — index 0-6 จากต้นสัปดาห์
-const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as const;
-const DEFAULT_PARTY_TIME = { day: 0, start: "20:00" };
 // ค่าตั้งต้นของฟอร์มสร้างตารางบอส — ใช้ทั้งตอนเปิดฟอร์มและตอนรีเซ็ตหลังสร้าง
 const DEFAULT_PARTY_COUNT = 1;
 const DEFAULT_PARTY_SIZE = 10;
-
-// ป้ายเวลาแบบอ่านง่าย เช่น "พฤ 20:00"
-function fmtPartyTime(t: PartyTime): string {
-  return `${DAY_LABELS[t.day] ?? "?"} ${t.start}`;
-}
-
-// คีย์เรียงปาร์ตี้ตามเวลานัด — วันมาก่อน แล้วค่อยเวลาเริ่ม
-// ปาร์ตี้ที่ยังไม่ตั้งเวลา = ท้ายสุดเสมอ
-function timeRank(t: PartyTime | undefined): number {
-  if (!t) return Number.POSITIVE_INFINITY;
-  const [h, m] = t.start.split(":").map(Number);
-  return t.day * 1440 + h * 60 + m;
-}
 
 
 export function ActivityBoard({
@@ -59,22 +47,7 @@ export function ActivityBoard({
   onChanged: () => void;
 }) {
   const [picking, setPicking] = useState<SlotRef | null>(null);
-  const thisKey = currentWeekKey();
-  const prevKey = useMemo(
-    () => new Date(new Date(thisKey).getTime() - WEEK_MS).toISOString(),
-    [thisKey],
-  );
-  const nextKey = useMemo(
-    () => new Date(new Date(thisKey).getTime() + WEEK_MS).toISOString(),
-    [thisKey],
-  );
-  // 3 ปุ่มคงที่: หน้า · นี้ · ก่อน
-  const weekButtons = [
-    { key: nextKey, label: "สัปดาห์หน้า" },
-    { key: thisKey, label: "สัปดาห์นี้" },
-    { key: prevKey, label: "สัปดาห์ก่อน" },
-  ];
-  const weekKeys = [prevKey, thisKey, nextKey];
+  const { prevKey, thisKey, nextKey, weekKeys } = useWeekKeys();
 
   const [selectedWeek, setSelectedWeek] = useState(thisKey);
   // ค้นหา/เลือกชื่อ → ไฮไลต์ในตาราง (มีประโยชน์กับผู้ชมหาตัวเองง่าย)
@@ -186,37 +159,7 @@ export function ActivityBoard({
     <section className="flex flex-col gap-4">
       <h2 className="text-onbg">ตารางบอส &amp; ปาร์ตี้ลงบอส</h2>
 
-      {/* ── ตัวเลือกสัปดาห์ (รอบบอส รีเซ็ตทุกพฤหัส) ── */}
-      <div className="panel p-3">
-        <div className="grid grid-cols-3 gap-2">
-          {weekButtons.map((w) => {
-            const on = w.key === activeWeek;
-            const isThis = w.key === thisKey;
-            return (
-              <button
-                key={w.key}
-                className={`btn-pixel w-full justify-center ${on ? "" : "btn-ghost"}`}
-                style={
-                  on
-                    ? isThis
-                      ? { background: "var(--green)" }
-                      : { background: "var(--purple)", color: "#fff" }
-                    : undefined
-                }
-                onClick={() => requestWeek(w.key)}
-              >
-                {w.label}
-              </button>
-            );
-          })}
-        </div>
-        <p
-          className="mt-2 text-center text-ink-soft"
-          style={{ fontSize: 13 }}
-        >
-          🔄 สลับสัปดาห์อัตโนมัติทุกวันพฤหัส เวลา 00:00 น.
-        </p>
-      </div>
+      <WeekPicker active={activeWeek} onSelect={requestWeek} />
 
       {/* สรุปภาพรวมสัปดาห์ที่เลือก */}
       {weekActivities.length > 0 && (
@@ -716,15 +659,11 @@ function ActivityCard({
   // ── ลำดับการแสดงปาร์ตี้: เรียงตามวันแล้วเวลาที่ตั้งไว้ (ยังไม่ตั้งเวลา = ท้ายสุด) ──
   // เก็บ partyNo จริงไว้เหมือนเดิม (signup/หมายเหตุ/รูป ไม่ขยับ) — เปลี่ยนแค่ลำดับที่วาง
   // และป้ายหัวปาร์ตี้ที่ผู้ใช้เห็น (ดู partyLabel ตอน render)
-  const orderedParties = useMemo(() => {
-    const list = Array.from({ length: activity.partyCount }, (_, i) => i + 1);
-    return list.sort((a, b) => {
-      const ra = timeRank(timeDraft.get(String(a)));
-      const rb = timeRank(timeDraft.get(String(b)));
-      if (ra !== rb) return ra - rb;
-      return a - b; // เวลาเท่ากัน/ไม่มีเวลา → เรียงตามเลขปาร์ตี้จริง
-    });
-  }, [activity.partyCount, timeDraft]);
+  const orderedParties = useMemo(
+    () =>
+      orderedPartyNos(activity.partyCount, (p) => timeDraft.get(String(p))),
+    [activity.partyCount, timeDraft],
+  );
 
   // ทุกปาร์ตี้ในตารางนี้เคลียร์หมดแล้ว → ทำโทนเทามืดทั้งการ์ด
   // อิง baseline (สถานะที่บันทึกแล้ว) ไม่ใช่ draft — กดยืนยันตี้สุดท้ายจะยังไม่เทา ต้องกดบันทึกก่อน

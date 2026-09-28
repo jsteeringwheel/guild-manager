@@ -3,10 +3,17 @@
 import Link from "next/link";
 import { useGuild } from "@/components/GuildShell";
 import { PollBoard } from "@/components/PollBoard";
+import { currentWeekKey } from "@/lib/week";
 
-// หน้าเมนูห้อง — โพลที่เปิดอยู่ (ถ้ามี) + 3 การ์ดใหญ่ พาไปแต่ละส่วน
+// หน้าเมนูห้อง — โพลที่เปิดอยู่ (ถ้ามี) + การ์ดใหญ่ พาไปแต่ละส่วน
 export default function GuildMenuPage() {
   const { guild, canManage, canContribute, refresh } = useGuild();
+
+  // จำนวนคิวลงบอสของสัปดาห์ปัจจุบัน (= ทุกปาร์ตี้ในตารางของสัปดาห์นี้)
+  const thisWeek = currentWeekKey();
+  const queueCount = guild.activities
+    .filter((a) => a.weekStart === thisWeek)
+    .reduce((n, a) => n + a.partyCount, 0);
 
   const cards: {
     href: string;
@@ -36,6 +43,15 @@ export default function GuildMenuPage() {
       bg: "/boss-bg.jpg",
     },
     {
+      href: `/guild/${guild.id}/queue`,
+      title: "ลำดับปาร์ตี้บอส",
+      desc: "รวมปาร์ตี้ทุกบอสมาต่อคิวตามวัน/เวลา",
+      count: queueCount,
+      unit: "คิว",
+      accent: "var(--purple)",
+      bg: "/maple-bg.jpg",
+    },
+    {
       href: `/guild/${guild.id}/members`,
       title: "สมาชิก",
       desc: "รายชื่อสมาชิกในกิลด์ + บอสที่ลง",
@@ -48,7 +64,7 @@ export default function GuildMenuPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* เมนู 3 การ์ด — บนสุด */}
+      {/* เมนูการ์ด — บนสุด */}
       <div
         className="grid gap-4"
         style={{

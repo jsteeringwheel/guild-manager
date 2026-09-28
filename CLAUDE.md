@@ -34,9 +34,10 @@ app/
   layout.tsx                   ฟอนต์ Mitr/Itim + inline theme script + <LoadingOverlay/>
   guild/[id]/
     layout.tsx                 (server) โหลด header สาธารณะ → ครอบด้วย <GuildShell> (อยู่ข้าม navigation ภายใน)
-    page.tsx                   หน้าเมนูห้อง — 3 การ์ด (โพล/ตารางบอส/สมาชิก) + โพลที่เปิดอยู่
+    page.tsx                   หน้าเมนูห้อง — 4 การ์ด (โพล/ตารางบอส/ลำดับปาร์ตี้บอส/สมาชิก) + โพลที่เปิดอยู่
     polls/page.tsx             โพลเต็มรูปแบบ (PollBoard + PollTable ย้อนหลัง)
     activities/page.tsx        ตารางบอส (ActivityBoard)
+    queue/page.tsx             ลำดับปาร์ตี้บอส (PartyQueue) — คิวรวมทุกบอส อ่านอย่างเดียว
     members/page.tsx           สมาชิก (RosterPanel)
     loading.tsx                Suspense fallback ตอนเข้าห้อง
   api/                         route handlers (ดูตาราง endpoint ด้านล่าง)
@@ -47,6 +48,8 @@ components/                     ทุกตัว interactive เป็น clie
   ActivityBoard.tsx           ★ หัวใจ (~2.4k บรรทัด) — ในไฟล์เดียวมี ActivityCard, CreateActivityForm,
                                  PartyTime, PartyNote, PartyImages, WeekSummary
   RosterPanel.tsx             รายชื่อสมาชิก + เพิ่มหลายชื่อ + โหมดแก้ (ชื่อ/บอส/ลำดับ) + เตะ + ประวัติการเตะ
+  PartyQueue.tsx              คิวลงบอสรวมทุกตาราง เรียงตามวัน/เวลา (อ่านอย่างเดียว)
+  WeekPicker.tsx              ตัวเลือกสัปดาห์ 3 ปุ่ม + hook useWeekKeys() — ใช้ทั้งตารางบอสและคิว
   PollBoard.tsx               โพลแบบการ์ด (คอลัมน์ตัวเลือก + ยังไม่โหวต + เลือกหลายชื่อ)
   PollTable.tsx               ตารางรวมทุกโพล (เปิด+ปิด) คลิกแถวดูรายละเอียดย้อนหลัง
   GuildGrid.tsx               การ์ดห้องหน้าแรก + ปุ่มสร้าง + admin จัดลำดับ (◀▶)
@@ -60,6 +63,8 @@ lib/
   prisma.ts    Prisma singleton (กัน hot-reload)
   game.ts      ★ ข้อมูลเกม: BOSSES, BOSS_ICON, EMBLEMS, ROLES, sortBosses(), makeAccessCode(), makeLeaderKey()
                (ไม่มีลิสต์อาชีพแล้ว — UI เลิกใช้ job/level)
+  party.ts     ★ ตรรกะปาร์ตี้ร่วม: DAY_LABELS/DAY_FULL, timeRank(), orderedPartyNos(), buildPartyQueue()
+               — กฎ "เรียงตามวันแล้วเวลา" อยู่ที่นี่ที่เดียว (ActivityBoard + PartyQueue ใช้ร่วม)
   week.ts      สัปดาห์/รอบบอส (เริ่มพฤหัส 00:00 เวลาไทย) — getWeekStart/isCurrentWeek/currentWeekKey/formatWeekLabel
   datetime.ts  formatThaiDateTime() — fix locale+timeZone กัน hydration mismatch
   identity.ts  identity ฝั่ง client — persist isAdmin/leaderKeys/unlocked/codes ใน localStorage (`gm.identity.v2`)
@@ -188,7 +193,7 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - **ไม่มีการเตือนเวลาปาร์ตี้ชนกันแล้ว** (เอาออกโดยตั้งใจ) — จัดคนลงกี่ปาร์ตี้ เวลาไหนก็ได้ ไม่มีกรอบแดง/ConfirmModal ขวาง
 - **picker สมาชิก**: ตัดคนที่อยู่ใน draft ของตารางนี้ + **โชว์เฉพาะคนที่มี boss tag ตรงกับบอสของตาราง** (ตารางที่ไม่เลือกบอส = โชว์ทุกคน)
 - **ลากวาง**: ลากช่อง = สลับ/ย้ายคน (แก้ draft) — ลากสลับลำดับปาร์ตี้เอาออกแล้ว (ลำดับมาจากเวลาอัตโนมัติ)
-- **ลำดับปาร์ตี้มาจากเวลานัด** (`orderedParties` + `timeRank`): เรียงตาม **วัน** ก่อน แล้ว **เวลาเริ่ม** · ปาร์ตี้ที่ยังไม่ตั้งเวลาไปท้ายสุด (เรียงตาม partyNo จริง)
+- **ลำดับปาร์ตี้มาจากเวลานัด** (`orderedPartyNos` + `timeRank` ใน `lib/party.ts`): เรียงตาม **วัน** ก่อน แล้ว **เวลาเริ่ม** · ปาร์ตี้ที่ยังไม่ตั้งเวลาไปท้ายสุด (เรียงตาม partyNo จริง)
   - ป้ายหัวปาร์ตี้ที่ผู้ใช้เห็น (`partyLabel`) = ลำดับที่แสดง 1,2,3 เสมอ · `partyNo` จริงใน DB ไม่ขยับ (signup/หมายเหตุ/เคลียร์/ไม่มา/รูป ผูกกับ partyNo เดิม)
   - ที่ไหนก็ตามที่โชว์เลขปาร์ตี้ให้ผู้ใช้ (หัวปาร์ตี้ · dialog รูปสถิติ · หัวข้อ picker) ต้องใช้ `partyLabel` ไม่ใช่ `partyNo`
 - **ช่อง 1 = หัวหน้าปาร์ตี้, ช่อง 2 = รองหัวหน้า** (แค่การแสดงผล ไม่มีใน DB)
@@ -197,6 +202,14 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - **ค้นหาชื่อ**: เลือกชื่อจากรายการ → กรองเฉพาะตารางที่มีคนนั้น + ไฮไลต์ + กางการ์ดอัตโนมัติ
 - **WeekSummary**: สรุปจำนวนตาราง/ปาร์ตี้ที่เคลียร์/ตารางที่จบ/สมาชิก + progress bar + รายชื่อคนที่ยังไม่ถูกจัดเข้าตาราง
 - **รูปสถิติใต้ปาร์ตี้** (`PartyImages`): หัวข้อ + ไอคอนบอส → คลิกเปิด dialog ดู/แนบ/ลบ (อัปได้ทั้ง file picker และ **Ctrl+V** วางจาก clipboard, ESC ปิดทีละชั้น). overlay (dialog/lightbox/confirm) ต้อง `createPortal` ออก `document.body` เพราะปาร์ตี้ที่เคลียร์แล้วมี `filter:grayscale` ทำให้ `position:fixed` อิง box ตัวเอง. โชว์เฉพาะตารางที่ `collectStats=true`
+
+### PartyQueue (ลำดับปาร์ตี้บอส)
+- รวมทุกปาร์ตี้ของ **ทุกตารางในสัปดาห์นั้น** เป็นคิวเดียว — ผสมบอสข้ามตารางได้ (Will ป.1 20:00 → Will ป.2 20:10 → Azazelle ป.1 20:10 → …)
+- ตรรกะอยู่ที่ `buildPartyQueue()` ใน `lib/party.ts` (pure function เทสต์ได้): เรียง **เวลา → ลำดับตารางที่หัวกิลด์จัดไว้ → เลขปาร์ตี้** แล้วจัดกลุ่มตามวัน (`DAY_FULL` เป็นหัวกลุ่ม) · ปาร์ตี้ที่ยังไม่ตั้งเวลาไปกลุ่ม "⏳ ยังไม่กำหนดเวลา" ท้ายสุด
+- แต่ละคิวกางรายชื่อไว้เลย (ไม่ต้องกด): 👑 = ช่อง 1 (หัวหน้าปาร์ตี้) · คนที่ "ไม่มา" ขีดฆ่า + 🚫 · ปาร์ตี้ที่เคลียร์แล้วเป็นโทนเทา + badge
+- **ค้นหาชื่อ = ไฮไลต์อย่างเดียว ไม่กรอง** (ต่างจากหน้าตารางบอสที่ซ่อนตารางที่ไม่มีชื่อนั้น) — ทุกคิวยังแสดงครบ, ชื่อที่ตรงเป็นพื้นทอง + ⭐, คิวที่มีชื่อนั้นได้แถบทองซ้าย, badge บอกว่าเจอกี่ตี้ · คิวที่เคลียร์แล้วแต่มีชื่อที่ค้นหา จะเทาน้อยลงเพื่อให้ยังเห็นชัด
+- เลขปาร์ตี้ใช้ `partyLabel` เดียวกับหน้าตารางบอส (ลำดับตามเวลาในตารางนั้น) — เลขจึงตรงกันทั้งสองหน้า
+- **อ่านอย่างเดียว** ไม่มีปุ่มแก้/จัดคน (แก้ที่หน้าตารางบอส) และไม่มีหัวข้อชื่อตาราง/สรุปสัปดาห์แบบหน้าตารางบอส
 
 ### RosterPanel (สมาชิก)
 - เพิ่มได้ทีละหลายชื่อ (ช่องละชื่อ) · แสดง 10 คนแรก (`MEMBER_PREVIEW`) + ปุ่ม "ดูทั้งหมด"
