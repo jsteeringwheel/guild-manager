@@ -34,10 +34,10 @@ app/
   layout.tsx                   ฟอนต์ Mitr/Itim + inline theme script + <LoadingOverlay/>
   guild/[id]/
     layout.tsx                 (server) โหลด header สาธารณะ → ครอบด้วย <GuildShell> (อยู่ข้าม navigation ภายใน)
-    page.tsx                   หน้าเมนูห้อง — 4 การ์ด (ตารางบอส (ใหม่)/ตารางบอส/โพล/สมาชิก) + โพลที่เปิดอยู่
+    page.tsx                   หน้าเมนูห้อง — 4 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/โพล/สมาชิก) + โพลที่เปิดอยู่
     polls/page.tsx             โพลเต็มรูปแบบ (PollBoard + PollTable ย้อนหลัง)
     activities/page.tsx        ตารางบอส (ActivityBoard)
-    queue/page.tsx             "ตารางบอส (ใหม่)" (PartyQueue) — คิวรวมทุกบอส
+    queue/page.tsx             "ลำดับคิวปาร์ตี้บอส" (PartyQueue) — คิวรวมทุกบอส
     members/page.tsx           สมาชิก (RosterPanel)
     loading.tsx                Suspense fallback ตอนเข้าห้อง
   api/                         route handlers (ดูตาราง endpoint ด้านล่าง)
@@ -204,7 +204,7 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - **WeekSummary**: สรุปจำนวนตาราง/ปาร์ตี้ที่เคลียร์/ตารางที่จบ/สมาชิก + progress bar + รายชื่อคนที่ยังไม่ถูกจัดเข้าตาราง
 - **รูปสถิติใต้ปาร์ตี้** (`PartyImages`): หัวข้อ + ไอคอนบอส → คลิกเปิด dialog ดู/แนบ/ลบ (อัปได้ทั้ง file picker และ **Ctrl+V** วางจาก clipboard, ESC ปิดทีละชั้น). overlay (dialog/lightbox/confirm) ต้อง `createPortal` ออก `document.body` เพราะปาร์ตี้ที่เคลียร์แล้วมี `filter:grayscale` ทำให้ `position:fixed` อิง box ตัวเอง. โชว์เฉพาะตารางที่ `collectStats=true`
 
-### PartyQueue — เมนู "ตารางบอส (ใหม่)" (route `/queue`)
+### PartyQueue — เมนู "ลำดับคิวปาร์ตี้บอส" (route `/queue`)
 - รวมทุกปาร์ตี้ของ **ทุกตารางในสัปดาห์นั้น** เป็นคิวเดียว — ผสมบอสข้ามตารางได้ (Will ป.1 20:00 → Will ป.2 20:10 → Azazelle ป.1 20:10 → …)
 - ตรรกะอยู่ที่ `buildPartyQueue()` ใน `lib/party.ts` (pure function เทสต์ได้): เรียง **เวลา → ลำดับตารางที่หัวกิลด์จัดไว้ → เลขปาร์ตี้** แล้วจัดกลุ่มตามวัน (`DAY_FULL` เป็นหัวกลุ่ม) · ปาร์ตี้ที่ยังไม่ตั้งเวลาไปกลุ่ม "⏳ ยังไม่กำหนดเวลา" ท้ายสุด
 - **ตี้ที่ยังไม่เคลียร์อยู่บน · ตี้ที่เคลียร์แล้วยุบไว้ท้ายหน้า** (`splitQueueByCleared`) — ส่วนท้ายเป็น `<details open>` "✓ เคลียร์แล้ว (n ตี้)" พับเก็บได้ · ถ้าเคลียร์ครบทั้งสัปดาห์จะขึ้น "🎉 เคลียร์ครบทุกตี้"

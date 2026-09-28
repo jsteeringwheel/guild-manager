@@ -26,7 +26,7 @@ export default function GuildMenuPage() {
   }[] = [
     {
       href: `/guild/${guild.id}/queue`,
-      title: "ตารางบอส (ใหม่)",
+      title: "ลำดับคิวปาร์ตี้บอส",
       desc: "รวมปาร์ตี้ทุกบอสมาต่อคิวตามวัน/เวลา",
       count: queueCount,
       unit: "คิว",

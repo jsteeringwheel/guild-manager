@@ -8,7 +8,7 @@ export default function QueuePage() {
   const { guild, canContribute, refresh } = useGuild();
   return (
     <>
-      <GuildSubHeader icon="🧭" title="ตารางบอส (ใหม่)" />
+      <GuildSubHeader icon="🧭" title="ลำดับคิวปาร์ตี้บอส" />
       <PartyQueue
         guild={guild}
         canContribute={canContribute}

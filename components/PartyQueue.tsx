@@ -16,7 +16,7 @@ import { Mushroom } from "./Mushroom";
 import { PartyImages } from "./PartyImages";
 import { WeekPicker, useWeekKeys } from "./WeekPicker";
 
-// ── หน้า "ตารางบอส (ใหม่)" (route /queue) ────────────────────────
+// ── หน้า "ลำดับคิวปาร์ตี้บอส" (route /queue) ─────────────────────
 // เอาปาร์ตี้ทุกตารางในสัปดาห์มาต่อคิวเดียว เรียงตามวันแล้วเวลา
 // (ตรรกะรวมคิว/เรียง/จัดกลุ่ม อยู่ที่ lib/party.ts) · อ่านอย่างเดียว ไม่มีการแก้ไข
 export function PartyQueue({
@@ -405,7 +405,15 @@ function QueueRow({
           </span>
         )}
 
-        <span className="badge shrink-0" style={{ background: "var(--paper-3)" }}>
+        {/* จำนวนคน — ใช้ --ink เพื่อให้อ่านออกทั้งสองธีม (dark: ตัวอักษรสว่างบนพื้นเข้ม) */}
+        <span
+          className="badge shrink-0"
+          style={{
+            background: "var(--paper-3)",
+            color: "var(--ink)",
+            textShadow: "none",
+          }}
+        >
           {item.members.length} คน
         </span>
 
@@ -453,6 +461,10 @@ function QueueRow({
             return (
               <span key={`${m.slotNo}`} className="flex items-center gap-1">
                 {i > 0 && <span className="text-ink-soft">·</span>}
+                {/* เลขช่องในปาร์ตี้ — เลขเดียวกับหน้าตารางบอส */}
+                <span className="text-ink-soft" style={{ fontSize: 14 }}>
+                  {m.slotNo}.
+                </span>
                 {m.slotNo === 1 && <span title="หัวหน้าปาร์ตี้">👑</span>}
                 {canMark ? (
                   <button
