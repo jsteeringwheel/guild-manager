@@ -76,7 +76,7 @@ lib/
   loading.ts   ตัวนับ fetch ที่กำลังทำงาน (pub/sub) → LoadingOverlay ทั้งจอ
   serialize.ts shape ข้อมูลส่ง client (ตัด leaderKey/accessCode เสมอ, parse JSON field, เรียงบอสด้วย sortBosses)
   storage.ts   Supabase Storage REST (bucket `party-stats`) — ไม่ใช้ @supabase/supabase-js
-  image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() ย่อรูปสถิติให้ ≤4MB ก่อนส่ง (client)
+  image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() บีบอัดรูปสถิติทุกรูปก่อนส่ง (ด้านยาว ≤2400px, JPEG เป้า ~1MB; รูป ≤500KB ส่งเดิม) (client)
   theme.ts     useTheme() สลับ light/dark (มี guard กัน double-fire)
 prisma/
   schema.prisma  Guild / Member / Activity / Signup / PartyImage / Poll / PollOption / PollVote / KickLog
@@ -89,7 +89,7 @@ prisma/
 - **Activity** (ตารางบอส) → `partyCount` × `partySize` = จำนวนช่อง, `boss` (หลายบอส comma-separated), `weekStart` (พฤหัส 00:00 เวลาไทย = รอบบอสที่สังกัด), `partyNotes` (JSON `{partyNo: note}`), `partyTimes` (JSON `{partyNo: {day,start}}` — day 0-6 จากพฤหัส, start "HH:mm"), `clearedParties` (JSON array เลขปาร์ตี้ที่เคลียร์), `absentSlots` (JSON array `"partyNo:slotNo"` ของคนที่ "ไม่มา"), `collectStats` (false = ซ่อนส่วนรูปสถิติ), `sortOrder`, `updatedAt` (โชว์ "แก้ไขล่าสุด")
 - **Signup** → member ↔ ช่อง (`partyNo`,`slotNo`) — unique ที่ช่อง (1 ช่อง = 1 คน)
   - ⚠️ ข้อจำกัดจริงมาจาก API: `PUT /signups` (path ที่ UI ใช้) บังคับ **1 คน/1 ตาราง** (`usedMembers`) และ picker ตัดคนที่อยู่ใน draft ออกอยู่แล้ว
-- **PartyImage** → รูปสถิติใต้ปาร์ตี้ (`activityId`,`partyNo`,`boss`,`path`,`url`) — ไฟล์จริงอยู่ Supabase Storage, ≤4 รูป/บอส/ปาร์ตี้ (`MAX_PER_BOSS` ฝั่ง API = `MAX_IMG_PER_BOSS` ฝั่ง UI, ไฟล์ ≤4MB — `MAX_BYTES` ฝั่ง API = `UPLOAD_MAX_BYTES` ใน `lib/image.ts` เพราะ Vercel ตัด body เกิน 4.5MB เป็น 413 · client ย่อรูปใหญ่เป็น JPEG ให้อัตโนมัติ). **DELETE ลบแค่ระเบียน DB — ไฟล์จริงคงไว้**
+- **PartyImage** → รูปสถิติใต้ปาร์ตี้ (`activityId`,`partyNo`,`boss`,`path`,`url`) — ไฟล์จริงอยู่ Supabase Storage, ≤4 รูป/บอส/ปาร์ตี้ (`MAX_PER_BOSS` ฝั่ง API = `MAX_IMG_PER_BOSS` ฝั่ง UI, ไฟล์ ≤4MB — `MAX_BYTES` ฝั่ง API = `UPLOAD_MAX_BYTES` ใน `lib/image.ts` เพราะ Vercel ตัด body เกิน 4.5MB เป็น 413 · client บีบอัดทุกรูปเป็น JPEG ~1MB ก่อนส่งอัตโนมัติ). **DELETE ลบแค่ระเบียน DB — ไฟล์จริงคงไว้**
 - **Poll / PollOption / PollVote** → โพลนัดหมาย: หัวกิลด์ตั้งคำถาม + ตัวเลือกเอง (2–10 ตัว), unique `(pollId, memberId)` = หนึ่งสมาชิกอยู่ได้ตัวเลือกเดียว (ย้ายด้วย upsert), `closed`/`closedAt` = ปิดรับโหวตแต่ยังดูได้
 - **KickLog** → ประวัติการเตะ: snapshot `ign`/`job` + `reason` (บังคับ) — เห็นเฉพาะหัวกิลด์/admin, ไม่อยู่ใน `GuildDetail`
 - **DB = Supabase Postgres** — `provider = "postgresql"` + `directUrl` (DIRECT_URL session pooler สำหรับ migration, DATABASE_URL transaction pooler `?pgbouncer=true` สำหรับ runtime)
