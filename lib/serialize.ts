@@ -48,7 +48,7 @@ export type PublicActivity = {
   weekStart: string; // ISO ของวันพฤหัสเริ่มสัปดาห์ (รอบบอส)
   updatedAt: string; // ISO เวลาแก้ไขล่าสุด
   partyNotes: Record<string, string>; // { "1": "หมายเหตุปาร์ตี้ 1", ... }
-  partyTimes: Record<string, PartyTime>; // { "1": { day, start, dur }, ... }
+  partyTimes: Record<string, PartyTime>; // { "1": { day, start }, ... }
   clearedParties: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว เช่น [1, 3]
   absentSlots: string[]; // ช่องที่คนไม่มา key "partyNo:slotNo" เช่น ["1:3"]
   signups: {

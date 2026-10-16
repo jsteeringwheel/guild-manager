@@ -167,7 +167,7 @@ yarn db:reset       # ล้าง + push + seed ใหม่
   - token สี: `--ink/--ink-soft/--paper/--paper-2/--paper-3/--wood/--wood-soft/--orange/--blue/--green/--gold/--red/--purple/--teal`
 - **ธีม light/dark**: ตั้งที่ `<html data-theme>` โดย inline script ใน `layout.tsx` (กันจอกระพริบ)
   - ค่าสี light อยู่ใน `:root`, dark override ใน `:root[data-theme="dark"]` — ทุกสีอ้าง CSS var จึงสลับทั้งหน้าอัตโนมัติ
-  - พื้นหลัง: ทั้ง light/dark ใช้ `public/bg.png` ต่างกันที่ scrim (light สว่าง / dark เข้ม) · การ์ดเมนูใช้ `poll-bg.jpg`/`boss-bg.jpg`/`members-bg.jpg`
+  - พื้นหลัง: ทั้ง light/dark ใช้ `public/bg.png` ต่างกันที่ scrim (light สว่าง / dark เข้ม) · การ์ดเมนูใช้ `queue-bg.jpg`/`boss-bg.jpg`/`poll-bg.jpg`/`members-bg.jpg`
   - ⚠️ แก้ background ใน globals.css แล้ว Turbopack อาจ cache CSS เก่า — ถ้าไม่อัปเดตให้ `rm -rf .next` แล้ว restart
 - **Mobile**: TopBar/controls wrap, sticky header ห้องย่อขนาดให้แถวเดียวพอดี, ปาร์ตี้ grid ใช้ `minmax(min(100%,220px),1fr)` กันล้น
 - **Loading**: ทุก fetch ผ่าน `lib/api.ts` ถูกนับอัตโนมัติ → `LoadingOverlay` ขึ้นเอง (ไม่ต้องทำ spinner รายจุด)
