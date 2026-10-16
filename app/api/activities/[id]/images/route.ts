@@ -1,13 +1,22 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
-import { storageReady, uploadPartyImage } from "@/lib/storage";
+import { deletePartyImages, storageReady, uploadPartyImage } from "@/lib/storage";
 import { PARTY_CONFLICT_MESSAGE } from "@/lib/party";
 
 const MAX_PER_BOSS = 4; // แนบได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้
 // 4MB — Vercel ตัด body เกิน 4.5MB ทิ้งก่อนถึงโค้ด · sync กับ UPLOAD_MAX_BYTES ใน lib/image.ts
 // (client ย่อรูปให้ต่ำกว่านี้ก่อนส่งอยู่แล้ว)
 const MAX_BYTES = 4 * 1024 * 1024;
+
+class OverLimitError extends Error {}
+
+function overLimit() {
+  return NextResponse.json(
+    { error: `แนบได้ไม่เกิน ${MAX_PER_BOSS} รูปต่อบอส — ${PARTY_CONFLICT_MESSAGE}` },
+    { status: 409 },
+  );
+}
 
 // POST /api/activities/[id]/images — แนบรูปสถิติใต้ปาร์ตี้ (contribute — ทุกคนในห้อง)
 // multipart/form-data: file, partyNo, boss
@@ -73,13 +82,9 @@ export async function POST(
   const count = await prisma.partyImage.count({
     where: { activityId: id, partyNo, boss },
   });
-  if (count >= MAX_PER_BOSS) {
-    // UI ซ่อนปุ่มแนบเมื่อครบแล้ว → มาถึงตรงนี้ได้แปลว่ามีคนอื่นแนบไปก่อน (หน้าเราไม่อัปเดต)
-    return NextResponse.json(
-      { error: `แนบได้ไม่เกิน ${MAX_PER_BOSS} รูปต่อบอส — ${PARTY_CONFLICT_MESSAGE}` },
-      { status: 409 },
-    );
-  }
+  // เช็คเร็วก่อนอัป (กันอัปไฟล์ทิ้งเปล่า ๆ) — ตัวจริงที่กันชนอยู่ใน transaction ข้างล่าง
+  // UI ซ่อนปุ่มแนบเมื่อครบแล้ว → มาถึงตรงนี้ได้แปลว่ามีคนอื่นแนบไปก่อน (หน้าเราไม่อัปเดต)
+  if (count >= MAX_PER_BOSS) return overLimit();
 
   const buf = Buffer.from(await file.arrayBuffer());
   const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
@@ -95,9 +100,27 @@ export async function POST(
     );
   }
 
-  const image = await prisma.partyImage.create({
-    data: { activityId: id, partyNo, boss, path: uploaded.path, url: uploaded.url },
-  });
+  // นับ + บันทึกแบบ atomic: ล็อกแถว Activity (FOR UPDATE) ให้คนที่แนบพร้อมกันเข้าคิวทีละคน
+  // ไม่งั้นสองคนที่เห็น 3 รูปพร้อมกันจะผ่านทั้งคู่ → ได้ 5 รูป
+  // (FOR UPDATE ไม่แตะ updatedAt จึงไม่ทำให้ draft ของตารางนี้ชน 409)
+  let image;
+  try {
+    image = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Activity" WHERE id = ${id} FOR UPDATE`;
+      const n = await tx.partyImage.count({
+        where: { activityId: id, partyNo, boss },
+      });
+      if (n >= MAX_PER_BOSS) throw new OverLimitError();
+      return tx.partyImage.create({
+        data: { activityId: id, partyNo, boss, path: uploaded.path, url: uploaded.url },
+      });
+    });
+  } catch (e) {
+    // ไฟล์อัปไปแล้วแต่ไม่ได้บันทึก → ลบทิ้งกันไฟล์กำพร้าใน bucket
+    await deletePartyImages([uploaded.path]);
+    if (e instanceof OverLimitError) return overLimit();
+    throw e;
+  }
 
   return NextResponse.json(
     { image: { id: image.id, partyNo, boss, url: image.url } },
