@@ -300,6 +300,8 @@ export async function deleteActivity(guildId: string, activityId: string) {
 }
 
 // บันทึกการจัดสมาชิก + หมายเหตุปาร์ตี้ ทั้งกิจกรรมทีเดียว (จาก draft)
+// baseUpdatedAt = activity.updatedAt ที่ใช้เป็นฐานของการแก้ — ถ้ามีคนบันทึกก่อนจะได้ 409
+// (PARTY_CONFLICT_MESSAGE) · สำเร็จแล้วคืน updatedAt ใหม่ไว้ใช้เป็นฐานครั้งถัดไป
 export async function setSignups(
   guildId: string,
   activityId: string,
@@ -308,13 +310,17 @@ export async function setSignups(
   cleared: number[],
   times: Record<string, { day: number; start: string }>,
   absent: string[],
+  baseUpdatedAt: string,
 ) {
   const res = await apiFetch(`/api/activities/${activityId}/signups`, {
     method: "PUT",
     headers: manageHeaders(guildId),
-    body: JSON.stringify({ slots, notes, cleared, times, absent }),
+    body: JSON.stringify({ slots, notes, cleared, times, absent, baseUpdatedAt }),
   });
-  return parseContribute<{ ok: boolean; count: number }>(res, guildId);
+  return parseContribute<{ ok: boolean; count: number; updatedAt: string }>(
+    res,
+    guildId,
+  );
 }
 
 // แนบรูปสถิติใต้ปาร์ตี้ (multipart) — เลือกบอสที่ tag

@@ -80,7 +80,7 @@ export function PartyImages({
   );
 
   // วางรูปจาก clipboard (Ctrl+V) ตอนเปิด dialog สถิติ → อัปโหลดเข้าบอสนั้นทันที
-  // (เพดานจำนวนรูปให้ backend คุม ถ้าเกินจะโชว์ error ที่ catch ของ handleFile)
+  // (ครบเพดานแล้วไม่ส่ง — backend ตอบเกินเพดานได้เฉพาะตอนมีคนอื่นแนบก่อน = ข้อมูลเปลี่ยน)
   useEffect(() => {
     if (!openBoss || !canManage) return;
     const boss = openBoss;
@@ -93,11 +93,15 @@ export function PartyImages({
       const file = imgItem?.getAsFile();
       if (!file) return;
       e.preventDefault();
+      if (images.filter((im) => im.boss === boss).length >= MAX_IMG_PER_BOSS) {
+        setErr(`แนบได้ไม่เกิน ${MAX_IMG_PER_BOSS} รูปต่อบอส`);
+        return;
+      }
       handleFile(boss, file);
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [openBoss, canManage, handleFile]);
+  }, [openBoss, canManage, handleFile, images]);
 
   if (bosses.length === 0) return null; // ไม่มีบอสให้ tag
 

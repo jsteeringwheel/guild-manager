@@ -117,7 +117,7 @@ prisma/
 | PATCH/DELETE | `/api/polls/[id]` | manage (แก้คำถาม / ปิด-เปิดรับโหวต / ลบ) |
 | POST | `/api/polls/[id]/vote` | **contribute** — `{memberId|memberIds, optionId}` · `optionId:"none"` = ถอนชื่อ |
 | PATCH/DELETE | `/api/activities/[id]` | manage — แก้/ลบตารางบอส (PATCH ลด party/slot ลบ signup ที่ตกขอบ) |
-| PUT | `/api/activities/[id]/signups` | **contribute** — บันทึก draft ทั้งการ์ด; **ผู้ชมแก้ได้แค่ `clearedParties` + `absentSlots`** |
+| PUT | `/api/activities/[id]/signups` | **contribute** — บันทึก draft ทั้งการ์ด; **ผู้ชมแก้ได้แค่ `clearedParties` + `absentSlots`** · ส่ง `baseUpdatedAt` → ถ้ามีคนบันทึกก่อนได้ **409** (`PARTY_CONFLICT_MESSAGE`) ไม่เขียนทับ |
 | POST | `/api/activities/[id]/images` · DELETE `/[imageId]` | **contribute** (หัวกิลด์/admin/ผู้ชมที่มีรหัสห้อง) |
 | POST | `/api/admin/verify` | ตรวจ username + รหัสมาสเตอร์ |
 
@@ -188,6 +188,9 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 ### ActivityBoard (ตารางบอส)
 - **draft ทั้งการ์ด**: ช่อง/หมายเหตุ/เวลานัด/เคลียร์/ไม่มา แก้ในเครื่องก่อน แล้วกด "บันทึก" ทีเดียว → `PUT /signups`
   - บันทึกแล้ว **ไม่ refetch ทั้งกิลด์** (ตั้ง baseline เอง — DB อยู่ไกล ช้า) และอัปเดต "แก้ไขล่าสุด" ฝั่ง client ทันที
+  - **กันบันทึกชนกัน (optimistic lock)**: ส่ง `baseVersion` (= `activity.updatedAt` ที่การ์ดรู้ล่าสุด) ไปกับ `PUT /signups` → server ทำ `updateMany where updatedAt = base` ใน transaction ก่อนแทนที่ signup · ไม่ตรง = 409 "ข้อมูลปาร์ตี้มีการเปลี่ยนแปลงให้รีเฟรชแล้วดูอีกที" (ข้อความอยู่ที่ `PARTY_CONFLICT_MESSAGE` ใน `lib/party.ts`) · บันทึกสำเร็จได้ `updatedAt` ใหม่กลับมาเป็นฐานครั้งถัดไป
+    - ใช้กับ PartyQueue ด้วย (ส่ง `act.updatedAt`) · รูปสถิติ: ลบรูปที่ถูกลบไปแล้ว / แนบเกินเพดานเพราะคนอื่นแนบก่อน = 409 ข้อความเดียวกัน
+    - ⚠️ อะไรก็ตามที่แตะแถว Activity จะเลื่อน `updatedAt` (แก้ตาราง, จัดลำดับตาราง) → draft ที่ค้างของคนอื่นจะได้ 409 ด้วย
   - การ์ดยึด server เป็นหลัก **เฉพาะเมื่อ prop เปลี่ยน** (เทียบ signature) จึงไม่ทับงานที่กำลังแก้
   - การ์ดที่มี draft ค้างรายงาน `dirty` ขึ้น board → เปลี่ยนสัปดาห์ต้องยืนยันก่อน + งด auto-refresh
 - **auto-refresh ทุก 60 วิ** ขณะค้างหน้าตาราง (งดถ้ามี draft ค้างหรือ `document.hidden`) + ปุ่ม 🔄 ใน sticky header ของ GuildShell

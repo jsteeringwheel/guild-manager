@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
 import { storageReady, uploadPartyImage } from "@/lib/storage";
+import { PARTY_CONFLICT_MESSAGE } from "@/lib/party";
 
 const MAX_PER_BOSS = 4; // แนบได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้
 // 4MB — Vercel ตัด body เกิน 4.5MB ทิ้งก่อนถึงโค้ด · sync กับ UPLOAD_MAX_BYTES ใน lib/image.ts
@@ -73,9 +74,10 @@ export async function POST(
     where: { activityId: id, partyNo, boss },
   });
   if (count >= MAX_PER_BOSS) {
+    // UI ซ่อนปุ่มแนบเมื่อครบแล้ว → มาถึงตรงนี้ได้แปลว่ามีคนอื่นแนบไปก่อน (หน้าเราไม่อัปเดต)
     return NextResponse.json(
-      { error: `แนบได้ไม่เกิน ${MAX_PER_BOSS} รูปต่อบอส` },
-      { status: 400 },
+      { error: `แนบได้ไม่เกิน ${MAX_PER_BOSS} รูปต่อบอส — ${PARTY_CONFLICT_MESSAGE}` },
+      { status: 409 },
     );
   }
 

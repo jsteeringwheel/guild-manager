@@ -1,10 +1,21 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
+import { PARTY_CONFLICT_MESSAGE } from "@/lib/party";
+
+class ConflictError extends Error {}
+
+function conflict() {
+  return NextResponse.json({ error: PARTY_CONFLICT_MESSAGE }, { status: 409 });
+}
 
 // PUT /api/activities/[id]/signups
 // แทนที่การจัดสมาชิกทั้งหมดของกิจกรรมในครั้งเดียว (กดบันทึกจาก draft)
-// body: { slots: { partyNo, slotNo, memberId }[] }  (หัวกิลด์/admin, สัปดาห์ปัจจุบัน)
+// body: { slots, notes, times, cleared, absent, baseUpdatedAt }
+// optimistic lock: baseUpdatedAt = activity.updatedAt ที่ client โหลดมา
+// ถ้าบน server เปลี่ยนไปแล้ว (มีคนอื่นบันทึกก่อน) → 409 ไม่เขียนทับ
+// ตอบกลับ updatedAt ใหม่ ให้ client ใช้เป็น base ของการบันทึกครั้งถัดไป
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -36,6 +47,7 @@ export async function PUT(
     times?: Record<string, { day?: unknown; start?: unknown }>;
     cleared?: number[]; // เลขปาร์ตี้ที่เคลียร์แล้ว
     absent?: string[]; // ช่องที่คนไม่มา key "partyNo:slotNo"
+    baseUpdatedAt?: string; // ISO — ไม่ส่งมา (client เก่า) = ข้ามการตรวจชน
   };
   try {
     body = await request.json();
@@ -128,23 +140,53 @@ export async function PUT(
   }
   const absentSlots = absentSet.size ? JSON.stringify([...absentSet]) : null;
 
-  // ผู้ชม: แก้ได้แค่สถานะ "เคลียร์แล้ว" + "ไม่มา" — ไม่แตะ slot/หมายเหตุ/เวลา (กันเขียนทับงานหัวกิลด์)
-  if (auth.role === "viewer") {
-    await prisma.activity.update({
-      where: { id },
-      data: { clearedParties, absentSlots },
+  const base = body.baseUpdatedAt ? new Date(body.baseUpdatedAt) : null;
+  if (base && Number.isNaN(base.getTime())) {
+    return NextResponse.json({ error: "baseUpdatedAt ไม่ถูกต้อง" }, { status: 400 });
+  }
+  // updateMany + where updatedAt = compare-and-set แบบ atomic (row lock ทำให้คนที่สองรอแล้วเจอ 0 แถว)
+  const where = base ? { id, updatedAt: base } : { id };
+  const updatedAt = new Date();
+
+  try {
+    // ผู้ชม: แก้ได้แค่สถานะ "เคลียร์แล้ว" + "ไม่มา" — ไม่แตะ slot/หมายเหตุ/เวลา (กันเขียนทับงานหัวกิลด์)
+    if (auth.role === "viewer") {
+      const r = await prisma.activity.updateMany({
+        where,
+        data: { clearedParties, absentSlots, updatedAt },
+      });
+      if (r.count === 0) return conflict();
+      return NextResponse.json({
+        ok: true,
+        count: 0,
+        viewer: true,
+        updatedAt: updatedAt.toISOString(),
+      });
+    }
+
+    // อัปเดตแถว activity ก่อน (ได้ row lock) แล้วค่อยแทนที่ signup
+    // — กันสองคนบันทึกพร้อมกันแล้ว deleteMany/createMany สลับกันจนชน unique ของช่อง
+    await prisma.$transaction(async (tx) => {
+      const r = await tx.activity.updateMany({
+        where,
+        data: { partyNotes, partyTimes, clearedParties, absentSlots, updatedAt },
+      });
+      if (r.count === 0) throw new ConflictError();
+      await tx.signup.deleteMany({ where: { activityId: id } });
+      if (data.length) await tx.signup.createMany({ data });
     });
-    return NextResponse.json({ ok: true, count: 0, viewer: true });
+  } catch (e) {
+    if (e instanceof ConflictError) return conflict();
+    // P2002 = ช่องซ้ำ (ชนกับการบันทึกพร้อมกัน) → ถือเป็นข้อมูลเปลี่ยนเช่นกัน
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return conflict();
+    }
+    throw e;
   }
 
-  await prisma.$transaction([
-    prisma.signup.deleteMany({ where: { activityId: id } }),
-    ...(data.length ? [prisma.signup.createMany({ data })] : []),
-    prisma.activity.update({
-      where: { id },
-      data: { partyNotes, partyTimes, clearedParties, absentSlots },
-    }),
-  ]);
-
-  return NextResponse.json({ ok: true, count: data.length });
+  return NextResponse.json({
+    ok: true,
+    count: data.length,
+    updatedAt: updatedAt.toISOString(),
+  });
 }

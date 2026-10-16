@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
+import { PARTY_CONFLICT_MESSAGE } from "@/lib/party";
 
 // DELETE /api/activities/[id]/images/[imageId] — เอารูปออกจากการแสดง (contribute — ทุกคนในห้อง)
 // ลบแค่ระเบียนใน DB — ไฟล์จริงใน storage คงไว้ (ไม่ลบ)
@@ -18,7 +19,11 @@ export async function DELETE(
       activity: { select: { guildId: true } },
     },
   });
-  if (!img || img.activityId !== id) {
+  if (!img) {
+    // รูปถูกลบไปแล้ว (มีคนอื่นลบก่อน — หน้าเรายังโชว์รูปเก่าอยู่)
+    return NextResponse.json({ error: PARTY_CONFLICT_MESSAGE }, { status: 409 });
+  }
+  if (img.activityId !== id) {
     return NextResponse.json({ error: "ไม่พบรูป" }, { status: 404 });
   }
 
@@ -27,7 +32,11 @@ export async function DELETE(
     return NextResponse.json({ error: auth.reason }, { status: 403 });
   }
 
-  await prisma.partyImage.delete({ where: { id: imageId } });
+  // deleteMany ไม่ throw ถ้ามีคนลบตัดหน้าไประหว่างตรวจสิทธิ์ (delete จะโยน P2025 → 500)
+  const r = await prisma.partyImage.deleteMany({ where: { id: imageId } });
+  if (r.count === 0) {
+    return NextResponse.json({ error: PARTY_CONFLICT_MESSAGE }, { status: 409 });
+  }
 
   return NextResponse.json({ ok: true });
 }

@@ -436,10 +436,13 @@ function ActivityCard({
 
   // เวลาแก้ไขล่าสุด — โชว์เวลา local ทันทีหลังบันทึก (ไม่ต้องรอ refetch)
   const [editedAt, setEditedAt] = useState(activity.updatedAt);
+  // ฐานของ optimistic lock — updatedAt ล่าสุดที่รู้ว่าตรงกับ server (ส่งไปกับ PUT /signups)
+  const [baseVersion, setBaseVersion] = useState(activity.updatedAt);
   const [prevUpdatedAt, setPrevUpdatedAt] = useState(activity.updatedAt);
   if (activity.updatedAt !== prevUpdatedAt) {
     setPrevUpdatedAt(activity.updatedAt);
     setEditedAt(activity.updatedAt);
+    setBaseVersion(activity.updatedAt);
   }
 
   // รูปสถิติแนบใต้ปาร์ตี้ — เก็บ local อัปเดตทันทีหลัง upload/delete (ไม่ refetch)
@@ -553,7 +556,7 @@ function ActivityCard({
       });
       const notesObj = Object.fromEntries(noteDraft);
       const timesObj = Object.fromEntries(timeDraft);
-      await setSignups(
+      const res = await setSignups(
         guild.id,
         activity.id,
         slots,
@@ -561,6 +564,7 @@ function ActivityCard({
         [...clearedDraft],
         timesObj,
         [...absentDraft],
+        baseVersion,
       );
       // บันทึกแล้ว = baseline ใหม่ — ไม่ refetch ทั้งกิลด์ (ช้าเพราะ DB อยู่ไกล)
       setBaseline(new Map(draft));
@@ -568,7 +572,8 @@ function ActivityCard({
       setClearedBaseline(new Set(clearedDraft));
       setAbsentBaseline(new Set(absentDraft));
       setTimeBaseline(new Map(timeDraft));
-      setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที
+      setEditedAt(res.updatedAt); // อัปเดตเวลาแก้ไขล่าสุดทันที
+      setBaseVersion(res.updatedAt); // ฐานใหม่ของการบันทึกครั้งถัดไป
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "บันทึกไม่สำเร็จ");
     } finally {
@@ -1269,7 +1274,7 @@ function ActivityCard({
           onClose={() => setEditOpen(false)}
           onSaved={() => {
             setEditedAt(new Date().toISOString()); // อัปเดตเวลาแก้ไขล่าสุดทันที (ไม่รอ refetch)
-            onChanged();
+            onChanged(); // refetch → activity.updatedAt ใหม่ไหลเข้า baseVersion เอง
           }}
         />
       )}

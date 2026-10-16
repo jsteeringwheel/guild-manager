@@ -87,6 +87,7 @@ export function PartyQueue({
         nextCleared,
         act.partyTimes,
         nextAbsent,
+        act.updatedAt, // ข้อมูลเปลี่ยนไปหลังโหลดหน้า → 409 แทนการเขียนทับของคนอื่น
       );
       onChanged();
     } catch (e) {

@@ -4,6 +4,10 @@
 
 import type { PartyTime, PublicActivity } from "./serialize";
 
+/** ข้อความเมื่อบันทึกชนกับคนอื่น (ข้อมูลบน server เปลี่ยนไปหลังเราโหลดมา) — ใช้ทั้ง API และ UI */
+export const PARTY_CONFLICT_MESSAGE =
+  "ข้อมูลปาร์ตี้มีการเปลี่ยนแปลงให้รีเฟรชแล้วดูอีกที";
+
 /** ชื่อวันย่อในรอบบอส (สัปดาห์เริ่มพฤหัส 00:00 เวลาไทย) — index 0-6 จากต้นสัปดาห์ */
 export const DAY_LABELS = ["พฤ", "ศ", "ส", "อา", "จ", "อ", "พ"] as const;
 
