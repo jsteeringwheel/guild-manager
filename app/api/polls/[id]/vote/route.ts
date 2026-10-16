@@ -30,7 +30,7 @@ export async function POST(
   }
 
   if (poll.closed) {
-    return NextResponse.json({ error: "โพลปิดรับโหวตแล้ว" }, { status: 403 });
+    return NextResponse.json({ error: "โพลปิดรับโหวตแล้ว" }, { status: 409 });
   }
 
   let body: { memberId?: string; memberIds?: string[]; optionId?: string };

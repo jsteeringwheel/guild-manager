@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
 
-// DELETE /api/activities/[id]/images/[imageId] — เอารูปออกจากการแสดง (หัวกิลด์/admin)
+// DELETE /api/activities/[id]/images/[imageId] — เอารูปออกจากการแสดง (contribute — ทุกคนในห้อง)
 // ลบแค่ระเบียนใน DB — ไฟล์จริงใน storage คงไว้ (ไม่ลบ)
 export async function DELETE(
   request: Request,

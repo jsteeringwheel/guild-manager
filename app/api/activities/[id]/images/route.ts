@@ -4,9 +4,11 @@ import { authorizeContribute } from "@/lib/auth";
 import { storageReady, uploadPartyImage } from "@/lib/storage";
 
 const MAX_PER_BOSS = 4; // แนบได้ไม่เกิน 4 รูปต่อบอส/ปาร์ตี้
-const MAX_BYTES = 6 * 1024 * 1024; // 6MB
+// 4MB — Vercel ตัด body เกิน 4.5MB ทิ้งก่อนถึงโค้ด · sync กับ UPLOAD_MAX_BYTES ใน lib/image.ts
+// (client ย่อรูปให้ต่ำกว่านี้ก่อนส่งอยู่แล้ว)
+const MAX_BYTES = 4 * 1024 * 1024;
 
-// POST /api/activities/[id]/images — แนบรูปสถิติใต้ปาร์ตี้ (หัวกิลด์/admin)
+// POST /api/activities/[id]/images — แนบรูปสถิติใต้ปาร์ตี้ (contribute — ทุกคนในห้อง)
 // multipart/form-data: file, partyNo, boss
 export async function POST(
   request: Request,
@@ -64,7 +66,7 @@ export async function POST(
     return NextResponse.json({ error: "ต้องเป็นไฟล์รูปภาพ" }, { status: 400 });
   }
   if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "รูปใหญ่เกิน 6MB" }, { status: 400 });
+    return NextResponse.json({ error: "รูปใหญ่เกิน 4MB" }, { status: 400 });
   }
 
   const count = await prisma.partyImage.count({

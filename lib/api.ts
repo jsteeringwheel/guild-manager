@@ -1,6 +1,6 @@
 "use client";
 
-import { readAccessCode, readIdentity } from "./identity";
+import { lockGuild, readAccessCode, readIdentity } from "./identity";
 import { beginLoading, endLoading } from "./loading";
 import type { GuildCard, GuildDetail, PublicKickLog } from "./serialize";
 
@@ -40,9 +40,24 @@ function manageHeaders(guildId?: string): HeadersInit {
 async function parse<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // 413 มาจาก Vercel (body เกิน 4.5MB) ไม่ใช่ JSON ของเรา — แปลให้อ่านรู้เรื่อง
+    if (res.status === 413) throw new Error("ไฟล์ใหญ่เกินไป (เกิน 4.5MB)");
     throw new Error((data as { error?: string }).error || `ผิดพลาด (${res.status})`);
   }
   return data as T;
+}
+
+// parse สำหรับ endpoint "contribute" ที่ผู้ชมเขียนได้ (signups/รูปสถิติ/โหวต)
+// ถ้าโดน 403 ทั้งที่เป็นผู้ชมล้วน (ไม่มี leaderKey/admin) = รหัสห้องที่จำไว้ใช้ไม่ได้แล้ว
+// (เช่น หัวกิลด์เปลี่ยนรหัสห้อง) → ล้างรหัสเก่า + ล็อกห้อง ให้ GuildShell พากลับไปกรอกใหม่
+async function parseContribute<T>(res: Response, guildId: string): Promise<T> {
+  if (res.status === 403) {
+    const id = readIdentity();
+    if (!id.isAdmin && !id.leaderKeys[guildId] && readAccessCode(guildId)) {
+      lockGuild(guildId, "รหัสผ่านห้องเปลี่ยนแล้ว กรุณากรอกรหัสใหม่");
+    }
+  }
+  return parse<T>(res);
 }
 
 export async function fetchGuilds(): Promise<GuildCard[]> {
@@ -299,7 +314,7 @@ export async function setSignups(
     headers: manageHeaders(guildId),
     body: JSON.stringify({ slots, notes, cleared, times, absent }),
   });
-  return parse<{ ok: boolean; count: number }>(res);
+  return parseContribute<{ ok: boolean; count: number }>(res, guildId);
 }
 
 // แนบรูปสถิติใต้ปาร์ตี้ (multipart) — เลือกบอสที่ tag
@@ -322,9 +337,9 @@ export async function uploadPartyImage(
     headers,
     body: form,
   });
-  return parse<{ image: { id: string; partyNo: number; boss: string; url: string } }>(
-    res,
-  );
+  return parseContribute<{
+    image: { id: string; partyNo: number; boss: string; url: string };
+  }>(res, guildId);
 }
 
 // ลบรูปสถิติ
@@ -337,7 +352,7 @@ export async function deletePartyImage(
     `/api/activities/${activityId}/images/${imageId}`,
     { method: "DELETE", headers: manageHeaders(guildId) },
   );
-  return parse<{ ok: boolean }>(res);
+  return parseContribute<{ ok: boolean }>(res, guildId);
 }
 
 // ── โพลโหวต ────────────────────────────────────────────────
@@ -391,7 +406,7 @@ export async function votePoll(
     headers: manageHeaders(guildId),
     body: JSON.stringify({ memberId, optionId }),
   });
-  return parse<{ ok: boolean }>(res);
+  return parseContribute<{ ok: boolean }>(res, guildId);
 }
 
 // เลือกหลายชื่อลงตัวเลือกเดียวกันทีเดียว (กดยืนยันโหวตครั้งเดียว)
@@ -406,5 +421,5 @@ export async function votePollMany(
     headers: manageHeaders(guildId),
     body: JSON.stringify({ memberIds, optionId }),
   });
-  return parse<{ ok: boolean; count: number }>(res);
+  return parseContribute<{ ok: boolean; count: number }>(res, guildId);
 }

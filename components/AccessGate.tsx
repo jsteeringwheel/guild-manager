@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { loginLeader, verifyGuildCode } from "@/lib/api";
-import { useIdentity } from "@/lib/identity";
+import { readLockNotice, useIdentity } from "@/lib/identity";
 import { Emblem } from "./Emblem";
 
 type Header = {
@@ -30,7 +30,8 @@ export function AccessGate({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // ถูกล็อกกลับเพราะรหัสห้องที่จำไว้ใช้ไม่ได้แล้ว → บอกเหตุผลตั้งแต่แรก
+  const [error, setError] = useState(() => readLockNotice(header.id));
 
   // ผู้ชม: ตรวจรหัสผ่านห้อง
   async function submitViewer() {

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { deletePartyImage, uploadPartyImage } from "@/lib/api";
 import { BOSS_ICON } from "@/lib/game";
+import { shrinkForUpload } from "@/lib/image";
 import { ConfirmModal } from "./ConfirmModal";
 
 export type PartyImg = { id: string; partyNo: number; boss: string; url: string };
@@ -59,10 +60,12 @@ export function PartyImages({
       setBusyBoss(boss);
       setErr("");
       try {
+        // ย่อก่อนส่ง — Vercel ตัด body เกิน 4.5MB (รูปจากกล้องมือถือมักเกิน)
+        const small = await shrinkForUpload(file);
         const { image } = await uploadPartyImage(
           guildId,
           activityId,
-          file,
+          small,
           partyNo,
           boss,
         );

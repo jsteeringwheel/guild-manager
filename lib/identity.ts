@@ -30,6 +30,9 @@ const EMPTY: Identity = {
 // reload แล้วยังอยู่ในเซสชั่นเดิมไม่ต้องกรอกรหัสใหม่
 let codes: Record<string, string> = {};
 
+// ข้อความแจ้งเหตุที่ห้องถูกล็อกกลับ (ไม่ persist) — ดู lockGuild()
+const lockNotices: Record<string, string> = {};
+
 function read(): Identity {
   if (typeof window === "undefined") return EMPTY;
   try {
@@ -115,6 +118,7 @@ export function useIdentity() {
     // อ่าน state ปัจจุบันก่อน (read() จะ hydrate codes จาก storage) แล้วค่อยตั้ง code ใหม่
     // — ลำดับนี้สำคัญ: ถ้าตั้ง code ก่อน read() จะถูกเขียนทับด้วยค่าจาก storage (รหัสหาย)
     const cur = read();
+    delete lockNotices[guildId];
     if (code) codes[guildId] = code; // เก็บรหัสห้อง (persist) เป็น credential ผู้ชม + คงเซสชั่น
     const unlocked = cur.unlocked.includes(guildId)
       ? cur.unlocked
@@ -160,6 +164,20 @@ export function readIdentity(): Identity {
 export function readAccessCode(guildId: string): string | undefined {
   read(); // hydrate codes จาก storage ก่อน (กรณีเรียกนอก React)
   return codes[guildId];
+}
+
+// ล็อกห้องกลับ (ผู้ชมเท่านั้น): ลบรหัสห้องที่จำไว้ + เอาออกจาก unlocked → GuildShell เด้งกลับ AccessGate
+// ใช้ตอน API ปฏิเสธรหัสห้องที่จำไว้ (เช่น หัวกิลด์เปลี่ยนรหัสห้องหลังผู้ชมเข้ามาแล้ว)
+export function lockGuild(guildId: string, notice: string) {
+  const cur = read(); // hydrate codes ก่อนแก้ — กันเขียนทับห้องอื่น
+  delete codes[guildId];
+  lockNotices[guildId] = notice;
+  write({ ...cur, unlocked: cur.unlocked.filter((g) => g !== guildId) });
+}
+
+// AccessGate อ่านไปโชว์เป็น error เริ่มต้น (อ่านอย่างเดียว — เคลียร์ตอน unlock สำเร็จ)
+export function readLockNotice(guildId: string): string {
+  return lockNotices[guildId] ?? "";
 }
 
 // hook กันค่า hydrate ไม่ตรง: คืน true หลัง mount เท่านั้น

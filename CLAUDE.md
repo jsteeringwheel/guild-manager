@@ -17,7 +17,7 @@
 | Role | ทำอะไรได้ | ยืนยันตัวด้วย |
 |------|-----------|---------------|
 | **ผู้จัดการ (หัวกิลด์)** | สร้าง/แก้ห้อง, เพิ่ม/แก้/เตะสมาชิก, สร้าง/แก้/ลบตารางบอส, จัดคนเข้าช่อง, ตั้ง/ปิด/ลบโพล, ดูประวัติการเตะ | **username + password** (ตั้งตอนสร้างห้อง) → login ได้ `leaderKey` เก็บใน localStorage |
-| **ผู้ชม (ลูกกิลด์)** | ดูรายชื่อ/ตาราง/โพล + **ทำได้บางอย่าง**: ยืนยัน/ยกเลิกเคลียร์ปาร์ตี้, มาร์ค "ไม่มา", ดู/แนบ/ลบรูปสถิติ, โหวตโพล (แก้สมาชิก/จัดคน/สร้างตาราง/ตั้งโพลไม่ได้) | **รหัสผ่านห้อง** (`accessCode`) — เก็บใน localStorage จึงคงเซสชั่นข้าม reload |
+| **ผู้ชม (ลูกกิลด์)** | ดูรายชื่อ/ตาราง/โพล + **ทำได้บางอย่าง**: ยืนยัน/ยกเลิกเคลียร์ปาร์ตี้, มาร์ค "ไม่มา", ดู/แนบ/ลบรูปสถิติ, โหวตโพล (แก้สมาชิก/จัดคน/สร้างตาราง/ตั้งโพลไม่ได้) | **รหัสผ่านห้อง** (`accessCode`) — เก็บใน localStorage จึงคงเซสชั่นข้าม reload · ถ้าหัวกิลด์เปลี่ยนรหัสห้อง action แรกที่โดน 403 จะล็อกห้องกลับให้กรอกรหัสใหม่ (`lockGuild`) |
 | **admin** | เข้า + จัดการได้ทุกห้อง + **ลบกิลด์** + **จัดลำดับรายชื่อกิลด์หน้าแรก** | login ที่ **`/masterkey`** ด้วย username `ADMIN_USERNAME` + password `ADMIN_MASTER_CODE` (env) — ไม่มีปุ่ม admin ใน UI |
 
 > "กิจกรรม" ในโค้ด/โมเดล (`Activity`) = "ตารางบอส" ใน UI (เปลี่ยนเฉพาะข้อความที่ผู้ใช้เห็น)
@@ -76,7 +76,7 @@ lib/
   loading.ts   ตัวนับ fetch ที่กำลังทำงาน (pub/sub) → LoadingOverlay ทั้งจอ
   serialize.ts shape ข้อมูลส่ง client (ตัด leaderKey/accessCode เสมอ, parse JSON field, เรียงบอสด้วย sortBosses)
   storage.ts   Supabase Storage REST (bucket `party-stats`) — ไม่ใช้ @supabase/supabase-js
-  image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส (client)
+  image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() ย่อรูปสถิติให้ ≤4MB ก่อนส่ง (client)
   theme.ts     useTheme() สลับ light/dark (มี guard กัน double-fire)
 prisma/
   schema.prisma  Guild / Member / Activity / Signup / PartyImage / Poll / PollOption / PollVote / KickLog
@@ -89,7 +89,7 @@ prisma/
 - **Activity** (ตารางบอส) → `partyCount` × `partySize` = จำนวนช่อง, `boss` (หลายบอส comma-separated), `weekStart` (พฤหัส 00:00 เวลาไทย = รอบบอสที่สังกัด), `partyNotes` (JSON `{partyNo: note}`), `partyTimes` (JSON `{partyNo: {day,start}}` — day 0-6 จากพฤหัส, start "HH:mm"), `clearedParties` (JSON array เลขปาร์ตี้ที่เคลียร์), `absentSlots` (JSON array `"partyNo:slotNo"` ของคนที่ "ไม่มา"), `collectStats` (false = ซ่อนส่วนรูปสถิติ), `sortOrder`, `updatedAt` (โชว์ "แก้ไขล่าสุด")
 - **Signup** → member ↔ ช่อง (`partyNo`,`slotNo`) — unique ที่ช่อง (1 ช่อง = 1 คน)
   - ⚠️ ข้อจำกัดจริงมาจาก API: `PUT /signups` (path ที่ UI ใช้) บังคับ **1 คน/1 ตาราง** (`usedMembers`) และ picker ตัดคนที่อยู่ใน draft ออกอยู่แล้ว
-- **PartyImage** → รูปสถิติใต้ปาร์ตี้ (`activityId`,`partyNo`,`boss`,`path`,`url`) — ไฟล์จริงอยู่ Supabase Storage, ≤4 รูป/บอส/ปาร์ตี้ (`MAX_PER_BOSS` ฝั่ง API = `MAX_IMG_PER_BOSS` ฝั่ง UI, ไฟล์ ≤6MB). **DELETE ลบแค่ระเบียน DB — ไฟล์จริงคงไว้**
+- **PartyImage** → รูปสถิติใต้ปาร์ตี้ (`activityId`,`partyNo`,`boss`,`path`,`url`) — ไฟล์จริงอยู่ Supabase Storage, ≤4 รูป/บอส/ปาร์ตี้ (`MAX_PER_BOSS` ฝั่ง API = `MAX_IMG_PER_BOSS` ฝั่ง UI, ไฟล์ ≤4MB — `MAX_BYTES` ฝั่ง API = `UPLOAD_MAX_BYTES` ใน `lib/image.ts` เพราะ Vercel ตัด body เกิน 4.5MB เป็น 413 · client ย่อรูปใหญ่เป็น JPEG ให้อัตโนมัติ). **DELETE ลบแค่ระเบียน DB — ไฟล์จริงคงไว้**
 - **Poll / PollOption / PollVote** → โพลนัดหมาย: หัวกิลด์ตั้งคำถาม + ตัวเลือกเอง (2–10 ตัว), unique `(pollId, memberId)` = หนึ่งสมาชิกอยู่ได้ตัวเลือกเดียว (ย้ายด้วย upsert), `closed`/`closedAt` = ปิดรับโหวตแต่ยังดูได้
 - **KickLog** → ประวัติการเตะ: snapshot `ign`/`job` + `reason` (บังคับ) — เห็นเฉพาะหัวกิลด์/admin, ไม่อยู่ใน `GuildDetail`
 - **DB = Supabase Postgres** — `provider = "postgresql"` + `directUrl` (DIRECT_URL session pooler สำหรับ migration, DATABASE_URL transaction pooler `?pgbouncer=true` สำหรับ runtime)
