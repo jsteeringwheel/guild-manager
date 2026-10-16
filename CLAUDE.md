@@ -45,8 +45,8 @@ components/                     ทุกตัว interactive เป็น clie
   GuildShell.tsx              ★ orchestrator: ด่านรหัส → โหลด GuildDetail → sticky header → Context
                                  `useGuild()` แจก { guild, canManage, canContribute, refresh } ให้หน้าย่อย
   AccessGate.tsx              ด่านเข้าห้อง 2 โหมด (ผู้ชม: รหัสห้อง / หัวกิลด์: username+password)
-  ActivityBoard.tsx           ★ หัวใจ (~2.4k บรรทัด) — ในไฟล์เดียวมี ActivityCard, CreateActivityForm,
-                                 PartyTime, PartyNote, PartyImages, WeekSummary
+  ActivityBoard.tsx           ★ หัวใจ (~1.7k บรรทัด) — ในไฟล์เดียวมี ActivityCard, CreateActivityForm,
+                                 PartyTime, PartyNote, WeekSummary
   RosterPanel.tsx             รายชื่อสมาชิก + เพิ่มหลายชื่อ + โหมดแก้ (ชื่อ/บอส/ลำดับ) + เตะ + ประวัติการเตะ
   PartyQueue.tsx              คิวลงบอสรวมทุกตาราง เรียงตามวัน/เวลา + เคลียร์/ไม่มา/รูปสถิติ
   PartyImages.tsx             รูปสถิติใต้ปาร์ตี้ (dialog ดู/แนบ/ลบ) — ใช้ร่วม ActivityBoard + PartyQueue
