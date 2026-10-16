@@ -21,9 +21,13 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "ต้องใส่รหัส" }, { status: 400 });
   }
 
-  // รหัสมาสเตอร์ admin เปิดได้ทุกห้อง
+  // รหัสมาสเตอร์ admin ใช้ในช่องผู้ชมไม่ได้ — admin ต้อง login ที่ /masterkey (username + รหัส)
+  // (ถ้ารับไว้ client จะเก็บเป็นรหัสห้อง แล้ว API contribute ตอบ 403 เพราะไม่ตรง accessCode)
   if (isAdminCode(code)) {
-    return NextResponse.json({ ok: true, role: "admin" });
+    return NextResponse.json(
+      { ok: false, error: "รหัส admin ใช้ในช่องผู้ชมไม่ได้ ให้ login ผ่านหน้า admin" },
+      { status: 403 },
+    );
   }
 
   const guild = await prisma.guild.findUnique({

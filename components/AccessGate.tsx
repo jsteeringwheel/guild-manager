@@ -24,7 +24,7 @@ export function AccessGate({
   header: Header;
   onUnlocked: () => void;
 }) {
-  const { unlock, addLeaderKey, setAdmin } = useIdentity();
+  const { unlock, addLeaderKey } = useIdentity();
   const [mode, setMode] = useState<Mode>("viewer");
   const [code, setCode] = useState("");
   const [username, setUsername] = useState("");
@@ -45,14 +45,10 @@ export function AccessGate({
         setError(res.error || "รหัสผ่านไม่ถูกต้อง");
         return;
       }
-      if (res.role === "admin") {
-        // กรอกรหัสมาสเตอร์ในช่องผู้ชม → ถือเป็น login admin (เหมือน /masterkey)
-        // ถ้าเก็บเป็นรหัสห้อง API ฝั่ง contribute จะไม่รับ (เทียบกับ accessCode) แล้วโดนล็อกห้องกลับ
-        window.localStorage.setItem("gm.adminCode", value);
-        setAdmin(true);
-        unlock(header.id);
-      } else if (res.role === "leader" && res.leaderKey) {
-        // กรอก leaderKey ในช่องผู้ชม → ถือเป็นหัวกิลด์ (เหตุผลเดียวกับข้างบน)
+      // (รหัส admin ถูก /verify ปฏิเสธตั้งแต่ต้น — admin ต้องเข้าทาง /masterkey)
+      if (res.role === "leader" && res.leaderKey) {
+        // กรอก leaderKey ในช่องผู้ชม → ถือเป็นหัวกิลด์
+        // (ถ้าเก็บเป็นรหัสห้อง API contribute จะตอบ 403 เพราะไม่ตรง accessCode)
         addLeaderKey(header.id, res.leaderKey);
         unlock(header.id);
       } else {
