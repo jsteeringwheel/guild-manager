@@ -106,7 +106,7 @@ prisma/
 | GET | `/api/guilds/[id]` | สาธารณะ (ดูหมายเหตุ security) — คืน members + activities + polls |
 | DELETE | `/api/guilds/[id]` | **admin เท่านั้น** — ลบกิลด์ (cascade) |
 | GET/PATCH | `/api/guilds/[id]/settings` | manage — อ่าน/แก้ ชื่อ/เซิฟ/ตรา/username/password/รหัสห้อง (password ว่าง = ไม่เปลี่ยน) |
-| POST | `/api/guilds/[id]/verify` | ตรวจรหัสผ่านห้อง (ผู้ชม) — รหัส admin ก็ผ่าน |
+| POST | `/api/guilds/[id]/verify` | ตรวจรหัสผ่านห้อง (ผู้ชม) — รหัส admin/leaderKey ก็ผ่าน (`AccessGate` เก็บเป็นสิทธิ์ admin/หัวกิลด์ ไม่ใช่รหัสห้อง) |
 | POST/PATCH | `/api/guilds/[id]/members` | manage — POST เพิ่มได้ทีละหลายชื่อ (`igns`) · PATCH แก้ชื่อ/บอส + จัดลำดับ (`updates`,`order`) |
 | DELETE | `/api/guilds/[id]/members/[memberId]` | manage — **ต้องส่ง `reason`** → เขียน KickLog แล้วลบ (atomic) |
 | GET | `/api/guilds/[id]/kicks` · DELETE `/[kickId]` | manage — ประวัติการเตะ (ผู้ชมห้ามเห็น) |
