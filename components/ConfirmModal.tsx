@@ -1,8 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 // modal ยืนยัน (แทน confirm()/alert() ของ browser) — ธีม Maple
+// portal ออก document.body เสมอ: ถ้าวางใน element ที่มี filter (เช่น การ์ดตารางที่เคลียร์หมด
+// = grayscale) position:fixed จะอิงกล่องนั้นแทน viewport → modal เพี้ยน/โดนทำเทาไปด้วย
 export function ConfirmModal({
   open,
   title,
@@ -26,8 +29,8 @@ export function ConfirmModal({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.6)" }}
@@ -66,6 +69,7 @@ export function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

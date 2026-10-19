@@ -474,6 +474,12 @@ function ActivityCard({
     });
   }
 
+  // กดปุ่มเคลียร์/ยกเลิกเคลียร์ → ถามยืนยันก่อน แล้วค่อยแก้ draft (ยังต้องกดบันทึกเหมือนเดิม)
+  const [confirmClear, setConfirmClear] = useState<{
+    partyNo: number;
+    partyLabel: number;
+  } | null>(null);
+
   // toggle เคลียร์แล้วของปาร์ตี้ (draft)
   function toggleCleared(partyNo: number) {
     setClearedDraft((s) => {
@@ -934,7 +940,7 @@ function ActivityCard({
                     <button
                       className={`btn-pixel mb-2 w-full ${isCleared ? "btn-ghost" : "btn-green"}`}
                       style={{ padding: "5px 10px", fontSize: "0.85rem" }}
-                      onClick={() => toggleCleared(partyNo)}
+                      onClick={() => setConfirmClear({ partyNo, partyLabel })}
                     >
                       {isCleared ? "↺ ยกเลิกเคลียร์" : "✓ ยืนยันเคลียร์"}
                     </button>
@@ -1278,6 +1284,42 @@ function ActivityCard({
           }}
         />
       )}
+
+      <ConfirmModal
+        open={!!confirmClear}
+        title={
+          confirmClear && clearedDraft.has(confirmClear.partyNo)
+            ? "ยกเลิกเคลียร์"
+            : "ยืนยันเคลียร์"
+        }
+        message={
+          confirmClear && (
+            <>
+              {activity.bosses.length ? activity.bosses.join(", ") : activity.title}{" "}
+              ปาร์ตี้ {confirmClear.partyLabel}
+              <br />
+              {clearedDraft.has(confirmClear.partyNo)
+                ? "ยกเลิกสถานะเคลียร์ของปาร์ตี้นี้?"
+                : "ยืนยันว่าปาร์ตี้นี้เคลียร์บอสแล้ว?"}
+              <br />
+              <span style={{ fontSize: 14 }}>(อย่าลืมกด &quot;บันทึก&quot; หลังแก้เสร็จ)</span>
+            </>
+          )
+        }
+        confirmLabel={
+          confirmClear && clearedDraft.has(confirmClear.partyNo)
+            ? "ยกเลิกเคลียร์"
+            : "✓ เคลียร์แล้ว"
+        }
+        confirmClass={
+          confirmClear && clearedDraft.has(confirmClear.partyNo) ? "btn-red" : "btn-green"
+        }
+        onConfirm={() => {
+          if (confirmClear) toggleCleared(confirmClear.partyNo);
+          setConfirmClear(null);
+        }}
+        onCancel={() => setConfirmClear(null)}
+      />
 
       <ConfirmModal
         open={resetConfirmOpen}

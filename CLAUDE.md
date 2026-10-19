@@ -171,7 +171,7 @@ yarn db:reset       # ล้าง + push + seed ใหม่
   - ⚠️ แก้ background ใน globals.css แล้ว Turbopack อาจ cache CSS เก่า — ถ้าไม่อัปเดตให้ `rm -rf .next` แล้ว restart
 - **Mobile**: TopBar/controls wrap, sticky header ห้องย่อขนาดให้แถวเดียวพอดี, ปาร์ตี้ grid ใช้ `minmax(min(100%,220px),1fr)` กันล้น
 - **Loading**: ทุก fetch ผ่าน `lib/api.ts` ถูกนับอัตโนมัติ → `LoadingOverlay` ขึ้นเอง (ไม่ต้องทำ spinner รายจุด)
-- **ห้ามใช้ `confirm()`/`alert()`/`prompt()` ของ browser** — ใช้ `components/ConfirmModal.tsx` (ธีม Maple) แทน
+- **ห้ามใช้ `confirm()`/`alert()`/`prompt()` ของ browser** — ใช้ `components/ConfirmModal.tsx` (ธีม Maple) แทน · ConfirmModal portal ออก `document.body` เองเสมอ (วางใน element ที่มี `filter` ได้ไม่เพี้ยน)
 - **VERIFY BEFORE DONE**: typecheck (`npx tsc --noEmit`) + `yarn lint` ต้องผ่านก่อนบอกว่าเสร็จ
   React 19 lint จับ setState ใน effect — fetch ต้องอยู่ใน `.then()`/IIFE ไม่ใช่ body ตรง ๆ
 
@@ -202,7 +202,7 @@ yarn db:reset       # ล้าง + push + seed ใหม่
   - ที่ไหนก็ตามที่โชว์เลขปาร์ตี้ให้ผู้ใช้ (หัวปาร์ตี้ · dialog รูปสถิติ · หัวข้อ picker) ต้องใช้ `partyLabel` ไม่ใช่ `partyNo`
 - **ช่อง 1 = หัวหน้าปาร์ตี้, ช่อง 2 = รองหัวหน้า** (แค่การแสดงผล ไม่มีใน DB)
 - **"ไม่มา"** (`absentSlots`): เมนู ⋯ ต่อช่อง — ผู้ชมกดได้, ผู้จัดการมี ✕ ลบคนเพิ่ม · ปาร์ตี้ที่เคลียร์แล้วซ่อนเมนูแต่ยังโชว์ป้าย "ไม่มา" สีส้ม
-- **เคลียร์**: ปาร์ตี้เคลียร์แล้ว = เทา (`grayscale(0.92)`+`opacity .7`) + badge เขียว (ช่อง "ไม่มา" ยังคงสีส้มเด่น) · ตารางที่ทุกปาร์ตี้เคลียร์ = ทั้งการ์ดโทนเทา + badge "✓ เคลียร์หมดแล้ว" (อิง baseline ที่บันทึกแล้ว ไม่ใช่ draft)
+- **เคลียร์**: ปุ่มยืนยัน/ยกเลิกเคลียร์ถาม `ConfirmModal` ก่อน (แล้วแก้ draft — ยังต้องกดบันทึก) · ปาร์ตี้เคลียร์แล้ว = เทา (`grayscale(0.92)`+`opacity .7`) + badge เขียว (ช่อง "ไม่มา" ยังคงสีส้มเด่น) · ตารางที่ทุกปาร์ตี้เคลียร์ = ทั้งการ์ดโทนเทา + badge "✓ เคลียร์หมดแล้ว" (อิง baseline ที่บันทึกแล้ว ไม่ใช่ draft)
 - **ค้นหาชื่อ**: เลือกชื่อจากรายการ → กรองเฉพาะตารางที่มีคนนั้น + ไฮไลต์ + กางการ์ดอัตโนมัติ
 - **WeekSummary**: สรุปจำนวนตาราง/ปาร์ตี้ที่เคลียร์/ตารางที่จบ/สมาชิก + progress bar + รายชื่อคนที่ยังไม่ถูกจัดเข้าตาราง
 - **รูปสถิติใต้ปาร์ตี้** (`PartyImages`): หัวข้อ + ไอคอนบอส → คลิกเปิด dialog ดู/แนบ/ลบ (อัปได้ทั้ง file picker และ **Ctrl+V** วางจาก clipboard, ESC ปิดทีละชั้น). overlay (dialog/lightbox/confirm) ต้อง `createPortal` ออก `document.body` เพราะปาร์ตี้ที่เคลียร์แล้วมี `filter:grayscale` ทำให้ `position:fixed` อิง box ตัวเอง. โชว์เฉพาะตารางที่ `collectStats=true`
