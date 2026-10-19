@@ -12,6 +12,7 @@ import {
   type QueueItem,
 } from "@/lib/party";
 import type { GuildDetail } from "@/lib/serialize";
+import { ConfirmModal } from "./ConfirmModal";
 import { Mushroom } from "./Mushroom";
 import { PartyImages } from "./PartyImages";
 import { WeekPicker, useWeekKeys } from "./WeekPicker";
@@ -104,6 +105,13 @@ export function PartyQueue({
         : [...act.clearedParties, item.partyNo],
       absent: act.absentSlots,
     }));
+  }
+
+  // กดปุ่มเคลียร์/ยกเลิกเคลียร์ → ถามยืนยันก่อน (กันกดพลาด — บันทึกทันทีไม่มี draft)
+  const [confirmItem, setConfirmItem] = useState<QueueItem | null>(null);
+  function requestToggleCleared(item: QueueItem) {
+    if (busyKey) return;
+    setConfirmItem(item);
   }
 
   // สลับสถานะ "ไม่มา" ของช่องหนึ่ง (เหมือนเมนู ⋯ ในหน้าตารางบอส)
@@ -217,7 +225,7 @@ export function PartyQueue({
               highlightName={highlightName}
               canContribute={canContribute}
               busyKey={busyKey}
-              onToggleCleared={toggleCleared}
+              onToggleCleared={requestToggleCleared}
               onToggleAbsent={toggleAbsent}
               guildId={guild.id}
               onChanged={onChanged}
@@ -245,7 +253,7 @@ export function PartyQueue({
                     small
                     canContribute={canContribute}
                     busyKey={busyKey}
-                    onToggleCleared={toggleCleared}
+                    onToggleCleared={requestToggleCleared}
                     onToggleAbsent={toggleAbsent}
                     guildId={guild.id}
                     onChanged={onChanged}
@@ -256,6 +264,32 @@ export function PartyQueue({
           )}
         </>
       )}
+      <ConfirmModal
+        open={!!confirmItem}
+        title={confirmItem?.cleared ? "ยกเลิกเคลียร์" : "ยืนยันเคลียร์"}
+        message={
+          confirmItem && (
+            <>
+              {confirmItem.bosses.length
+                ? confirmItem.bosses.join(", ")
+                : confirmItem.title}{" "}
+              ปาร์ตี้ {confirmItem.partyLabel}
+              <br />
+              {confirmItem.cleared
+                ? "ยกเลิกสถานะเคลียร์ของปาร์ตี้นี้?"
+                : "ยืนยันว่าปาร์ตี้นี้เคลียร์บอสแล้ว?"}
+            </>
+          )
+        }
+        confirmLabel={confirmItem?.cleared ? "ยกเลิกเคลียร์" : "✓ เคลียร์แล้ว"}
+        confirmClass={confirmItem?.cleared ? "btn-red" : "btn-green"}
+        onConfirm={() => {
+          const item = confirmItem;
+          setConfirmItem(null);
+          if (item) toggleCleared(item);
+        }}
+        onCancel={() => setConfirmItem(null)}
+      />
     </section>
   );
 }
