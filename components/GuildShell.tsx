@@ -17,6 +17,7 @@ import { AccessGate } from "./AccessGate";
 import { Emblem } from "./Emblem";
 import { EditGuildModal } from "./EditGuildModal";
 import { ConfirmModal } from "./ConfirmModal";
+import { ScheduleExportModal } from "./ScheduleExportModal";
 
 type Header = {
   id: string;
@@ -60,6 +61,7 @@ export function GuildShell({
   const [error, setError] = useState("");
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
@@ -163,6 +165,17 @@ export function GuildShell({
           {guild?.name ?? header.name}
         </h1>
 
+        {/* ส่งออกตารางลงบอสสัปดาห์นี้เป็นรูป — ทุกคนที่เข้าห้องได้ใช้ได้ */}
+        <button
+          className="btn-pixel btn-blue shrink-0"
+          style={{ padding: "6px 10px", fontSize: "0.85rem" }}
+          onClick={() => setExportOpen(true)}
+          disabled={!guild}
+          title="ส่งออกตารางลงบอสสัปดาห์นี้เป็นรูปภาพ"
+        >
+          🖼️<span className="hidden sm:inline"> Output</span>
+        </button>
+
         <span
           className="badge shrink-0"
           style={{ background: "var(--green)", color: "#fff" }}
@@ -241,6 +254,13 @@ export function GuildShell({
           🔄
         </button>
       </div>
+
+      {exportOpen && guild && (
+        <ScheduleExportModal
+          guild={guild}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
 
       {editOpen && (
         <EditGuildModal

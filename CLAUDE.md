@@ -57,6 +57,7 @@ components/                     ทุกตัว interactive เป็น clie
   CreateGuildModal.tsx        สร้างห้อง (ชื่อ/เซิฟ/ตรา/username/password/รหัสห้อง) + โชว์รหัสที่ได้
   EditGuildModal.tsx          แก้ไขกิลด์ (prefill จาก /settings) + ปุ่มลบ (เฉพาะ admin)
   EditActivityModal.tsx       แก้ตารางบอส (ชื่อ/บอส/จำนวนปาร์ตี้/ที่นั่ง/เก็บสถิติ)
+  ScheduleExportModal.tsx    ปุ่ม 🖼️ Output ใน sticky header → รูป PNG "ตารางลงบอส" สัปดาห์นี้ (ธีมกลางคืน/กลางวัน, ซูม/ดาวน์โหลด/แชร์) — ทุกคนในห้องใช้ได้
   GuildSubHeader.tsx          หัวหน้าย่อย (← เมนู + ไอคอน + ชื่อส่วน)
   TopBar.tsx                  โลโก้ + badge admin + สลับธีม + ออกจากระบบ (มี ConfirmModal)
   BossTags.tsx · Emblem.tsx · Mushroom.tsx · ConfirmModal.tsx · LoadingOverlay.tsx
@@ -77,6 +78,7 @@ lib/
   serialize.ts shape ข้อมูลส่ง client (ตัด leaderKey/accessCode เสมอ, parse JSON field, เรียงบอสด้วย sortBosses)
   storage.ts   Supabase Storage REST (bucket `party-stats`) — ไม่ใช้ @supabase/supabase-js
   image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() บีบอัดรูปสถิติทุกรูปก่อนส่ง (ด้านยาว ≤2400px, JPEG เป้า ~1MB; รูป ≤500KB ส่งเดิม) (client)
+  scheduleImage.ts  วาดรูปตารางลงบอสด้วย Canvas 2D (ไม่พึ่ง lib จับภาพ DOM) จาก buildPartyQueue() · scale สูงสุด 3x แต่จำกัด ≤16M pixel (iOS) · ฟอนต์อ่านจาก CSS var --font-mitr/--font-itim
   theme.ts     useTheme() สลับ light/dark (มี guard กัน double-fire)
 prisma/
   schema.prisma  Guild / Member / Activity / Signup / PartyImage / Poll / PollOption / PollVote / KickLog
