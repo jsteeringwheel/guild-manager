@@ -3,7 +3,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { buildPartyQueue } from "@/lib/party";
+import {
+  DAY_FULL,
+  DAY_LABELS,
+  buildPartyQueue,
+  type DayGroup,
+} from "@/lib/party";
 import {
   canvasToPng,
   renderScheduleImage,
@@ -16,7 +21,70 @@ import { useWeekKeys } from "./WeekPicker";
 
 type Result = { blob: Blob; url: string };
 
-// ── ส่งออก "ตารางลงบอส" สัปดาห์นี้เป็นรูป PNG ───────────────────────
+const DAY_MS = 24 * 60 * 60 * 1000;
+const NO_TIME = "none"; // key ของกลุ่ม "ยังไม่กำหนดเวลา"
+
+const groupKey = (g: DayGroup) => (g.day === null ? NO_TIME : String(g.day));
+
+// วันที่จริงของวันในรอบบอส เช่น "24 ธ.ค. 2569"
+function dayDate(weekKey: string, day: number): string {
+  return new Date(new Date(weekKey).getTime() + day * DAY_MS).toLocaleDateString(
+    "th-TH",
+    { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" },
+  );
+}
+
+// วันนี้เป็นวันที่เท่าไหร่ของรอบบอส (0 = พฤหัส)
+function todayIndex(weekKey: string): number {
+  return Math.floor((Date.now() - new Date(weekKey).getTime()) / DAY_MS);
+}
+
+function dayTitle(g: DayGroup): string {
+  return g.day === null ? "ยังไม่กำหนดเวลา" : `วัน${DAY_FULL[g.day]}`;
+}
+
+/** วาดรูปของ "หนึ่งวัน" → PNG */
+async function renderDay(
+  guild: GuildDetail,
+  weekKey: string,
+  g: DayGroup,
+  theme: ScheduleTheme,
+): Promise<Blob> {
+  const sizeById = new Map(guild.activities.map((a) => [a.id, a.partySize]));
+  const canvas = await renderScheduleImage({
+    guildName: guild.name,
+    title: dayTitle(g),
+    subtitle:
+      g.day === null
+        ? `ตารางลงบอส · รอบบอส ${formatWeekLabel(weekKey)}`
+        : `ตารางลงบอส · ${dayDate(weekKey, g.day)}`,
+    footer: `Guild Manager · สร้างเมื่อ ${formatThaiDateTime(new Date().toISOString())}`,
+    groups: [g],
+    partySizeOf: (it) => sizeById.get(it.activityId) ?? it.members.length,
+    theme,
+  });
+  return canvasToPng(canvas);
+}
+
+function fileNameOf(guild: GuildDetail, weekKey: string, g: DayGroup) {
+  const when =
+    g.day === null
+      ? "ยังไม่กำหนดเวลา"
+      : `${DAY_FULL[g.day]}-${new Date(new Date(weekKey).getTime() + g.day * DAY_MS + 7 * 3600 * 1000).toISOString().slice(0, 10)}`;
+  return `ตารางลงบอส-${guild.name}-${when}.png`;
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+// ── ส่งออก "ตารางลงบอส" สัปดาห์นี้เป็นรูป PNG แยกรายวัน ─────────────────
+// เลือกวันจากแถบด้านบน (ดีฟอลต์ = วันนี้ ถ้าวันนี้มีตี้) · ดาวน์โหลดทีละวันหรือทุกวัน
 // วาดฝั่ง client (lib/scheduleImage.ts) · พรีวิวซูมได้ · ดาวน์โหลด/แชร์/เปิดรูปเต็ม
 // portal ออก document.body เหมือน ConfirmModal
 export function ScheduleExportModal({
@@ -43,21 +111,18 @@ export function ScheduleExportModal({
   );
   const isEmpty = groups.length === 0;
 
-  // วาดใหม่ทุกครั้งที่เปลี่ยนธีม/ข้อมูล
+  // วันที่เลือก — ดีฟอลต์วันนี้ (ถ้าวันนี้มีตี้) ไม่งั้นวันแรกที่มีตี้
+  const [picked, setPicked] = useState(() => String(todayIndex(thisKey)));
+  const selected =
+    groups.find((g) => groupKey(g) === picked) ?? groups[0] ?? null;
+  const [savingAll, setSavingAll] = useState(false);
+
+  // วาดใหม่ทุกครั้งที่เปลี่ยนวัน/ธีม/ข้อมูล
   useEffect(() => {
-    if (isEmpty) return;
+    if (!selected) return;
     let active = true;
     let made: string | null = null;
-    const sizeById = new Map(guild.activities.map((a) => [a.id, a.partySize]));
-    renderScheduleImage({
-      guildName: guild.name,
-      weekLabel: formatWeekLabel(thisKey),
-      footer: `Guild Manager · สร้างเมื่อ ${formatThaiDateTime(new Date().toISOString())}`,
-      groups,
-      partySizeOf: (it) => sizeById.get(it.activityId) ?? it.members.length,
-      theme,
-    })
-      .then(canvasToPng)
+    renderDay(guild, thisKey, selected, theme)
       .then((blob) => {
         if (!active) return;
         made = URL.createObjectURL(blob);
@@ -72,7 +137,7 @@ export function ScheduleExportModal({
       active = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [guild.activities, guild.name, groups, theme, thisKey, isEmpty]);
+  }, [guild, selected, theme, thisKey]);
 
   // ESC ปิด
   useEffect(() => {
@@ -81,7 +146,7 @@ export function ScheduleExportModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const fileName = `ตารางลงบอส-${guild.name}-${thisKey.slice(0, 10)}.png`;
+  const fileName = selected ? fileNameOf(guild, thisKey, selected) : "";
   const canShare =
     typeof navigator !== "undefined" &&
     !!result &&
@@ -90,18 +155,39 @@ export function ScheduleExportModal({
       files: [new File([result.blob], fileName, { type: "image/png" })],
     });
 
+  // เปลี่ยนวัน/ธีม → ล้างรูปเก่า (จะถูก revoke) แล้วโชว์ "กำลังสร้าง"
   function pickTheme(t: ScheduleTheme) {
     if (t === theme) return;
-    setResult(null); // รูปเก่าจะถูก revoke → โชว์ "กำลังสร้าง" แทน
+    setResult(null);
     setTheme(t);
   }
 
+  function pickDay(key: string) {
+    if (selected && key === groupKey(selected)) return;
+    setResult(null);
+    setZoom(false);
+    setPicked(key);
+  }
+
   function download() {
-    if (!result) return;
-    const a = document.createElement("a");
-    a.href = result.url;
-    a.download = fileName;
-    a.click();
+    if (result) saveBlob(result.blob, fileName);
+  }
+
+  // ดาวน์โหลดทุกวัน — วาดทีละวันแล้วบันทึกเป็นไฟล์แยก
+  async function downloadAll() {
+    setSavingAll(true);
+    setError("");
+    try {
+      for (const g of groups) {
+        const blob = await renderDay(guild, thisKey, g, theme);
+        saveBlob(blob, fileNameOf(guild, thisKey, g));
+        await new Promise((r) => setTimeout(r, 400)); // กันเบราว์เซอร์บล็อกไฟล์ถี่ ๆ
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "สร้างรูปไม่สำเร็จ");
+    } finally {
+      setSavingAll(false);
+    }
   }
 
   async function share() {
@@ -129,7 +215,7 @@ export function ScheduleExportModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h3 className="mr-auto text-orange">🖼️ ส่งออกตารางลงบอส (สัปดาห์นี้)</h3>
+          <h3 className="mr-auto text-orange">🖼️ ตารางลงบอสรายวัน (สัปดาห์นี้)</h3>
           <div className="flex gap-1">
             <button
               className={`btn-pixel ${theme === "night" ? "btn-blue" : "btn-ghost"}`}
@@ -155,6 +241,26 @@ export function ScheduleExportModal({
             ✕
           </button>
         </div>
+
+        {!isEmpty && (
+          <div className="mb-3 flex flex-wrap gap-1">
+            {groups.map((g) => {
+              const key = groupKey(g);
+              const on = selected !== null && key === groupKey(selected);
+              return (
+                <button
+                  key={key}
+                  className={`btn-pixel ${on ? "btn-green" : "btn-ghost"}`}
+                  style={{ padding: "6px 12px", fontSize: "0.85rem" }}
+                  onClick={() => pickDay(key)}
+                >
+                  {g.day === null ? "⏳ ยังไม่กำหนด" : DAY_LABELS[g.day]}
+                  <span style={{ opacity: 0.75 }}> · {g.items.length} ตี้</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div
           className="panel-inset min-h-0 flex-1 overflow-auto"
@@ -207,8 +313,17 @@ export function ScheduleExportModal({
                 📤 แชร์
               </button>
             )}
+            {groups.length > 1 && (
+              <button
+                className="btn-pixel btn-ghost"
+                onClick={downloadAll}
+                disabled={savingAll}
+              >
+                {savingAll ? "กำลังบันทึก..." : `⬇ ทุกวัน (${groups.length} รูป)`}
+              </button>
+            )}
             <button className="btn-pixel btn-green" onClick={download}>
-              ⬇ ดาวน์โหลด PNG
+              ⬇ ดาวน์โหลด{selected ? ` ${dayTitle(selected)}` : ""}
             </button>
           </div>
         )}
