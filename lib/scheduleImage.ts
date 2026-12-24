@@ -10,7 +10,8 @@ export type ScheduleTheme = "night" | "day";
 
 export type ScheduleImageInput = {
   guildName: string;
-  weekLabel: string; // เช่น "18 ธ.ค. – 24 ธ.ค."
+  title: string; // หัวรูปตัวใหญ่ เช่น "วันพฤหัสบดี"
+  subtitle: string; // ป้ายใต้หัว เช่น "ตารางลงบอส · 24 ธ.ค. 2569"
   footer: string; // เช่น "อัปเดต พฤ. 18 · 21:05"
   groups: DayGroup[];
   partySizeOf: (item: QueueItem) => number; // ไว้นับช่องว่าง
@@ -414,8 +415,11 @@ export async function renderScheduleImage(
   measure.font = `400 19px ${fonts.body}`;
   const layout: (RowLayout | DayLayout)[] = [];
   let idx = 0;
+  // รูปรายวัน (กลุ่มเดียว) ไม่ต้องมีแถบหัววันซ้ำกับหัวรูป
+  const showDayRows = input.groups.length > 1;
   for (const g of input.groups) {
-    layout.push({
+    if (showDayRows)
+      layout.push({
       kind: "day",
       label: g.day === null ? "ยังไม่กำหนดเวลา" : DAY_FULL[g.day],
       height: DAY_H,
@@ -473,11 +477,11 @@ export async function renderScheduleImage(
   ctx.shadowColor = P.titleGlow;
   ctx.shadowBlur = 18;
   ctx.fillStyle = tg;
-  ctx.fillText("ตารางลงบอส", W / 2, titleY);
+  ctx.fillText(ellipsize(ctx, input.title, W - 200), W / 2, titleY);
   ctx.restore();
 
   ctx.font = `400 19px ${fonts.head}`;
-  const pillText = `รอบบอส ${input.weekLabel}`;
+  const pillText = input.subtitle;
   const pw = ctx.measureText(pillText).width + 52;
   const py = PAD + 132;
   roundRect(ctx, W / 2 - pw / 2, py - 19, pw, 38, 19);
