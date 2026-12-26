@@ -16,6 +16,7 @@ export type ScheduleImageInput = {
   groups: DayGroup[];
   partySizeOf: (item: QueueItem) => number; // ไว้นับช่องว่าง
   theme: ScheduleTheme;
+  highlight?: string; // ชื่อที่ค้นหา → ไฮไลต์พื้นทองในรูป
 };
 
 // ขนาดเป็น CSS px — ตอนวาดคูณ scale ให้ซูมแล้วยังคม
@@ -177,6 +178,8 @@ const COL = {
   st: { x: 934, w: IN_W - 934 },
 };
 const CELL_PAD = 12;
+const HIT_BG = "#ffc94d";
+const HIT_TEXT = "#3a2600";
 const ROW_MIN = 66;
 const ROW_GAP = 6;
 const LINE_H = 27;
@@ -334,7 +337,7 @@ function ellipsize(ctx: CanvasRenderingContext2D, text: string, max: number) {
 }
 
 // ── โครงข้อมูลต่อแถว (คำนวณก่อน เพื่อรู้ความสูงรวม) ──
-type Token = { text: string; absent: boolean; empty: boolean };
+type Token = { text: string; absent: boolean; empty: boolean; hit: boolean };
 
 type RowLayout = {
   kind: "row";
@@ -346,19 +349,31 @@ type RowLayout = {
 };
 type DayLayout = { kind: "day"; label: string; height: number };
 
-function tokensOf(item: QueueItem, partySize: number) {
+function tokensOf(item: QueueItem, partySize: number, highlight: string) {
+  const isHit = (ign: string) => !!highlight && ign === highlight;
   const leadM = item.members.find((m) => m.slotNo === 1) ?? null;
   const rest = item.members.filter((m) => m !== leadM);
   const tokens: Token[] = rest.map((m) => ({
     text: m.ign,
     absent: m.absent,
     empty: false,
+    hit: isHit(m.ign),
   }));
   const emptyCount = Math.max(0, partySize - item.members.length);
   if (emptyCount > 0)
-    tokens.push({ text: `ว่าง ${emptyCount}`, absent: false, empty: true });
+    tokens.push({
+      text: `ว่าง ${emptyCount}`,
+      absent: false,
+      empty: true,
+      hit: false,
+    });
   const lead: Token | null = leadM
-    ? { text: leadM.ign, absent: leadM.absent, empty: false }
+    ? {
+        text: leadM.ign,
+        absent: leadM.absent,
+        empty: false,
+        hit: isHit(leadM.ign),
+      }
     : null;
   return { lead, tokens };
 }
@@ -425,7 +440,11 @@ export async function renderScheduleImage(
       height: DAY_H,
     });
     for (const item of g.items) {
-      const { lead, tokens } = tokensOf(item, input.partySizeOf(item));
+      const { lead, tokens } = tokensOf(
+        item,
+        input.partySizeOf(item),
+        input.highlight ?? "",
+      );
       const memLines = wrapTokens(measure, tokens, COL.mem.w - CELL_PAD * 2);
       const height = Math.max(ROW_MIN, memLines.length * LINE_H + 26);
       layout.push({ kind: "row", index: ++idx, item, lead, memLines, height });
@@ -758,9 +777,21 @@ function drawToken(
   max: number,
 ): number {
   const text = ellipsize(ctx, shownText(t), max);
-  ctx.fillStyle = t.empty ? P.empty : t.absent ? P.absent : P.text;
-  ctx.fillText(text, x, y);
   const w = ctx.measureText(text).width;
+  if (t.hit) {
+    // ชื่อที่ค้นหา: พื้นทอง ตัวเข้ม เด่นทั้งสองธีม
+    roundRect(ctx, x - 5, y - 14, w + 10, 28, 8);
+    ctx.fillStyle = HIT_BG;
+    ctx.fill();
+  }
+  ctx.fillStyle = t.hit
+    ? HIT_TEXT
+    : t.empty
+      ? P.empty
+      : t.absent
+        ? P.absent
+        : P.text;
+  ctx.fillText(text, x, y);
   if (t.absent) {
     const nameW = Math.min(w, ctx.measureText(t.text).width);
     ctx.strokeStyle = P.absent;
