@@ -57,7 +57,7 @@ components/                     ทุกตัว interactive เป็น clie
   CreateGuildModal.tsx        สร้างห้อง (ชื่อ/เซิฟ/ตรา/username/password/รหัสห้อง) + โชว์รหัสที่ได้
   EditGuildModal.tsx          แก้ไขกิลด์ (prefill จาก /settings) + ปุ่มลบ (เฉพาะ admin)
   EditActivityModal.tsx       แก้ตารางบอส (ชื่อ/บอส/จำนวนปาร์ตี้/ที่นั่ง/เก็บสถิติ)
-  ScheduleExportModal.tsx    ปุ่ม 🖼️ Output ใน sticky header → รูป PNG "ตารางลงบอส" สัปดาห์นี้ (ธีมกลางคืน/กลางวัน, ซูม/ดาวน์โหลด/แชร์) — ทุกคนในห้องใช้ได้
+  ScheduleExportModal.tsx    ปุ่ม 🖼️ Output ใน sticky header → รูป PNG "ตารางลงบอส" สัปดาห์นี้ แยกรายวัน (ดีฟอลต์วันนี้) + แท็บ 🔎 ค้นหาชื่อ = ทุกตี้ของคนนั้นทั้งสัปดาห์ ไฮไลต์พื้นทอง (ธีมกลางคืน/กลางวัน, ซูม/ดาวน์โหลดวันเดียว·ทุกวัน/แชร์) — ทุกคนในห้องใช้ได้
   GuildSubHeader.tsx          หัวหน้าย่อย (← เมนู + ไอคอน + ชื่อส่วน)
   TopBar.tsx                  โลโก้ + badge admin + สลับธีม + ออกจากระบบ (มี ConfirmModal)
   BossTags.tsx · Emblem.tsx · Mushroom.tsx · ConfirmModal.tsx · LoadingOverlay.tsx
