@@ -7,7 +7,9 @@ import { deleteWar, fetchWars } from "@/lib/api";
 import {
   buildMemberStats,
   formatDamage,
+  countStatus,
   formatWarDate,
+  totalDamage,
   WAR_RESULT,
   WAR_STATUS,
   type MemberWarStat,
@@ -20,6 +22,7 @@ import type { GuildDetail } from "@/lib/serialize";
 import { readWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
 import { GuildWarForm } from "./GuildWarForm";
+import { SeasonCharts, StageChart, WarTrendCharts } from "./WarCharts";
 
 const STAT_PREVIEW = 10; // จำนวนแถวสรุปสมาชิกก่อนกด "ดูทั้งหมด"
 
@@ -35,8 +38,6 @@ const SORTS: {
 
 const byStatus = (w: PublicWar, s: WarStatus) =>
   w.entries.filter((e) => e.status === s);
-const totalDamage = (w: PublicWar) =>
-  w.entries.reduce((n, e) => n + (e.damage ?? 0), 0);
 
 // หน้ากิลด์วอ: สรุปแพ้ชนะ + สรุปรายคน + รายการทุกนัด
 export function GuildWarBoard({
@@ -49,10 +50,10 @@ export function GuildWarBoard({
   onChanged: () => void; // refresh ห้อง (จำนวนนัดบนการ์ดเมนู)
 }) {
   const [wars, setWars] = useState<PublicWar[] | null>(null);
-  const [canRead, setCanRead] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [season, setSeason] = useState<number | null>(null); // null = ทุกฤดูกาล
+  // undefined = ยังไม่เลือก (ใช้ฤดูกาลล่าสุด) · null = ทุกฤดูกาล
+  const [season, setSeason] = useState<number | null | undefined>(undefined);
   const [openId, setOpenId] = useState<string | null>(null);
   const [form, setForm] = useState<{ war: PublicWar | null } | null>(null);
   const [deleting, setDeleting] = useState<PublicWar | null>(null);
@@ -64,12 +65,9 @@ export function GuildWarBoard({
       fetchWars(guild.id)
         .then((d) => {
           setWars(d.wars);
-          setCanRead(d.canRead);
           setError("");
         })
-        .catch((e) =>
-          setError(e instanceof Error ? e.message : "โหลดสถิติไม่ได้"),
-        ),
+        .catch((e) => setError(e instanceof Error ? e.message : "โหลดสถิติไม่ได้")),
     [guild.id],
   );
 
@@ -105,9 +103,13 @@ export function GuildWarBoard({
     (a, b) => b - a,
   );
   // ฤดูกาลที่เลือกอาจหายไปหลังลบ/แก้นัด → กลับเป็นทั้งหมด
-  const activeSeason = season !== null && seasons.includes(season) ? season : null;
+  const wanted = season === undefined ? seasons[0] : season;
+  const activeSeason =
+    wanted != null && seasons.includes(wanted) ? wanted : null;
   const shown =
-    activeSeason === null ? wars : wars.filter((w) => w.season === activeSeason);
+    activeSeason === null
+      ? wars
+      : wars.filter((w) => w.season === activeSeason);
   const opened = wars.find((w) => w.id === openId) ?? null;
 
   return (
@@ -144,11 +146,16 @@ export function GuildWarBoard({
 
       {shown.length === 0 ? (
         <div className="panel p-8 text-center text-ink-soft">
-          ยังไม่มีสถิติกิลด์วอ — กด “ลงสถิตินัดใหม่” แล้ววางรูปจากเกมได้เลย
+          ยังไม่มีสถิติกิลด์วอ — กด “ลงสถิตินัดใหม่” เพื่อเริ่มเก็บข้อมูล
         </div>
       ) : (
         <>
           <WarSummary wars={shown} />
+          {activeSeason === null && seasons.length > 1 ? (
+            <SeasonCharts wars={shown} seasons={seasons} onSelect={setSeason} />
+          ) : (
+            <WarTrendCharts wars={shown} onOpen={setOpenId} />
+          )}
           <WarList wars={shown} onOpen={setOpenId} />
           <MemberStats members={guild.members} wars={shown} />
         </>
@@ -172,9 +179,9 @@ export function GuildWarBoard({
           guild={guild}
           war={form.war}
           wars={wars}
-          canRead={canRead}
           onClose={() => setForm(null)}
-          onSaved={(n) => {
+          onSaved={(n, savedSeason) => {
+            setSeason(savedSeason); // พาไปฤดูกาลของนัดที่เพิ่งลง จะได้เห็นทันที
             setForm(null);
             setNotice(n);
             load();
@@ -218,11 +225,17 @@ function ResultBadge({ result }: { result: WarResult }) {
 
 function WarSummary({ wars }: { wars: PublicWar[] }) {
   const n = (r: WarResult) => wars.filter((w) => w.result === r).length;
-  const joined = wars.reduce((s, w) => s + byStatus(w, "joined").length, 0);
+  const joined = wars.reduce((s, w) => s + countStatus(w, "joined"), 0);
   const points = wars.reduce((s, w) => s + (w.seasonPoints ?? 0), 0);
   const items = [
-    { label: "ชนะ · เสมอ · แพ้", value: `${n("win")} · ${n("draw")} · ${n("lose")}` },
-    { label: "อัตราชนะ", value: `${Math.round((n("win") / wars.length) * 100)}%` },
+    {
+      label: "ชนะ · เสมอ · แพ้",
+      value: `${n("win")} · ${n("draw")} · ${n("lose")}`,
+    },
+    {
+      label: "อัตราชนะ",
+      value: `${Math.round((n("win") / wars.length) * 100)}%`,
+    },
     { label: "มาวอเฉลี่ย", value: `${(joined / wars.length).toFixed(1)} คน` },
     { label: "แต้มซีซั่นที่ลงไว้", value: points.toLocaleString("en-US") },
   ];
@@ -276,10 +289,12 @@ function WarList({
             <span>📅 {formatWarDate(w.warDate)}</span>
             {WAR_STATUS.map((s) => (
               <span key={s.value}>
-                {s.icon} {s.label} {byStatus(w, s.value).length}
+                {s.icon} {s.label} {countStatus(w, s.value)}
               </span>
             ))}
-            {totalDamage(w) > 0 && <span>💥 {formatDamage(totalDamage(w))}</span>}
+            {totalDamage(w) > 0 && (
+              <span>💥 {formatDamage(totalDamage(w))}</span>
+            )}
             {w.recordedBy && <span>✍️ {w.recordedBy}</span>}
           </span>
         </button>
@@ -394,7 +409,8 @@ function WarDetail({
   const top = joined[0]?.damage ?? 0;
   const total = totalDamage(war);
   const stages = war.stages.filter((s) => s.our !== null || s.enemy !== null);
-  const num = (v: number | null) => (v === null ? "—" : v.toLocaleString("en-US"));
+  const num = (v: number | null) =>
+    v === null ? "—" : v.toLocaleString("en-US");
 
   return createPortal(
     <div
@@ -467,6 +483,12 @@ function WarDetail({
           </div>
         )}
 
+        {stages.length > 0 && (
+          <div className="mt-3">
+            <StageChart war={war} />
+          </div>
+        )}
+
         <h4 className="mb-2 mt-4 font-display">
           ⚔️ มาวอ {joined.length} คน
           {total > 0 && ` · ดาเมจรวม ${formatDamage(total)}`}
@@ -478,7 +500,7 @@ function WarDetail({
               className="flex items-center gap-2 rounded-lg px-2 py-1"
               style={{
                 // แถบยาวตามสัดส่วนดาเมจเทียบกับอันดับ 1
-                background: `linear-gradient(90deg, color-mix(in srgb, var(--blue) 30%, transparent) ${
+                background: `linear-gradient(90deg, color-mix(in srgb, var(--chart-blue) 30%, transparent) ${
                   top ? ((e.damage ?? 0) / top) * 100 : 0
                 }%, transparent 0)`,
               }}
@@ -501,7 +523,10 @@ function WarDetail({
         ))}
 
         {war.note && (
-          <p className="panel-inset mt-4 p-3" style={{ whiteSpace: "pre-line" }}>
+          <p
+            className="panel-inset mt-4 p-3"
+            style={{ whiteSpace: "pre-line" }}
+          >
             📝 {war.note}
           </p>
         )}

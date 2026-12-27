@@ -3,17 +3,15 @@
 export const WAR_ROOM_SIZE = 20; // ห้องวอเข้าได้ฝั่งละ 20 คน (20v20)
 export const WAR_STAGES = 3; // จำนวนด่านต่อนัด
 export const MAX_WAR_IMAGES = 6; // รูปหลักฐานต่อนัด (ใช้ทั้ง API และ UI)
-// ชนิดรูปที่รับ — ตรงกับที่ Claude API อ่านได้
+// ชนิดรูปที่รับ (browser เปิดได้ทุกตัว)
 export const WAR_IMAGE_TYPES = [
   "image/jpeg",
   "image/png",
   "image/webp",
   "image/gif",
 ] as const;
-export type WarImageType = (typeof WAR_IMAGE_TYPES)[number];
 
-export const WAR_CONFLICT_MESSAGE =
-  "นัดนี้มีคนแก้ไขไปก่อนแล้ว ให้รีเฟรชแล้วดูอีกที";
+export const WAR_CONFLICT_MESSAGE = "นัดนี้มีคนแก้ไขไปก่อนแล้ว ให้รีเฟรชแล้วดูอีกที";
 
 export type WarStatus = "joined" | "full" | "absent";
 export type WarResult = "win" | "lose" | "draw";
@@ -29,11 +27,12 @@ export const WAR_STATUS: {
   { value: "absent", label: "ไม่มา", icon: "🚫", color: "var(--red)" },
 ];
 
-export const WAR_RESULT: { value: WarResult; label: string; color: string }[] = [
-  { value: "win", label: "ชนะ", color: "var(--green)" },
-  { value: "draw", label: "เสมอ", color: "var(--gold)" },
-  { value: "lose", label: "แพ้", color: "var(--red)" },
-];
+export const WAR_RESULT: { value: WarResult; label: string; color: string }[] =
+  [
+    { value: "win", label: "ชนะ", color: "var(--green)" },
+    { value: "draw", label: "เสมอ", color: "var(--gold)" },
+    { value: "lose", label: "แพ้", color: "var(--red)" },
+  ];
 
 export type WarStage = { our: number | null; enemy: number | null };
 
@@ -63,17 +62,6 @@ export type PublicWar = {
 
 export type WarInput = Omit<PublicWar, "id" | "updatedAt" | "images">;
 
-// ผลการอ่านรูป 1 รูป (หลังแปลงหน่วย + จับคู่สมาชิกแล้ว)
-export type WarReadResult = {
-  opponent: string | null;
-  ourScore: number | null;
-  enemyScore: number | null;
-  stages: WarStage[];
-  seasonPoints: number | null;
-  season: number | null;
-  rows: { name: string; memberId: string | null; damage: number | null }[];
-};
-
 // ชื่อสำหรับเทียบ: ตัดช่องว่าง + ไม่สนตัวพิมพ์
 export function normalizeName(name: string): string {
   return name.normalize("NFKC").replace(/\s+/g, "").toLowerCase();
@@ -91,20 +79,32 @@ const UNIT_TO_B: Record<string, number> = {
   T: 1e3,
 };
 
-export function toDamageB(value: number, unit: string): number | null {
-  const mul = UNIT_TO_B[unit.toUpperCase()];
-  if (!mul || !Number.isFinite(value) || value < 0) return null;
-  return Math.round(value * mul * 100) / 100;
-}
-
-// อ่านช่องกรอกดาเมจ: "17,381.95" / "17381.95B" / "17.38T" → หน่วย B
+// อ่านช่องกรอกดาเมจ: "17,381.95" / "17381.95B" / "17.38T" / "10,348.26B (6%)" → หน่วย B
 // ว่าง = null · อ่านไม่ออก = undefined
 export function parseDamageText(text: string): number | null | undefined {
-  const t = text.replace(/[,\s]/g, "");
+  const t = text.replace(/\(\d+%\)/, "").replace(/[,\s]/g, "");
   if (!t) return null;
   const m = /^(\d+(?:\.\d+)?)([KMBT])?$/i.exec(t);
   if (!m) return undefined;
-  return toDamageB(Number(m[1]), m[2] ?? "B") ?? undefined;
+  return (
+    Math.round(Number(m[1]) * UNIT_TO_B[(m[2] ?? "B").toUpperCase()] * 100) /
+    100
+  );
+}
+
+// แยกข้อความหลายบรรทัดที่วาง (เช่นก๊อปจาก Live Text / Google Lens) เป็นดาเมจทีละบรรทัด
+// "Lv. 262 Hiyosaka 10,348.26B (6%)" → "10,348.26B" · หาเลขท้ายบรรทัดไม่เจอ = คืนบรรทัดเดิมให้คนแก้
+export function splitDamageLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const m = /(?:^|\s)(\d[\d,]*(?:\.\d+)?\s*[KMBT]?)\s*(?:\(\d+%\))?$/i.exec(
+        l,
+      );
+      return m ? m[1] : l;
+    });
 }
 
 export function formatDamage(b: number): string {
@@ -131,6 +131,23 @@ export function formatWarDate(key: string): string {
     month: "short",
     year: "2-digit",
   });
+}
+
+// ป้ายสั้นใต้กราฟ "27 ธ.ค."
+export function formatShortDate(key: string): string {
+  return new Date(`${key}T00:00:00Z`).toLocaleDateString("th-TH", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+  });
+}
+
+export function countStatus(w: PublicWar, s: WarStatus): number {
+  return w.entries.filter((e) => e.status === s).length;
+}
+
+export function totalDamage(w: PublicWar): number {
+  return w.entries.reduce((n, e) => n + (e.damage ?? 0), 0);
 }
 
 export type MemberWarStat = {

@@ -6,16 +6,17 @@ import { createPortal } from "react-dom";
 import {
   createWar,
   deleteWarImage,
-  readWarScreenshot,
   updateWar,
   uploadWarImage,
 } from "@/lib/api";
 import {
+  formatDamage,
   formatWarDate,
   MAX_WAR_IMAGES,
   normalizeName,
   parseDamageText,
   resultFromScore,
+  splitDamageLines,
   todayKey,
   WAR_RESULT,
   WAR_ROOM_SIZE,
@@ -23,7 +24,6 @@ import {
   WAR_STATUS,
   type PublicWar,
   type PublicWarEntry,
-  type WarReadResult,
   type WarResult,
   type WarStatus,
 } from "@/lib/guildWar";
@@ -32,64 +32,55 @@ import type { GuildDetail } from "@/lib/serialize";
 import { saveWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
 
-type Row = { status: WarStatus | null; damage: string };
-type Extra = Row & { ign: string }; // ชื่อที่ไม่อยู่ในรายชื่อสมาชิก
+// คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในนัดนี้แต่ออกจากกิลด์แล้ว (memberId null)
+type Person = { key: string; memberId: string | null; ign: string };
 type Roster = {
-  rows: Record<string, Row>; // memberId → สถานะ
-  extras: Extra[];
-  aliases: Record<string, string>; // ชื่อที่ AI อ่านได้ → memberId ที่คนจับคู่ให้เอง
+  status: Record<string, WarStatus | null>; // key → สถานะ (null = ไม่นับในนัดนี้)
+  damage: Record<string, string>; // key → ข้อความในช่องดาเมจ
+  order: string[]; // คนที่มาวอ เรียงตามลำดับที่แตะ (= ลำดับในรูป)
 };
-type NewImage = {
-  id: string;
-  file: File;
-  url: string;
-  state: "new" | "done" | "error";
-  msg: string;
-};
+type NewImage = { id: string; file: File; url: string };
 
-const NO_ROW: Row = { status: null, damage: "" };
+const statusOf = (s: WarStatus) => WAR_STATUS.find((x) => x.value === s)!;
 
-function initRoster(guild: GuildDetail, war: PublicWar | null): Roster {
-  const rows: Record<string, Row> = {};
-  // นัดใหม่: ทุกคน "ไม่มา" ไว้ก่อน แล้วติ๊กคนที่มา
+function listPeople(guild: GuildDetail, war: PublicWar | null): Person[] {
+  const ids = new Set(guild.members.map((m) => m.id));
+  return [
+    ...guild.members.map((m) => ({ key: m.id, memberId: m.id, ign: m.ign })),
+    ...(war?.entries ?? [])
+      .filter((e) => !e.memberId || !ids.has(e.memberId))
+      .map((e) => ({ key: `x:${e.ign}`, memberId: null, ign: e.ign })),
+  ];
+}
+
+const byDamage = (a: PublicWarEntry, b: PublicWarEntry) =>
+  (b.damage ?? -1) - (a.damage ?? -1);
+
+function initRoster(people: Person[], war: PublicWar | null): Roster {
+  const roster: Roster = { status: {}, damage: {}, order: [] };
+  // นัดใหม่: ทุกคน "ไม่มา" ไว้ก่อน แล้วแตะคนที่มา
   // แก้นัดเก่า: คนที่เข้ากิลด์ทีหลังไม่มีข้อมูล = ไม่นับ
-  for (const m of guild.members) {
-    rows[m.id] = war ? NO_ROW : { status: "absent", damage: "" };
+  for (const p of people) roster.status[p.key] = war ? null : "absent";
+  for (const e of [...(war?.entries ?? [])].sort(byDamage)) {
+    const p = people.find((x) =>
+      e.memberId ? x.memberId === e.memberId : x.key === `x:${e.ign}`,
+    );
+    if (!p) continue;
+    roster.status[p.key] = e.status;
+    if (e.damage !== null) roster.damage[p.key] = String(e.damage);
+    if (e.status === "joined") roster.order.push(p.key);
   }
-  const extras: Extra[] = [];
-  for (const e of war?.entries ?? []) {
-    const row = { status: e.status, damage: e.damage?.toString() ?? "" };
-    if (e.memberId && rows[e.memberId]) rows[e.memberId] = row;
-    else extras.push({ ...row, ign: e.ign });
-  }
-  return { rows, extras, aliases: {} };
+  return roster;
 }
 
-// ดาเมจในแมตช์มีแต่เพิ่ม → หลายรูปอ่านได้ไม่เท่ากันให้ใช้ค่ามากสุด
-function maxDamage(current: string, read: number | null): string {
-  if (read === null) return current;
-  const cur = parseDamageText(current);
-  return typeof cur === "number" && cur >= read ? current : String(read);
-}
-
-function mergeRead(prev: Roster, read: WarReadResult["rows"]): Roster {
-  const rows = { ...prev.rows };
-  const extras = [...prev.extras];
-  for (const r of read) {
-    const key = normalizeName(r.name);
-    const memberId = r.memberId ?? prev.aliases[key];
-    if (memberId && rows[memberId]) {
-      const damage = maxDamage(rows[memberId].damage, r.damage);
-      rows[memberId] = { status: "joined", damage };
-      continue;
-    }
-    const i = extras.findIndex((e) => normalizeName(e.ign) === key);
-    const damage = maxDamage(i >= 0 ? extras[i].damage : "", r.damage);
-    const extra: Extra = { ign: r.name, status: "joined", damage };
-    if (i >= 0) extras[i] = extra;
-    else extras.push(extra);
-  }
-  return { ...prev, rows, extras };
+// เปลี่ยนสถานะ 1 คน + ดูแลลำดับคนที่มา (ค่าดาเมจที่พิมพ์ไว้ไม่หาย เผื่อแตะพลาด)
+function setStatus(r: Roster, key: string, status: WarStatus | null): Roster {
+  const rest = r.order.filter((k) => k !== key);
+  return {
+    ...r,
+    status: { ...r.status, [key]: status },
+    order: status === "joined" ? [...rest, key] : rest,
+  };
 }
 
 const intText = (v: number | null | undefined) => (v == null ? "" : String(v));
@@ -97,22 +88,21 @@ const toInt = (s: string) => (/^-?\d+$/.test(s) ? Number(s) : null);
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
 const signed = (s: string) => (s.trim().startsWith("-") ? "-" : "") + digits(s);
 
-// ฟอร์มลง/แก้สถิติ 1 นัด
+// ฟอร์มลง/แก้สถิติ 1 นัด — วางรูปไว้ข้าง ๆ แล้วแตะชื่อ + ไล่พิมพ์ดาเมจ
 export function GuildWarForm({
   guild,
   war,
   wars,
-  canRead,
   onClose,
   onSaved,
 }: {
   guild: GuildDetail;
   war: PublicWar | null; // null = ลงนัดใหม่
-  wars: PublicWar[];
-  canRead: boolean; // เปิดใช้อ่านรูปด้วย AI แล้ว
+  wars: PublicWar[]; // ใหม่ → เก่า
   onClose: () => void;
-  onSaved: (notice: string) => void;
+  onSaved: (notice: string, season: number | null) => void;
 }) {
+  const [people] = useState(() => listPeople(guild, war));
   const [warDate, setWarDate] = useState(war?.warDate ?? todayKey());
   const [opponent, setOpponent] = useState(war?.opponent ?? "");
   const [result, setResult] = useState<WarResult | null>(war?.result ?? null);
@@ -131,27 +121,39 @@ export function GuildWarForm({
   );
   const [note, setNote] = useState(war?.note ?? "");
   const [recordedBy, setRecordedBy] = useState(war?.recordedBy ?? "");
-  const [roster, setRoster] = useState(() => initRoster(guild, war));
+  const [roster, setRoster] = useState(() => initRoster(people, war));
+  const [pen, setPen] = useState<WarStatus>("joined"); // แตะชื่อแล้วได้สถานะไหน
   const [images, setImages] = useState<NewImage[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [readNote, setReadNote] = useState("");
   const [confirmClose, setConfirmClose] = useState(false);
 
   // มีอะไรเปลี่ยนจากตอนเปิดฟอร์มไหม (กันปิดทิ้งงานที่กรอก)
   const sig = JSON.stringify([
-    warDate, opponent, result, our, enemy, stages, seasonPoints, season,
-    note, recordedBy, roster, images.map((im) => im.id), removedIds,
+    warDate,
+    opponent,
+    result,
+    our,
+    enemy,
+    stages,
+    seasonPoints,
+    season,
+    note,
+    recordedBy,
+    roster,
+    images.map((im) => im.id),
+    removedIds,
   ]);
   const [initialSig] = useState(sig);
   const dirty = sig !== initialSig;
 
-  const keptImages = (war?.images ?? []).filter(
-    (im) => !removedIds.includes(im.id),
-  );
-  const room = MAX_WAR_IMAGES - keptImages.length - images.length;
+  const pictures = [
+    ...(war?.images ?? []).filter((im) => !removedIds.includes(im.id)),
+    ...images,
+  ];
+  const room = MAX_WAR_IMAGES - pictures.length;
 
   // คืนหน่วยความจำของ preview ตอนปิดฟอร์ม
   const urls = useRef<string[]>([]);
@@ -164,9 +166,7 @@ export function GuildWarForm({
     async (files: File[]) => {
       const pics = files.filter((f) => f.type.startsWith("image/"));
       if (pics.length === 0) return;
-      setError(
-        pics.length > room ? `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อนัด` : "",
-      );
+      setError(pics.length > room ? `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อนัด` : "");
       for (const f of pics.slice(0, Math.max(0, room))) {
         try {
           const file = await shrinkForUpload(f);
@@ -174,7 +174,7 @@ export function GuildWarForm({
           urls.current.push(url);
           setImages((list) => [
             ...list,
-            { id: crypto.randomUUID(), file, url, state: "new", msg: "" },
+            { id: crypto.randomUUID(), file, url },
           ]);
         } catch (e) {
           setError(e instanceof Error ? e.message : "เปิดรูปไม่ได้");
@@ -196,6 +196,14 @@ export function GuildWarForm({
     return () => window.removeEventListener("paste", onPaste);
   }, [addFiles]);
 
+  function removePicture(id: string) {
+    if (images.some((im) => im.id === id)) {
+      setImages((l) => l.filter((im) => im.id !== id));
+    } else {
+      setRemovedIds((l) => [...l, id]);
+    }
+  }
+
   function changeScore(nextOur: string, nextEnemy: string) {
     setOur(nextOur);
     setEnemy(nextEnemy);
@@ -215,86 +223,41 @@ export function GuildWarForm({
     }
   }
 
-  async function readImages() {
-    const targets = images.filter((im) => im.state !== "done");
-    setBusy(true);
-    setError("");
-    setReadNote("");
-    const settled = await Promise.allSettled(
-      targets.map((im) => readWarScreenshot(guild.id, im.file)),
-    );
-    const names = new Set<string>();
-    settled.forEach((r, i) => {
-      const id = targets[i].id;
-      const failed = r.status === "rejected";
-      const msg = failed && r.reason instanceof Error ? r.reason.message : "";
-      setImages((list) =>
-        list.map((im) =>
-          im.id === id ? { ...im, state: failed ? "error" : "done", msg } : im,
-        ),
-      );
-      if (failed) return;
-      const v = r.value;
-      v.rows.forEach((row) => names.add(row.memberId ?? row.name));
-      setRoster((prev) => mergeRead(prev, v.rows));
-      if (v.opponent) setOpponent(v.opponent);
-      if (v.season !== null) setSeason(String(v.season));
-      if (v.seasonPoints !== null) setSeasonPoints(String(v.seasonPoints));
-      if (v.stages.length > 0) {
-        setStages((prev) =>
-          prev.map((s, j) => ({
-            our: intText(v.stages[j]?.our) || s.our,
-            enemy: intText(v.stages[j]?.enemy) || s.enemy,
-          })),
-        );
-      }
-      if (v.ourScore !== null && v.enemyScore !== null) {
-        changeScore(String(v.ourScore), String(v.enemyScore));
-      }
-    });
-    const ok = settled.filter((r) => r.status === "fulfilled").length;
-    if (ok > 0) {
-      setReadNote(
-        `อ่านแล้ว ${ok} รูป พบ ${names.size} ชื่อ — ตรวจตัวเลขกับรูปก่อนบันทึก`,
-      );
+  // แตะชื่อ = ใส่สถานะที่เลือกไว้ · แตะซ้ำ = กลับเป็น "ไม่มา" (ถ้าไม่มาอยู่แล้ว = ไม่นับในนัดนี้)
+  function tap(key: string) {
+    const next =
+      roster.status[key] !== pen ? pen : pen === "absent" ? null : "absent";
+    setRoster(setStatus(roster, key, next));
+  }
+
+  // นัดก่อนหน้า (ไว้ก๊อปรายชื่อคนที่มา)
+  const previous = war ? undefined : wars[0];
+  function copyPrevious() {
+    let next = roster;
+    for (const e of [...(previous?.entries ?? [])].sort(byDamage)) {
+      if (e.status !== "joined" || !e.memberId) continue;
+      // เติมเฉพาะคนที่ยัง "ไม่มา" — ไม่ทับคนที่ตั้งสถานะไว้แล้ว
+      if (roster.status[e.memberId] !== "absent") continue;
+      next = setStatus(next, e.memberId, "joined");
     }
-    setBusy(false);
+    setRoster(next);
   }
 
-  function setRow(memberId: string, patch: Partial<Row>) {
-    setRoster((prev) => ({
-      ...prev,
-      rows: {
-        ...prev.rows,
-        [memberId]: { ...(prev.rows[memberId] ?? NO_ROW), ...patch },
-      },
-    }));
+  // ช่องดาเมจ: Enter = ช่องถัดไป · วางหลายบรรทัด = ไล่เติมลงล่าง
+  const damageInputs = useRef(new Map<string, HTMLInputElement>());
+  function focusDamage(index: number) {
+    const el = damageInputs.current.get(roster.order[index]);
+    el?.focus();
+    el?.select();
   }
-
-  // จับคู่ชื่อที่ AI หาไม่เจอเข้ากับสมาชิกจริง
-  function linkExtra(index: number, memberId: string) {
-    setRoster((prev) => {
-      const ex = prev.extras[index];
-      const cur = prev.rows[memberId] ?? NO_ROW;
-      return {
-        rows: {
-          ...prev.rows,
-          [memberId]: {
-            status: ex.status,
-            damage: maxDamage(cur.damage, parseDamageText(ex.damage) ?? null),
-          },
-        },
-        extras: prev.extras.filter((_, i) => i !== index),
-        aliases: { ...prev.aliases, [normalizeName(ex.ign)]: memberId },
-      };
+  function pasteDamage(index: number, text: string) {
+    const lines = splitDamageLines(text);
+    const damage = { ...roster.damage };
+    lines.forEach((line, i) => {
+      const key = roster.order[index + i];
+      if (key) damage[key] = line;
     });
-  }
-
-  function removeExtra(index: number) {
-    setRoster((prev) => ({
-      ...prev,
-      extras: prev.extras.filter((_, i) => i !== index),
-    }));
+    setRoster({ ...roster, damage });
   }
 
   const sameDay = wars.filter((w) => w.id !== war?.id && w.warDate === warDate);
@@ -302,43 +265,38 @@ export function GuildWarForm({
     (w) => normalizeName(w.opponent) === normalizeName(opponent),
   );
   const count = (s: WarStatus) =>
-    [...Object.values(roster.rows), ...roster.extras].filter(
-      (r) => r.status === s,
-    ).length;
+    people.filter((p) => roster.status[p.key] === s).length;
+  const joined = roster.order.map((k) => people.find((p) => p.key === k)!);
+  const parsed = joined.map((p) => parseDamageText(roster.damage[p.key] ?? ""));
+  const filled = parsed.filter((d) => typeof d === "number").length;
+  const total = parsed.reduce<number>((n, d) => n + (d ?? 0), 0);
   const stageSum = (k: "our" | "enemy") =>
     stages.every((s) => s[k])
       ? stages.reduce((n, s) => n + Number(s[k]), 0)
       : null;
-  const sumMismatch =
-    (stageSum("our") !== null && our !== "" && stageSum("our") !== toInt(our)) ||
-    (stageSum("enemy") !== null &&
-      enemy !== "" &&
-      stageSum("enemy") !== toInt(enemy));
+  const mismatch = (k: "our" | "enemy", v: string) =>
+    stageSum(k) !== null && v !== "" && stageSum(k) !== toInt(v);
 
   async function save() {
     setError("");
     if (!opponent.trim()) return setError("กรอกชื่อกิลด์คู่แข่งก่อน");
     if (!result) return setError("เลือกผลแพ้/ชนะก่อน");
     if (duplicate) return setError("นัดนี้มีคนลงไว้แล้ว ลงซ้ำไม่ได้");
-
-    const entries: PublicWarEntry[] = [];
-    const all = [
-      ...guild.members.map((m) => ({
-        memberId: m.id as string | null,
-        ign: m.ign,
-        ...(roster.rows[m.id] ?? NO_ROW),
-      })),
-      ...roster.extras.map((e) => ({ memberId: null, ...e })),
-    ];
-    for (const r of all) {
-      if (!r.status) continue;
-      const damage = r.status === "joined" ? parseDamageText(r.damage) : null;
-      if (damage === undefined) {
-        return setError(`ดาเมจของ ${r.ign} ไม่ถูกต้อง (เช่น 17381.95)`);
-      }
-      entries.push({ memberId: r.memberId, ign: r.ign, status: r.status, damage });
+    const bad = parsed.indexOf(undefined);
+    if (bad >= 0) {
+      focusDamage(bad);
+      return setError(`ดาเมจของ ${joined[bad].ign} ไม่ถูกต้อง (เช่น 17381.95)`);
     }
 
+    const entries: PublicWarEntry[] = people.flatMap((p) => {
+      const status = roster.status[p.key];
+      if (!status) return [];
+      const damage =
+        status === "joined"
+          ? (parseDamageText(roster.damage[p.key] ?? "") ?? null)
+          : null;
+      return [{ memberId: p.memberId, ign: p.ign, status, damage }];
+    });
     const input = {
       warDate,
       opponent: opponent.trim(),
@@ -391,14 +349,12 @@ export function GuildWarForm({
       failed
         ? `บันทึกสถิติแล้ว แต่จัดการรูปไม่สำเร็จ ${failed} รูป (${reason}) — กดแก้ไขเพื่อลองใหม่`
         : "",
+      input.season,
     );
   }
 
   const q = normalizeName(search);
-  const shownMembers = guild.members.filter((m) =>
-    normalizeName(m.ign).includes(q),
-  );
-  const unread = images.filter((im) => im.state !== "done").length;
+  const shown = people.filter((p) => normalizeName(p.ign).includes(q));
 
   return createPortal(
     <div
@@ -409,7 +365,9 @@ export function GuildWarForm({
         role="dialog"
         aria-modal="true"
         aria-label={war ? "แก้ไขสถิติกิลด์วอ" : "ลงสถิติกิลด์วอ"}
-        className="panel flex max-h-[94vh] w-full max-w-3xl flex-col"
+        className={`panel flex max-h-[96dvh] w-full flex-col ${
+          pictures.length > 0 ? "max-w-3xl lg:max-w-[1400px]" : "max-w-3xl"
+        }`}
       >
         <div className="flex items-center justify-between gap-2 p-4 pb-2">
           <h3 className="text-orange" style={{ margin: 0 }}>
@@ -426,371 +384,349 @@ export function GuildWarForm({
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
-          {/* 1) รูป */}
-          <section className="panel-inset p-3">
-            <div className="mb-1 font-display">
-              📷 รูปจากเกม ({keptImages.length + images.length}/{MAX_WAR_IMAGES})
-            </div>
-            <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
-              แคปตารางดาเมจช่วงท้ายด่าน 3 ให้ครบทุกชื่อ + หน้าสรุปผล · กด
-              Ctrl+V วางได้เลย
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {keptImages.map((im) => (
-                <Thumb
-                  key={im.id}
-                  url={im.url}
-                  onRemove={() => setRemovedIds((l) => [...l, im.id])}
-                />
-              ))}
-              {images.map((im) => (
-                <Thumb
-                  key={im.id}
-                  url={im.url}
-                  tag={
-                    im.state === "done" ? "✓" : im.state === "error" ? "⚠" : ""
-                  }
-                  onRemove={() =>
-                    setImages((l) => l.filter((x) => x.id !== im.id))
-                  }
-                />
-              ))}
-              {room > 0 && (
-                <label
-                  className="slot slot--clickable flex items-center justify-center"
-                  style={{ width: 96, height: 64, fontSize: 24 }}
-                  title="เพิ่มรูป"
-                >
-                  ＋
+        {/* มีรูป: จอใหญ่วางรูปซ้าย-ฟอร์มขวา · มือถือรูปค้างด้านบน เลื่อนกรอกข้างล่าง */}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 lg:flex-row">
+          {pictures.length > 0 && (
+            <ImageViewer
+              pictures={pictures}
+              room={room}
+              onAdd={addFiles}
+              onRemove={removePicture}
+            />
+          )}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto pb-4 pr-1">
+            {pictures.length === 0 && (
+              <label
+                className="slot slot--clickable block p-3 text-center"
+                style={{ height: "auto" }}
+              >
+                📷 เพิ่มรูปจากเกม หรือกด Ctrl+V วาง
+                <span className="block text-ink-soft" style={{ fontSize: 14 }}>
+                  รูปจะอยู่ข้างฟอร์มให้ดูไปกรอกไป (ไม่ใส่ก็ได้)
+                </span>
+                <FileInput onAdd={addFiles} />
+              </label>
+            )}
+
+            {/* 2) เจอใคร แพ้/ชนะ */}
+            <section className="flex flex-col gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="วันที่วอ">
                   <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={(e) => {
-                      addFiles(Array.from(e.target.files ?? []));
-                      e.target.value = "";
-                    }}
+                    type="date"
+                    className="input-pixel w-full"
+                    value={warDate}
+                    onChange={(e) => setWarDate(e.target.value)}
                   />
-                </label>
-              )}
-            </div>
-            {canRead ? (
-              images.length > 0 && (
-                <button
-                  className="btn-pixel btn-blue mt-3"
-                  onClick={readImages}
-                  disabled={busy || unread === 0}
+                </Field>
+                <Field label="เจอกิลด์">
+                  <input
+                    className="input-pixel w-full"
+                    value={opponent}
+                    maxLength={60}
+                    placeholder="ชื่อกิลด์คู่แข่ง"
+                    onChange={(e) => setOpponent(e.target.value)}
+                  />
+                </Field>
+              </div>
+              {sameDay.length > 0 && (
+                <p
+                  className={duplicate ? "text-red" : "text-ink-soft"}
+                  style={{ fontSize: 15 }}
                 >
-                  🤖{" "}
-                  {unread > 0
-                    ? `อ่านข้อมูลจากรูป (${unread})`
-                    : "อ่านครบทุกรูปแล้ว"}
-                </button>
-              )
-            ) : (
-              <p className="mt-2 text-ink-soft" style={{ fontSize: 14 }}>
-                🤖 ยังไม่ได้เปิดใช้อ่านรูปอัตโนมัติ — กรอกเองด้านล่างได้เลย
-              </p>
-            )}
-            {readNote && (
-              <p className="mt-2" style={{ fontSize: 15 }} role="status">
-                ✅ {readNote}
-              </p>
-            )}
-            {images
-              .filter((im) => im.state === "error")
-              .map((im) => (
-                <p key={im.id} className="mt-1 text-red" style={{ fontSize: 14 }}>
-                  ⚠ รูปที่ {images.indexOf(im) + 1}: {im.msg}
+                  ⚠ {formatWarDate(warDate)} มีสถิติเจอ{" "}
+                  {sameDay.map((w) => w.opponent).join(", ")} อยู่แล้ว
+                  {duplicate ? " — ลงซ้ำไม่ได้" : " ตรวจว่าไม่ใช่นัดเดียวกัน"}
                 </p>
-              ))}
-          </section>
+              )}
 
-          {/* 2) เจอใคร แพ้/ชนะ */}
-          <section className="flex flex-col gap-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="วันที่วอ">
-                <input
-                  type="date"
-                  className="input-pixel w-full"
-                  value={warDate}
-                  onChange={(e) => setWarDate(e.target.value)}
-                />
-              </Field>
-              <Field label="เจอกิลด์">
-                <input
-                  className="input-pixel w-full"
-                  value={opponent}
-                  maxLength={60}
-                  placeholder="ชื่อกิลด์คู่แข่ง"
-                  onChange={(e) => setOpponent(e.target.value)}
-                />
-              </Field>
-            </div>
-            {sameDay.length > 0 && (
-              <p
-                className={duplicate ? "text-red" : "text-ink-soft"}
-                style={{ fontSize: 15 }}
-              >
-                ⚠ {formatWarDate(warDate)} มีสถิติเจอ{" "}
-                {sameDay.map((w) => w.opponent).join(", ")} อยู่แล้ว
-                {duplicate ? " — ลงซ้ำไม่ได้" : " ตรวจว่าไม่ใช่นัดเดียวกัน"}
-              </p>
-            )}
-
-            <div>
-              <table
-                className="w-full"
-                style={{ fontSize: 15, tableLayout: "fixed" }}
-              >
-                <thead className="text-ink-soft">
-                  <tr>
-                    <th style={{ width: 62 }} />
-                    {stages.map((_, i) => (
-                      <th key={i} className="font-normal">
-                        ด่าน {i + 1}
-                      </th>
-                    ))}
-                    <th>แต้มรวม</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(["our", "enemy"] as const).map((side) => (
-                    <tr key={side}>
-                      <td className="pr-2" style={{ whiteSpace: "nowrap" }}>
-                        {side === "our" ? "เรา" : "คู่แข่ง"}
-                      </td>
-                      {stages.map((s, i) => (
-                        <td key={i} className="p-1">
+              <div>
+                <table
+                  className="w-full"
+                  style={{ fontSize: 15, tableLayout: "fixed" }}
+                >
+                  <thead className="text-ink-soft">
+                    <tr>
+                      <th style={{ width: 62 }} />
+                      {stages.map((_, i) => (
+                        <th key={i} className="font-normal">
+                          ด่าน {i + 1}
+                        </th>
+                      ))}
+                      <th>แต้มรวม</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(["our", "enemy"] as const).map((side) => (
+                      <tr key={side}>
+                        <td className="pr-2" style={{ whiteSpace: "nowrap" }}>
+                          {side === "our" ? "เรา" : "คู่แข่ง"}
+                        </td>
+                        {stages.map((s, i) => (
+                          <td key={i} className="p-1">
+                            <NumInput
+                              label={`ด่าน ${i + 1} ${side === "our" ? "เรา" : "คู่แข่ง"}`}
+                              value={s[side]}
+                              onChange={(v) => changeStage(i, side, digits(v))}
+                            />
+                          </td>
+                        ))}
+                        <td className="p-1">
                           <NumInput
-                            label={`ด่าน ${i + 1} ${side === "our" ? "เรา" : "คู่แข่ง"}`}
-                            value={s[side]}
-                            onChange={(v) => changeStage(i, side, digits(v))}
+                            label={`แต้มรวม ${side === "our" ? "เรา" : "คู่แข่ง"}`}
+                            value={side === "our" ? our : enemy}
+                            onChange={(v) =>
+                              side === "our"
+                                ? changeScore(digits(v), enemy)
+                                : changeScore(our, digits(v))
+                            }
                           />
                         </td>
-                      ))}
-                      <td className="p-1">
-                        <NumInput
-                          label={`แต้มรวม ${side === "our" ? "เรา" : "คู่แข่ง"}`}
-                          value={side === "our" ? our : enemy}
-                          onChange={(v) =>
-                            side === "our"
-                              ? changeScore(digits(v), enemy)
-                              : changeScore(our, digits(v))
-                          }
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {sumMismatch && (
-              <p className="text-red" style={{ fontSize: 15 }}>
-                ⚠ แต้ม 3 ด่านรวมกันไม่เท่ากับแต้มรวม ตรวจอีกที
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span>ผล</span>
-              {WAR_RESULT.map((r) => (
-                <Toggle
-                  key={r.value}
-                  on={result === r.value}
-                  color={r.color}
-                  onClick={() => setResult(r.value)}
-                >
-                  {r.label}
-                </Toggle>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Field label="แต้มซีซั่นที่ได้">
-                <NumInput
-                  label="แต้มซีซั่นที่ได้"
-                  value={seasonPoints}
-                  onChange={(v) => setSeasonPoints(signed(v))}
-                />
-              </Field>
-              <Field label="ฤดูกาล">
-                <NumInput
-                  label="ฤดูกาล"
-                  value={season}
-                  onChange={(v) => setSeason(digits(v))}
-                />
-              </Field>
-              <Field label="ผู้ลงสถิติ">
-                <select
-                  className="input-pixel w-full"
-                  value={recordedBy}
-                  onChange={(e) => setRecordedBy(e.target.value)}
-                >
-                  <option value="">ไม่ระบุ</option>
-                  {/* ชื่อเดิมที่ไม่อยู่ในกิลด์แล้ว */}
-                  {recordedBy &&
-                    !guild.members.some((m) => m.ign === recordedBy) && (
-                      <option value={recordedBy}>{recordedBy}</option>
-                    )}
-                  {guild.members.map((m) => (
-                    <option key={m.id} value={m.ign}>
-                      {m.ign}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-          </section>
-
-          {/* 3) สมาชิก + ดาเมจ */}
-          <section>
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <span className="font-display">👥 สมาชิก</span>
-              {WAR_STATUS.map((s) => (
-                <span key={s.value} className="badge">
-                  {s.icon} {s.label} {count(s.value)}
-                </span>
-              ))}
-              <input
-                className="input-pixel ml-auto"
-                style={{ maxWidth: 180 }}
-                placeholder="🔎 ค้นหาชื่อ"
-                aria-label="ค้นหาชื่อสมาชิก"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            {count("joined") > WAR_ROOM_SIZE && (
-              <p className="mb-2 text-red" style={{ fontSize: 15 }}>
-                ⚠ ติ๊ก &quot;มาวอ&quot; เกิน {WAR_ROOM_SIZE} คน
-                (ห้องเข้าได้ฝั่งละ {WAR_ROOM_SIZE})
-              </p>
-            )}
-
-            {roster.extras.length > 0 && (
-              <div className="panel-inset mb-3 p-3">
-                <p className="mb-2" style={{ fontSize: 15 }}>
-                  ❓ ชื่อที่ไม่ตรงกับสมาชิกคนไหน — เลือกว่าเป็นใคร
-                  หรือปล่อยไว้เพื่อบันทึกเป็นชื่อนี้
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {(mismatch("our", our) || mismatch("enemy", enemy)) && (
+                <p className="text-red" style={{ fontSize: 15 }}>
+                  ⚠ แต้ม 3 ด่านรวมกันไม่เท่ากับแต้มรวม ตรวจอีกที
                 </p>
-                {roster.extras.map((e, i) => (
-                  <div
-                    key={e.ign}
-                    className="flex flex-wrap items-center gap-2 py-1"
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span>ผล</span>
+                {WAR_RESULT.map((r) => (
+                  <Toggle
+                    key={r.value}
+                    on={result === r.value}
+                    color={r.color}
+                    onClick={() => setResult(r.value)}
                   >
-                    <span className="min-w-0 flex-1 truncate">
-                      {e.ign}
-                      {e.damage && (
-                        <span className="text-ink-soft"> · {e.damage}B</span>
-                      )}
-                    </span>
-                    <select
-                      className="input-pixel"
-                      style={{ maxWidth: 190 }}
-                      value=""
-                      aria-label={`${e.ign} คือสมาชิกคนไหน`}
-                      onChange={(ev) => linkExtra(i, ev.target.value)}
-                    >
-                      <option value="" disabled>
-                        เลือกสมาชิก
-                      </option>
-                      {guild.members.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.ign}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      className="btn-pixel btn-ghost"
-                      style={{ padding: "2px 10px" }}
-                      onClick={() => removeExtra(i)}
-                      aria-label={`เอา ${e.ign} ออก`}
-                    >
-                      ✕
-                    </button>
-                  </div>
+                    {r.label}
+                  </Toggle>
                 ))}
               </div>
-            )}
 
-            <div className="flex flex-col">
-              {shownMembers.map((m) => {
-                const row = roster.rows[m.id] ?? NO_ROW;
-                const bad =
-                  row.status === "joined" &&
-                  parseDamageText(row.damage) === undefined;
-                return (
-                  <div
-                    key={m.id}
-                    className="flex flex-wrap items-center gap-2 py-2"
-                    style={{ borderTop: "1px solid var(--wood-soft)" }}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <Field label="แต้มซีซั่นที่ได้">
+                  <NumInput
+                    label="แต้มซีซั่นที่ได้"
+                    value={seasonPoints}
+                    onChange={(v) => setSeasonPoints(signed(v))}
+                  />
+                </Field>
+                <Field label="ฤดูกาล">
+                  <NumInput
+                    label="ฤดูกาล"
+                    value={season}
+                    onChange={(v) => setSeason(digits(v))}
+                  />
+                </Field>
+                <Field label="ผู้ลงสถิติ">
+                  <select
+                    className="input-pixel w-full"
+                    value={recordedBy}
+                    onChange={(e) => setRecordedBy(e.target.value)}
                   >
-                    <span className="min-w-[110px] flex-1 truncate">
-                      {m.ign}
-                    </span>
-                    <div className="flex gap-1">
-                      {WAR_STATUS.map((s) => (
-                        <Toggle
-                          key={s.value}
-                          on={row.status === s.value}
-                          color={s.color}
-                          label={`${m.ign} ${s.label}`}
-                          onClick={() =>
-                            // กดซ้ำ = ไม่นับคนนี้ในนัดนี้
-                            setRow(m.id, {
-                              status: row.status === s.value ? null : s.value,
+                    <option value="">ไม่ระบุ</option>
+                    {/* ชื่อเดิมที่ไม่อยู่ในกิลด์แล้ว */}
+                    {recordedBy &&
+                      !guild.members.some((m) => m.ign === recordedBy) && (
+                        <option value={recordedBy}>{recordedBy}</option>
+                      )}
+                    {guild.members.map((m) => (
+                      <option key={m.id} value={m.ign}>
+                        {m.ign}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+            </section>
+
+            {/* 3) ใครมาบ้าง — แตะชื่อ */}
+            <section>
+              <div className="font-display">👥 ใครมาบ้าง</div>
+              <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
+                เลือกสถานะแล้วแตะชื่อได้เลย · แตะคนมาวอไล่ตามอันดับในรูป
+                จะกรอกดาเมจต่อได้ง่าย
+              </p>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {WAR_STATUS.map((s) => (
+                  <Toggle
+                    key={s.value}
+                    on={pen === s.value}
+                    color={s.color}
+                    onClick={() => setPen(s.value)}
+                  >
+                    {s.icon} {s.label} {count(s.value)}
+                  </Toggle>
+                ))}
+                {previous && (
+                  <button
+                    className="btn-pixel btn-ghost"
+                    style={{ padding: "4px 10px", fontSize: 14 }}
+                    onClick={copyPrevious}
+                    title={`คนที่มาวอนัดเจอ ${previous.opponent}`}
+                  >
+                    📋 ใช้รายชื่อนัดก่อน
+                  </button>
+                )}
+                <input
+                  className="input-pixel"
+                  style={{ width: 170 }}
+                  placeholder="🔎 พิมพ์ชื่อ + Enter"
+                  aria-label="ค้นหาชื่อสมาชิก"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || !q || !shown[0]) return;
+                    e.preventDefault();
+                    // Enter = ใส่สถานะให้คนแรกที่เจอ (ไม่สลับออกถ้าใส่ไว้แล้ว)
+                    if (roster.status[shown[0].key] !== pen) tap(shown[0].key);
+                    setSearch("");
+                  }}
+                />
+              </div>
+              <div
+                className="grid gap-1"
+                style={{
+                  gridTemplateColumns: "repeat(auto-fill, minmax(128px, 1fr))",
+                }}
+              >
+                {shown.map((p) => {
+                  const st = roster.status[p.key];
+                  const s = st ? statusOf(st) : null;
+                  const strong = st === "joined" || st === "full";
+                  return (
+                    <button
+                      key={p.key}
+                      type="button"
+                      aria-label={`${p.ign} ${s?.label ?? "ไม่นับ"}`}
+                      onClick={() => tap(p.key)}
+                      className="flex items-center gap-1 text-left"
+                      style={{
+                        minHeight: 38,
+                        padding: "4px 8px",
+                        borderRadius: 10,
+                        fontSize: 15,
+                        cursor: "pointer",
+                        border: `2px ${st ? "solid" : "dashed"} ${strong ? s!.color : "var(--wood-soft)"}`,
+                        background: strong
+                          ? `color-mix(in srgb, ${s!.color} 28%, var(--paper-3))`
+                          : "var(--paper-3)",
+                        color: strong ? "var(--ink)" : "var(--ink-soft)",
+                      }}
+                    >
+                      <span aria-hidden style={{ fontSize: 13 }}>
+                        {s?.icon ?? "–"}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{p.ign}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {count("joined") > WAR_ROOM_SIZE && (
+                <p className="mt-2 text-red" style={{ fontSize: 15 }}>
+                  ⚠ มาวอเกิน {WAR_ROOM_SIZE} คน (ห้องเข้าได้ฝั่งละ {WAR_ROOM_SIZE})
+                </p>
+              )}
+            </section>
+
+            {/* 4) ดาเมจ — เฉพาะคนที่มา */}
+            <section>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <span className="font-display">💥 ดาเมจ (หน่วย B)</span>
+                <span className="text-ink-soft" style={{ fontSize: 14 }}>
+                  กรอกแล้ว {filled}/{joined.length}
+                  {total > 0 && ` · รวม ${formatDamage(total)}`}
+                </span>
+              </div>
+              {joined.length === 0 ? (
+                <p className="text-ink-soft" style={{ fontSize: 15 }}>
+                  แตะชื่อคนที่มาวอก่อน ช่องกรอกจะขึ้นตรงนี้
+                </p>
+              ) : (
+                <>
+                  <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
+                    พิมพ์แล้วกด Enter ไปคนถัดไป · ก๊อปตัวเลขหลายบรรทัดมาวางช่องแรก
+                    จะเติมลงล่างให้
+                  </p>
+                  <ol
+                    className="grid gap-x-4 gap-y-1"
+                    style={{
+                      gridTemplateColumns:
+                        "repeat(auto-fill, minmax(min(100%, 270px), 1fr))",
+                    }}
+                  >
+                    {joined.map((p, i) => (
+                      <li key={p.key} className="flex items-center gap-2">
+                        <span
+                          className="w-6 shrink-0 text-right text-ink-soft"
+                          style={{ fontSize: 14 }}
+                        >
+                          {i + 1}.
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{p.ign}</span>
+                        <input
+                          ref={(el) => {
+                            if (el) damageInputs.current.set(p.key, el);
+                            else damageInputs.current.delete(p.key);
+                          }}
+                          className="input-pixel"
+                          style={{
+                            width: 118,
+                            padding: "6px 10px",
+                            textAlign: "right",
+                            borderColor:
+                              parsed[i] === undefined
+                                ? "var(--red)"
+                                : undefined,
+                          }}
+                          inputMode="decimal"
+                          enterKeyHint={i < joined.length - 1 ? "next" : "done"}
+                          placeholder="0.00"
+                          aria-label={`ดาเมจ ${p.ign} หน่วย B`}
+                          aria-invalid={parsed[i] === undefined}
+                          value={roster.damage[p.key] ?? ""}
+                          onChange={(e) =>
+                            setRoster({
+                              ...roster,
+                              damage: {
+                                ...roster.damage,
+                                [p.key]: e.target.value,
+                              },
                             })
                           }
-                        >
-                          {s.label}
-                        </Toggle>
-                      ))}
-                    </div>
-                    {/* มือถือ: โชว์ช่องดาเมจเฉพาะคนที่มา จะได้ไม่ต้องเลื่อนยาว */}
-                    <div
-                      className={`items-center gap-1 ${
-                        row.status === "joined" ? "flex" : "hidden sm:flex"
-                      }`}
-                    >
-                      <input
-                        className="input-pixel"
-                        style={{
-                          width: 120,
-                          textAlign: "right",
-                          opacity: row.status === "joined" ? 1 : 0.45,
-                          borderColor: bad ? "var(--red)" : undefined,
-                        }}
-                        inputMode="decimal"
-                        placeholder="ดาเมจ"
-                        aria-label={`ดาเมจ ${m.ign} หน่วย B`}
-                        aria-invalid={bad}
-                        value={row.status === "joined" ? row.damage : ""}
-                        onChange={(e) =>
-                          setRow(m.id, {
-                            status: "joined",
-                            damage: e.target.value,
-                          })
-                        }
-                      />
-                      <span className="text-ink-soft">B</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                          onKeyDown={(e) => {
+                            if (e.key !== "Enter") return;
+                            e.preventDefault();
+                            focusDamage(i + 1);
+                          }}
+                          onPaste={(e) => {
+                            const text = e.clipboardData.getData("text");
+                            if (!/\n/.test(text.trim())) return;
+                            e.preventDefault();
+                            pasteDamage(i, text);
+                          }}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+            </section>
 
-          <Field label="หมายเหตุ">
-            <textarea
-              className="input-pixel w-full"
-              rows={2}
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </Field>
+            <Field label="หมายเหตุ">
+              <textarea
+                className="input-pixel w-full"
+                rows={2}
+                maxLength={500}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+          </div>
         </div>
 
         <div
@@ -806,7 +742,11 @@ export function GuildWarForm({
               ⚠ {error}
             </p>
           )}
-          <button className="btn-pixel btn-green" onClick={save} disabled={busy}>
+          <button
+            className="btn-pixel btn-green"
+            onClick={save}
+            disabled={busy}
+          >
             💾 บันทึก
           </button>
         </div>
@@ -898,62 +838,122 @@ function Toggle({
   );
 }
 
-function Thumb({
-  url,
-  tag,
+function FileInput({ onAdd }: { onAdd: (files: File[]) => void }) {
+  return (
+    <input
+      type="file"
+      accept="image/*"
+      multiple
+      hidden
+      onChange={(e) => {
+        onAdd(Array.from(e.target.files ?? []));
+        e.target.value = "";
+      }}
+    />
+  );
+}
+
+const ZOOMS = [1, 1.5, 2, 2.5, 3, 4];
+
+// รูปอ้างอิงข้างฟอร์ม — ซูมแล้วเลื่อนดูได้ จะได้ไม่ต้องสลับหน้าจอ
+function ImageViewer({
+  pictures,
+  room,
+  onAdd,
   onRemove,
 }: {
-  url: string;
-  tag?: string;
-  onRemove: () => void;
+  pictures: { id: string; url: string }[];
+  room: number;
+  onAdd: (files: File[]) => void;
+  onRemove: (id: string) => void;
 }) {
+  const [currentId, setCurrentId] = useState("");
+  const [zoom, setZoom] = useState(1);
+  const [hidden, setHidden] = useState(false);
+  const current = pictures.find((p) => p.id === currentId) ?? pictures[0];
+  const step = (d: number) => setZoom((z) => ZOOMS[ZOOMS.indexOf(z) + d] ?? z);
+  const small = { padding: "2px 10px", fontSize: 15 };
+
   return (
-    <div style={{ position: "relative" }}>
-      <a href={url} target="_blank" rel="noreferrer" title="ดูรูปเต็ม">
+    <section className="flex min-w-0 shrink-0 flex-col gap-2 lg:w-[52%] lg:pb-4">
+      <div className="flex flex-wrap items-center gap-1">
+        {pictures.map((p, i) => (
+          <button
+            key={p.id}
+            type="button"
+            className="badge"
+            aria-pressed={p.id === current.id}
+            style={{
+              cursor: "pointer",
+              background: p.id === current.id ? "var(--orange)" : undefined,
+              color: p.id === current.id ? "#fff" : undefined,
+            }}
+            onClick={() => setCurrentId(p.id)}
+          >
+            รูป {i + 1}
+          </button>
+        ))}
+        {room > 0 && (
+          <label className="badge" style={{ cursor: "pointer" }} title="เพิ่มรูป">
+            ＋ เพิ่ม
+            <FileInput onAdd={onAdd} />
+          </label>
+        )}
+        <span className="ml-auto flex gap-1">
+          <button
+            className="btn-pixel btn-ghost"
+            style={small}
+            onClick={() => step(-1)}
+            disabled={zoom === ZOOMS[0]}
+            aria-label="ซูมออก"
+          >
+            −
+          </button>
+          <button
+            className="btn-pixel btn-ghost"
+            style={small}
+            onClick={() => step(1)}
+            disabled={zoom === ZOOMS[ZOOMS.length - 1]}
+            aria-label="ซูมเข้า"
+          >
+            ＋
+          </button>
+          {/* ครอบด้วย span เพราะ .btn-pixel ตั้ง display เอง ทับ lg:hidden */}
+          <span className="lg:hidden">
+            <button
+              className="btn-pixel btn-ghost"
+              style={small}
+              onClick={() => setHidden((v) => !v)}
+            >
+              {hidden ? "โชว์รูป" : "ซ่อน"}
+            </button>
+          </span>
+          <button
+            className="btn-pixel btn-red"
+            style={small}
+            onClick={() => onRemove(current.id)}
+            aria-label="เอารูปออก"
+          >
+            🗑
+          </button>
+        </span>
+      </div>
+      <div
+        className={`panel-inset overflow-auto lg:block lg:max-h-none lg:min-h-0 lg:flex-1 ${
+          hidden ? "hidden" : "max-h-[30dvh]"
+        }`}
+      >
         <img
-          src={url}
+          src={current.url}
           alt="รูปจากเกม"
+          draggable={false}
           style={{
-            width: 96,
-            height: 64,
-            objectFit: "cover",
-            borderRadius: 8,
-            border: "1px solid var(--wood-soft)",
+            width: `${zoom * 100}%`,
+            maxWidth: "none",
+            display: "block",
           }}
         />
-      </a>
-      {tag && (
-        <span
-          className="badge"
-          style={{
-            position: "absolute",
-            left: 4,
-            bottom: 4,
-            padding: "0 6px",
-            background: tag === "✓" ? "var(--green)" : "var(--red)",
-            color: "#fff",
-          }}
-        >
-          {tag}
-        </span>
-      )}
-      <button
-        type="button"
-        className="badge"
-        style={{
-          position: "absolute",
-          top: -6,
-          right: -6,
-          cursor: "pointer",
-          background: "var(--red)",
-          color: "#fff",
-          padding: "0 6px",
-        }}
-        onClick={onRemove}
-        aria-label="เอารูปออก"
-      >
-        ✕
-      </button>
-    </div>
+      </div>
+    </section>
   );
 }

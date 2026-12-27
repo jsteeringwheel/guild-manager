@@ -217,9 +217,3 @@ model GuildWarImage {
 
   @@index([warId])
 }
-
-/// ตัวนับการอ่านรูปด้วย AI ต่อวัน — กันค่าใช้จ่ายบานปลาย
-model AiReadUsage {
-  key   String @id // "YYYY-MM-DD" (ทั้งเว็บ) หรือ "YYYY-MM-DD:guildId"
-  count Int    @default(0)
-}

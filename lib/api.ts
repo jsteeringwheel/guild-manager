@@ -2,7 +2,7 @@
 
 import { lockGuild, readAccessCode, readIdentity } from "./identity";
 import { beginLoading, endLoading } from "./loading";
-import type { PublicWar, WarInput, WarReadResult } from "./guildWar";
+import type { PublicWar, WarInput } from "./guildWar";
 import { readWarKey } from "./warKeys";
 import type { GuildCard, GuildDetail, PublicKickLog } from "./serialize";
 
@@ -447,7 +447,7 @@ export async function fetchWars(guildId: string) {
     headers: warHeaders(guildId),
     cache: "no-store",
   });
-  return parseContribute<{ wars: PublicWar[]; canRead: boolean }>(res, guildId);
+  return parseContribute<{ wars: PublicWar[] }>(res, guildId);
 }
 
 export async function createWar(guildId: string, input: WarInput) {
@@ -487,16 +487,6 @@ function fileForm(file: File, headers: Record<string, string>) {
   body.append("file", file);
   delete headers["Content-Type"]; // ให้ browser ใส่ boundary เอง
   return { method: "POST", headers, body };
-}
-
-// ให้ AI อ่านรูป 1 รูป (ยังไม่บันทึก)
-export async function readWarScreenshot(guildId: string, file: File) {
-  const res = await apiFetch(
-    `/api/guilds/${guildId}/wars/read`,
-    fileForm(file, warHeaders(guildId)),
-  );
-  const data = await parseContribute<{ result: WarReadResult }>(res, guildId);
-  return data.result;
 }
 
 export async function uploadWarImage(guildId: string, warId: string, file: File) {

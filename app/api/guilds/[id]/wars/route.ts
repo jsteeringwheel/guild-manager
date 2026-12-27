@@ -3,7 +3,6 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
 import { cleanWarInput, duplicateWarMessage, toPublicWar } from "@/lib/warServer";
-import { warReaderReady } from "@/lib/warReader";
 
 // GET /api/guilds/[id]/wars — สถิติกิลด์วอทุกนัด (contribute — ต้องมีรหัสห้อง)
 export async function GET(
@@ -21,10 +20,7 @@ export async function GET(
     orderBy: [{ warDate: "desc" }, { createdAt: "desc" }],
     include: { entries: true, images: { orderBy: { createdAt: "asc" } } },
   });
-  return NextResponse.json({
-    wars: wars.map(toPublicWar),
-    canRead: warReaderReady(),
-  });
+  return NextResponse.json({ wars: wars.map(toPublicWar) });
 }
 
 // POST /api/guilds/[id]/wars — ลงสถิตินัดใหม่ (contribute — ผู้ชมก็ลงได้)
