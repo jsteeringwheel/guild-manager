@@ -30,6 +30,7 @@ model Guild {
   activities Activity[]
   polls      Poll[]
   kickLogs   KickLog[]
+  wars       GuildWar[]
 }
 
 /// สมาชิกในกิลด์
@@ -47,6 +48,7 @@ model Member {
 
   signups Signup[]
   votes   PollVote[]
+  warEntries GuildWarEntry[]
 
   @@index([guildId])
 }
@@ -161,4 +163,57 @@ model PollVote {
   @@unique([pollId, memberId]) // หนึ่งสมาชิก = หนึ่งตัวเลือกต่อโพล (ย้ายได้ผ่าน upsert)
   @@index([pollId])
   @@index([optionId])
+}
+
+/// สถิติกิลด์วอ 1 นัด — ใครในห้องก็ลงได้ แต่แก้/ลบได้เฉพาะคนที่ลง (editKey) กับหัวกิลด์/admin
+model GuildWar {
+  id           String   @id @default(cuid())
+  guildId      String
+  guild        Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  warDate      String // วันที่วอ (เวลาไทย) "YYYY-MM-DD"
+  opponent     String // ชื่อกิลด์คู่แข่ง
+  opponentKey  String // ชื่อคู่แข่งแบบ normalize (normalizeName) — ใช้กันลงนัดเดียวกันซ้ำ
+  result       String // "win" | "lose" | "draw"
+  ourScore     Int? // แต้มรวมฝั่งเรา
+  enemyScore   Int? // แต้มรวมฝั่งคู่แข่ง
+  stages       String? // แต้มรายด่าน — JSON array [{ our, enemy }, ...] 3 ด่าน (ช่องว่าง = null)
+  seasonPoints Int? // แต้มซีซั่นที่ได้จากนัดนี้
+  season       Int? // ฤดูกาลที่ (ไว้กรองสถิติ)
+  note         String?
+  recordedBy   String? // ชื่อคนลงสถิติ (แค่ข้อความ ไม่ได้ยืนยันตัวตน)
+  editKey      String // กุญแจแก้ไขของคนที่ลง — ห้ามส่งออกทาง API ยกเว้นตอนสร้าง
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+
+  entries GuildWarEntry[]
+  images  GuildWarImage[]
+
+  @@unique([guildId, warDate, opponentKey]) // นัดเดียวกันลงได้ครั้งเดียว
+}
+
+/// สถานะ + ดาเมจของสมาชิกในนัดนั้น
+model GuildWarEntry {
+  id       String   @id @default(cuid())
+  warId    String
+  war      GuildWar @relation(fields: [warId], references: [id], onDelete: Cascade)
+  memberId String? // null = ถูกเตะไปแล้ว หรือชื่อที่ไม่อยู่ในรายชื่อสมาชิก
+  member   Member?  @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  ign      String // snapshot ชื่อ — สถิติเก่าไม่หายเมื่อเตะสมาชิก
+  status   String // "joined" มาวอ | "full" มาแต่ห้องเต็ม | "absent" ไม่มา
+  damage   Float? // หน่วย B (พันล้าน) — มีเฉพาะ joined
+
+  @@unique([warId, memberId])
+  @@index([memberId])
+}
+
+/// รูปหลักฐานของนัด (ไฟล์จริงอยู่ Supabase Storage)
+model GuildWarImage {
+  id        String   @id @default(cuid())
+  warId     String
+  war       GuildWar @relation(fields: [warId], references: [id], onDelete: Cascade)
+  path      String
+  url       String
+  createdAt DateTime @default(now())
+
+  @@index([warId])
 }

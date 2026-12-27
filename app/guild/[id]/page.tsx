@@ -43,6 +43,15 @@ export default function GuildMenuPage() {
       bg: "/boss-bg.jpg",
     },
     {
+      href: `/guild/${guild.id}/wars`,
+      title: "กิลด์วอ",
+      desc: "สถิติคนมาวอ ดาเมจ และผลแพ้ชนะ",
+      count: guild.warCount,
+      unit: "นัด",
+      accent: "var(--red)",
+      bg: "/war-bg.jpg",
+    },
+    {
       href: `/guild/${guild.id}/polls`,
       title: "โพลนัดหมาย",
       desc: "ตั้งโพลถามสมาชิกว่าใครสะดวกรอบไหน",
@@ -68,7 +77,7 @@ export default function GuildMenuPage() {
       <div
         className="grid gap-4"
         style={{
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))",
         }}
       >
         {cards.map((c) => (

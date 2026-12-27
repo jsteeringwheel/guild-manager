@@ -2,6 +2,8 @@
 
 import { lockGuild, readAccessCode, readIdentity } from "./identity";
 import { beginLoading, endLoading } from "./loading";
+import type { PublicWar, WarInput } from "./guildWar";
+import { readWarKey } from "./warKeys";
 import type { GuildCard, GuildDetail, PublicKickLog } from "./serialize";
 
 // fetch ที่นับ loading ให้อัตโนมัติ (โชว์ overlay ทั้งจอ)
@@ -428,4 +430,81 @@ export async function votePollMany(
     body: JSON.stringify({ memberIds, optionId }),
   });
   return parseContribute<{ ok: boolean; count: number }>(res, guildId);
+}
+
+// ── กิลด์วอ ────────────────────────────────────────────────
+
+// header ของคำขอที่แก้นัดเดิม — แนบกุญแจของคนที่ลงนัดนั้น (ถ้าเครื่องนี้เป็นคนลง)
+function warHeaders(guildId: string, warId?: string): Record<string, string> {
+  const headers = { ...(manageHeaders(guildId) as Record<string, string>) };
+  const key = warId ? readWarKey(warId) : undefined;
+  if (key) headers["x-war-key"] = key;
+  return headers;
+}
+
+export async function fetchWars(guildId: string) {
+  const res = await apiFetch(`/api/guilds/${guildId}/wars`, {
+    headers: warHeaders(guildId),
+    cache: "no-store",
+  });
+  return parseContribute<{ wars: PublicWar[] }>(res, guildId);
+}
+
+export async function createWar(guildId: string, input: WarInput) {
+  const res = await apiFetch(`/api/guilds/${guildId}/wars`, {
+    method: "POST",
+    headers: warHeaders(guildId),
+    body: JSON.stringify(input),
+  });
+  return parseContribute<{ id: string; editKey: string }>(res, guildId);
+}
+
+// 403 ของการแก้/ลบนัด มักแปลว่าไม่ใช่คนลง (ไม่ใช่รหัสห้องผิด) → ใช้ parse ธรรมดา ไม่ล็อกห้อง
+export async function updateWar(
+  guildId: string,
+  warId: string,
+  input: WarInput,
+  baseUpdatedAt: string,
+) {
+  const res = await apiFetch(`/api/wars/${warId}`, {
+    method: "PATCH",
+    headers: warHeaders(guildId, warId),
+    body: JSON.stringify({ ...input, baseUpdatedAt }),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+export async function deleteWar(guildId: string, warId: string) {
+  const res = await apiFetch(`/api/wars/${warId}`, {
+    method: "DELETE",
+    headers: warHeaders(guildId, warId),
+  });
+  return parse<{ ok: boolean }>(res);
+}
+
+function fileForm(file: File, headers: Record<string, string>) {
+  const body = new FormData();
+  body.append("file", file);
+  delete headers["Content-Type"]; // ให้ browser ใส่ boundary เอง
+  return { method: "POST", headers, body };
+}
+
+export async function uploadWarImage(guildId: string, warId: string, file: File) {
+  const res = await apiFetch(
+    `/api/wars/${warId}/images`,
+    fileForm(file, warHeaders(guildId, warId)),
+  );
+  return parse<{ image: { id: string; url: string } }>(res);
+}
+
+export async function deleteWarImage(
+  guildId: string,
+  warId: string,
+  imageId: string,
+) {
+  const res = await apiFetch(`/api/wars/${warId}/images/${imageId}`, {
+    method: "DELETE",
+    headers: warHeaders(guildId, warId),
+  });
+  return parse<{ ok: boolean }>(res);
 }
