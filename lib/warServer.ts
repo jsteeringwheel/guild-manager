@@ -1,0 +1,162 @@
+import type {
+  GuildWar,
+  GuildWarEntry,
+  GuildWarImage,
+} from "@prisma/client";
+import { authorizeContribute, type ContributeAuth } from "./auth";
+import {
+  isDateKey,
+  normalizeName,
+  WAR_STAGES,
+  type PublicWar,
+  type WarResult,
+  type WarStage,
+  type WarStatus,
+} from "./guildWar";
+import { prisma } from "./prisma";
+
+// ── ฝั่งเซิร์ฟเวอร์ของกิลด์วอ: serialize / validate / สิทธิ์แก้ ──────
+
+type WarRow = GuildWar & { entries: GuildWarEntry[]; images: GuildWarImage[] };
+
+function parseStages(raw: string | null): WarStage[] {
+  let arr: unknown = [];
+  try {
+    arr = raw ? JSON.parse(raw) : [];
+  } catch {
+    // ใช้ค่าว่าง
+  }
+  return cleanStages(arr);
+}
+
+// ตัด editKey ออกเสมอ — เลือกส่งทีละ field
+export function toPublicWar(w: WarRow): PublicWar {
+  return {
+    id: w.id,
+    warDate: w.warDate,
+    opponent: w.opponent,
+    result: w.result as WarResult,
+    ourScore: w.ourScore,
+    enemyScore: w.enemyScore,
+    stages: parseStages(w.stages),
+    seasonPoints: w.seasonPoints,
+    season: w.season,
+    note: w.note ?? "",
+    recordedBy: w.recordedBy ?? "",
+    updatedAt: w.updatedAt.toISOString(),
+    entries: w.entries.map((e) => ({
+      memberId: e.memberId,
+      ign: e.ign,
+      status: e.status as WarStatus,
+      damage: e.damage,
+    })),
+    images: w.images.map((im) => ({ id: im.id, url: im.url })),
+  };
+}
+
+// จำนวนเต็มในช่วงของ Int4 · อย่างอื่น = null
+function cleanInt(v: unknown, min = 0): number | null {
+  if (typeof v !== "number" || !Number.isInteger(v)) return null;
+  return v >= min && v <= 2_000_000_000 ? v : null;
+}
+
+function cleanStages(v: unknown): WarStage[] {
+  const arr = Array.isArray(v) ? v : [];
+  return Array.from({ length: WAR_STAGES }, (_, i) => ({
+    our: cleanInt(arr[i]?.our),
+    enemy: cleanInt(arr[i]?.enemy),
+  }));
+}
+
+const STATUSES: WarStatus[] = ["joined", "full", "absent"];
+const RESULTS: WarResult[] = ["win", "lose", "draw"];
+const MAX_ENTRIES = 300;
+
+type CleanEntry = {
+  memberId: string | null;
+  ign: string;
+  status: WarStatus;
+  damage: number | null;
+};
+
+// ตรวจ body ของ POST/PATCH → ข้อมูลพร้อมเขียน DB หรือข้อความ error
+export async function cleanWarInput(guildId: string, body: unknown) {
+  const b = (body && typeof body === "object" ? body : {}) as Record<
+    string,
+    unknown
+  >;
+  const text = (v: unknown, max: number) =>
+    typeof v === "string" ? v.trim().slice(0, max) : "";
+
+  const warDate = text(b.warDate, 10);
+  if (!isDateKey(warDate)) return { error: "วันที่ไม่ถูกต้อง" };
+  const opponent = text(b.opponent, 60);
+  if (!opponent) return { error: "กรอกชื่อกิลด์คู่แข่งก่อน" };
+  const result = RESULTS.find((r) => r === b.result);
+  if (!result) return { error: "เลือกผลแพ้/ชนะก่อน" };
+
+  const members = await prisma.member.findMany({
+    where: { guildId },
+    select: { id: true, ign: true },
+  });
+  const ignById = new Map(members.map((m) => [m.id, m.ign]));
+
+  const seen = new Set<string>();
+  const entries: CleanEntry[] = [];
+  const raw = Array.isArray(b.entries) ? b.entries.slice(0, MAX_ENTRIES) : [];
+  for (const e of raw) {
+    const status = STATUSES.find((s) => s === e?.status);
+    if (!status) continue;
+    // สมาชิกที่ถูกเตะไปแล้วระหว่างกรอก → เก็บเป็นชื่อเฉย ๆ (memberId null) ไม่ทิ้งสถิติ
+    const id = typeof e.memberId === "string" ? e.memberId : "";
+    const memberId = ignById.has(id) ? id : null;
+    const ign = memberId ? ignById.get(memberId)! : text(e.ign, 40);
+    if (!ign) continue;
+    const key = memberId ?? `name:${normalizeName(ign)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const dmg = e.damage;
+    const damage =
+      status === "joined" &&
+      typeof dmg === "number" &&
+      Number.isFinite(dmg) &&
+      dmg >= 0
+        ? Math.round(dmg * 100) / 100
+        : null;
+    entries.push({ memberId, ign, status, damage });
+  }
+
+  const stages = cleanStages(b.stages);
+  const hasStage = stages.some((s) => s.our !== null || s.enemy !== null);
+  return {
+    entries,
+    data: {
+      warDate,
+      opponent,
+      opponentKey: normalizeName(opponent),
+      result,
+      ourScore: cleanInt(b.ourScore),
+      enemyScore: cleanInt(b.enemyScore),
+      stages: hasStage ? JSON.stringify(stages) : null,
+      seasonPoints: cleanInt(b.seasonPoints, -1_000_000),
+      season: cleanInt(b.season, 1),
+      note: text(b.note, 500) || null,
+      recordedBy: text(b.recordedBy, 40) || null,
+    },
+  };
+}
+
+// แก้/ลบนัด = หัวกิลด์/admin หรือคนที่ลงนัดนั้นเอง (x-war-key) ซึ่งยังต้องมีสิทธิ์ในห้องอยู่
+export async function authorizeWarEdit(
+  war: { guildId: string; editKey: string },
+  headers: Headers,
+): Promise<ContributeAuth> {
+  const auth = await authorizeContribute(war.guildId, headers);
+  if (!auth.ok || auth.role !== "viewer") return auth;
+  if (headers.get("x-war-key") === war.editKey) return auth;
+  return { ok: false, reason: "แก้ได้เฉพาะคนที่ลงสถิตินัดนี้หรือหัวกิลด์" };
+}
+
+export function duplicateWarMessage(warDate: string, opponent: string) {
+  return `มีคนลงสถิตินัดวันที่ ${warDate} เจอ ${opponent} ไว้แล้ว ลงซ้ำไม่ได้`;
+}
