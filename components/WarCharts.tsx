@@ -12,7 +12,7 @@ import {
 } from "@/lib/guildWar";
 import { ColumnChart, type ChartSeries } from "./ColumnChart";
 
-const MAX_WARS = 12; // กราฟรายนัดโชว์กี่นัดล่าสุด (มากกว่านี้แท่งเล็กเกินอ่าน)
+const MAX_WARS = 12; // กราฟรายวอร์โชว์กี่วอร์ล่าสุด (มากกว่านี้แท่งเล็กเกินอ่าน)
 
 const US: ChartSeries = { name: "เรา", color: "var(--chart-blue)" };
 const THEM: ChartSeries = { name: "คู่แข่ง", color: "var(--chart-red)" };
@@ -45,10 +45,10 @@ const Grid = ({ children }: { children: React.ReactNode }) => (
 
 const avg = (list: number[]) =>
   list.length ? list.reduce((a, b) => a + b, 0) / list.length : null;
-// นัดที่ไม่ได้กรอกดาเมจเลย = ไม่มีข้อมูล (ไม่ใช่ 0)
+// วอร์ที่ไม่ได้กรอกดาเมจเลย = ไม่มีข้อมูล (ไม่ใช่ 0)
 const damageOf = (w: PublicWar) => totalDamage(w) || null;
 
-// กราฟเทียบรายนัด (เก่า → ใหม่) คลิกแท่งเพื่อเปิดรายละเอียดนัดนั้น
+// กราฟเทียบรายวอร์ (เก่า → ใหม่) คลิกแท่งเพื่อเปิดรายละเอียดวอร์นั้น
 export function WarTrendCharts({
   wars,
   onOpen,
@@ -66,7 +66,7 @@ export function WarTrendCharts({
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-onbg">
-        📊 กราฟรายนัด{wars.length > MAX_WARS && ` (${MAX_WARS} นัดล่าสุด)`}
+        📊 กราฟรายวอร์{wars.length > MAX_WARS && ` (${MAX_WARS} วอร์ล่าสุด)`}
       </h2>
       <Grid>
         <ColumnChart
@@ -76,7 +76,7 @@ export function WarTrendCharts({
           onSelect={onOpen}
         />
         <ColumnChart
-          title="คนมาวอ (คน)"
+          title="คนมาวอร์ (คน)"
           stacked
           series={ATTENDANCE}
           points={list.map((w) =>
@@ -115,7 +115,7 @@ export function SeasonCharts({
   const point = (g: (typeof groups)[number], values: (number | null)[]) => ({
     key: String(g.season),
     label: `S${g.season}`,
-    title: `ฤดูกาล ${g.season} (${g.wars.length} นัด)`,
+    title: `ฤดูกาล ${g.season} (${g.wars.length} วอร์)`,
     values,
   });
   const select = (key: string) => onSelect(Number(key));
@@ -124,11 +124,11 @@ export function SeasonCharts({
     <section className="flex flex-col gap-3">
       <h2 className="text-onbg">
         🏆 กราฟเทียบฤดูกาล
-        {noSeason > 0 && ` (ไม่รวม ${noSeason} นัดที่ไม่ได้ใส่ฤดูกาล)`}
+        {noSeason > 0 && ` (ไม่รวม ${noSeason} วอร์ที่ไม่ได้ใส่ฤดูกาล)`}
       </h2>
       <Grid>
         <ColumnChart
-          title="ผลแพ้ชนะ (นัด)"
+          title="ผลแพ้ชนะ (วอร์)"
           stacked
           series={OUTCOME}
           points={groups.map((g) =>
@@ -142,7 +142,7 @@ export function SeasonCharts({
           onSelect={select}
         />
         <ColumnChart
-          title="คนมาวอเฉลี่ยต่อนัด (คน)"
+          title="คนมาวอร์เฉลี่ยต่อวอร์ (คน)"
           stacked
           series={ATTENDANCE}
           points={groups.map((g) =>
@@ -156,7 +156,7 @@ export function SeasonCharts({
           onSelect={select}
         />
         <ColumnChart
-          title="ดาเมจรวมเฉลี่ยต่อนัด (B)"
+          title="ดาเมจรวมเฉลี่ยต่อวอร์ (B)"
           series={DAMAGE}
           points={groups.map((g) =>
             point(g, [avg(g.wars.flatMap((w) => damageOf(w) ?? []))]),
@@ -169,7 +169,7 @@ export function SeasonCharts({
   );
 }
 
-// แต้มรายด่านของนัดเดียว
+// แต้มรายด่านของวอร์เดียว
 export function StageChart({ war }: { war: PublicWar }) {
   return (
     <ColumnChart

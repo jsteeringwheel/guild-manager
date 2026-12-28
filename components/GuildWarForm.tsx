@@ -36,13 +36,13 @@ import { saveWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
 import { WarImport } from "./WarImport";
 
-// คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในนัดนี้แต่ออกจากกิลด์แล้ว (memberId null)
+// คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในวอร์นี้แต่ออกจากกิลด์แล้ว (memberId null)
 type Person = { key: string; memberId: string | null; ign: string };
 type Tick = Exclude<WarStatus, "absent">; // ติ๊กแค่คนที่มา/ห้องเต็ม
 type Roster = {
   status: Record<string, Tick | null>; // key → ที่ติ๊กไว้ (null = ไม่ได้ติ๊ก = ไม่มา)
   damage: Record<string, string>; // key → ข้อความในช่องดาเมจ
-  order: string[]; // คนที่มาวอ เรียงตามลำดับที่แตะ (= ลำดับในรูป)
+  order: string[]; // คนที่มาวอร์ เรียงตามลำดับที่แตะ (= ลำดับในรูป)
 };
 type NewImage = { id: string; file: File; url: string };
 
@@ -101,7 +101,7 @@ const toInt = (s: string) => (/^-?\d+$/.test(s) ? Number(s) : null);
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
 const signed = (s: string) => (s.trim().startsWith("-") ? "-" : "") + digits(s);
 
-// ฟอร์มลง/แก้สถิติ 1 นัด — วางรูปไว้ข้าง ๆ แล้วแตะชื่อ + ไล่พิมพ์ดาเมจ
+// ฟอร์มลง/แก้สถิติ 1 วอร์ — วางรูปไว้ข้าง ๆ แล้วแตะชื่อ + ไล่พิมพ์ดาเมจ
 export function GuildWarForm({
   guild,
   war,
@@ -110,7 +110,7 @@ export function GuildWarForm({
   onSaved,
 }: {
   guild: GuildDetail;
-  war: PublicWar | null; // null = ลงนัดใหม่
+  war: PublicWar | null; // null = ลงวอร์ใหม่
   wars: PublicWar[]; // ใหม่ → เก่า
   onClose: () => void;
   onSaved: (notice: string, season: number | null) => void;
@@ -128,7 +128,7 @@ export function GuildWarForm({
     })),
   );
   const [seasonPoints, setSeasonPoints] = useState(intText(war?.seasonPoints));
-  // นัดใหม่: ใช้ฤดูกาลเดียวกับนัดล่าสุด
+  // วอร์ใหม่: ใช้ฤดูกาลเดียวกับวอร์ล่าสุด
   const [season, setSeason] = useState(
     intText(war ? war.season : wars[0]?.season),
   );
@@ -180,7 +180,7 @@ export function GuildWarForm({
     async (files: File[]) => {
       const pics = files.filter((f) => f.type.startsWith("image/"));
       if (pics.length === 0) return;
-      setError(pics.length > room ? `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อนัด` : "");
+      setError(pics.length > room ? `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อวอร์` : "");
       for (const f of pics.slice(0, Math.max(0, room))) {
         try {
           const file = await shrinkForUpload(f);
@@ -237,7 +237,7 @@ export function GuildWarForm({
     }
   }
 
-  // เติมทั้งนัดจากข้อความที่วาง · ชื่อที่จับคู่ไม่ได้ให้คนเลือกเอง
+  // เติมทั้งวอร์จากข้อความที่วาง · ชื่อที่จับคู่ไม่ได้ให้คนเลือกเอง
   function importWar(data: ImportedWar) {
     if (data.warDate) setWarDate(data.warDate);
     if (data.opponent) setOpponent(data.opponent);
@@ -249,7 +249,7 @@ export function GuildWarForm({
     if (data.result) setResult(data.result);
     if (data.players.length === 0) return;
 
-    // คนที่ติ๊กมาวอไว้ถูกแทนที่ · ห้องเต็มที่ติ๊กเองยังอยู่ (ในรูปไม่มีข้อมูลนี้)
+    // คนที่ติ๊กมาวอร์ไว้ถูกแทนที่ · ห้องเต็มที่ติ๊กเองยังอยู่ (ในรูปไม่มีข้อมูลนี้)
     let next: Roster = { status: { ...roster.status }, damage: {}, order: [] };
     for (const k of roster.order) next.status[k] = null;
     const used = new Set<string>();
@@ -282,7 +282,7 @@ export function GuildWarForm({
     setRoster(setStatus(roster, key, roster.status[key] === pen ? null : pen));
   }
 
-  // นัดก่อนหน้า (ไว้ก๊อปรายชื่อคนที่มา)
+  // วอร์ก่อนหน้า (ไว้ก๊อปรายชื่อคนที่มา)
   const previous = war ? undefined : wars[0];
   function copyPrevious() {
     let next = roster;
@@ -333,7 +333,7 @@ export function GuildWarForm({
     setError("");
     if (!opponent.trim()) return setError("กรอกชื่อกิลด์คู่แข่งก่อน");
     if (!result) return setError("เลือกผลแพ้/ชนะก่อน");
-    if (duplicate) return setError("นัดนี้มีคนลงไว้แล้ว ลงซ้ำไม่ได้");
+    if (duplicate) return setError("วอร์นี้มีคนลงไว้แล้ว ลงซ้ำไม่ได้");
     if (unmatched.length > 0) {
       return setError(
         `ยังมี ${unmatched.length} ชื่อที่หาไม่เจอ เลือกว่าเป็นใครหรือกดข้ามก่อน`,
@@ -348,8 +348,8 @@ export function GuildWarForm({
     const recorded = new Set(war?.entries.map((e) => e.memberId));
     const entries: PublicWarEntry[] = people.flatMap((p) => {
       const status = roster.status[p.key] ?? "absent";
-      // แก้นัดเก่า: คนที่ไม่เคยมีข้อมูลในนัดนี้และไม่ได้ติ๊ก ให้ server ตัดสิน
-      // (อยู่ในกิลด์ตอนลงนัด = ไม่มา · เข้ากิลด์ทีหลัง = ไม่นับ)
+      // แก้วอร์เก่า: คนที่ไม่เคยมีข้อมูลในวอร์นี้และไม่ได้ติ๊ก ให้ server ตัดสิน
+      // (อยู่ในกิลด์ตอนลงวอร์ = ไม่มา · เข้ากิลด์ทีหลัง = ไม่นับ)
       const known = !war || !p.memberId || recorded.has(p.memberId);
       if (status === "absent" && !known) return [];
       const damage =
@@ -425,14 +425,14 @@ export function GuildWarForm({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={war ? "แก้ไขสถิติกิลด์วอ" : "ลงสถิติกิลด์วอ"}
+        aria-label={war ? "แก้ไขสถิติกิลด์วอร์" : "ลงสถิติกิลด์วอร์"}
         className={`panel flex max-h-[96dvh] w-full flex-col ${
           pictures.length > 0 ? "max-w-3xl lg:max-w-[1400px]" : "max-w-3xl"
         }`}
       >
         <div className="flex items-center justify-between gap-2 p-4 pb-2">
           <h3 className="text-orange" style={{ margin: 0 }}>
-            ⚔️ {war ? "แก้ไขสถิติกิลด์วอ" : "ลงสถิติกิลด์วอ"}
+            ⚔️ {war ? "แก้ไขสถิติกิลด์วอร์" : "ลงสถิติกิลด์วอร์"}
           </h3>
           <button
             className="btn-pixel btn-ghost"
@@ -480,7 +480,7 @@ export function GuildWarForm({
             {/* 2) เจอใคร แพ้/ชนะ */}
             <section className="flex flex-col gap-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="วันที่วอ">
+                <Field label="วันที่วอร์">
                   <input
                     type="date"
                     className="input-pixel w-full"
@@ -505,7 +505,7 @@ export function GuildWarForm({
                 >
                   ⚠ {formatWarDate(warDate)} มีสถิติเจอ{" "}
                   {sameDay.map((w) => w.opponent).join(", ")} อยู่แล้ว
-                  {duplicate ? " — ลงซ้ำไม่ได้" : " ตรวจว่าไม่ใช่นัดเดียวกัน"}
+                  {duplicate ? " — ลงซ้ำไม่ได้" : " ตรวจว่าไม่ใช่วอร์เดียวกัน"}
                 </p>
               )}
 
@@ -617,7 +617,7 @@ export function GuildWarForm({
             <section>
               <div className="font-display">👥 ใครมาบ้าง</div>
               <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
-                ติ๊กเฉพาะคนที่มาวอกับคนที่ห้องเต็ม · <b>ไม่ติ๊ก = ไม่มา</b>
+                ติ๊กเฉพาะคนที่มาวอร์กับคนที่ห้องเต็ม · <b>ไม่ติ๊ก = ไม่มา</b>
                 {!war && ` (ตอนนี้ ${count(null)} คน)`} ·
                 แตะไล่ตามอันดับในรูปจะกรอกดาเมจต่อได้ง่าย
               </p>
@@ -637,9 +637,9 @@ export function GuildWarForm({
                     className="btn-pixel btn-ghost"
                     style={{ padding: "4px 10px", fontSize: 14 }}
                     onClick={copyPrevious}
-                    title={`คนที่มาวอนัดเจอ ${previous.opponent}`}
+                    title={`คนที่มาวอร์ตอนเจอ ${previous.opponent}`}
                   >
-                    📋 ใช้รายชื่อนัดก่อน
+                    📋 ใช้รายชื่อวอร์ก่อน
                   </button>
                 )}
                 <input
@@ -698,7 +698,7 @@ export function GuildWarForm({
               </div>
               {count("joined") > WAR_ROOM_SIZE && (
                 <p className="mt-2 text-red" style={{ fontSize: 15 }}>
-                  ⚠ มาวอเกิน {WAR_ROOM_SIZE} คน (ห้องเข้าได้ฝั่งละ {WAR_ROOM_SIZE})
+                  ⚠ มาวอร์เกิน {WAR_ROOM_SIZE} คน (ห้องเข้าได้ฝั่งละ {WAR_ROOM_SIZE})
                 </p>
               )}
             </section>
@@ -714,7 +714,7 @@ export function GuildWarForm({
               </div>
               {joined.length === 0 ? (
                 <p className="text-ink-soft" style={{ fontSize: 15 }}>
-                  แตะชื่อคนที่มาวอก่อน ช่องกรอกจะขึ้นตรงนี้
+                  แตะชื่อคนที่มาวอร์ก่อน ช่องกรอกจะขึ้นตรงนี้
                 </p>
               ) : (
                 <>

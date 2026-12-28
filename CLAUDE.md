@@ -34,11 +34,11 @@ app/
   layout.tsx                   ฟอนต์ Mitr/Itim + inline theme script + <LoadingOverlay/>
   guild/[id]/
     layout.tsx                 (server) โหลด header สาธารณะ → ครอบด้วย <GuildShell> (อยู่ข้าม navigation ภายใน)
-    page.tsx                   หน้าเมนูห้อง — 5 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/กิลด์วอ/โพล/สมาชิก) + โพลที่เปิดอยู่
+    page.tsx                   หน้าเมนูห้อง — 5 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/กิลด์วอร์/โพล/สมาชิก) + โพลที่เปิดอยู่
     polls/page.tsx             โพลเต็มรูปแบบ (PollBoard + PollTable ย้อนหลัง)
     activities/page.tsx        ตารางบอส (ActivityBoard)
     queue/page.tsx             "ลำดับคิวปาร์ตี้บอส" (PartyQueue) — คิวรวมทุกบอส
-    wars/page.tsx              กิลด์วอ (GuildWarBoard)
+    wars/page.tsx              กิลด์วอร์ (GuildWarBoard)
     members/page.tsx           สมาชิก (RosterPanel)
     loading.tsx                Suspense fallback ตอนเข้าห้อง
   api/                         route handlers (ดูตาราง endpoint ด้านล่าง)
@@ -54,10 +54,10 @@ components/                     ทุกตัว interactive เป็น clie
   WeekPicker.tsx              ตัวเลือกสัปดาห์ 3 ปุ่ม + hook useWeekKeys() — ใช้ทั้งตารางบอสและคิว
   PollBoard.tsx               โพลแบบการ์ด (คอลัมน์ตัวเลือก + ยังไม่โหวต + เลือกหลายชื่อ)
   PollTable.tsx               ตารางรวมทุกโพล (เปิด+ปิด) คลิกแถวดูรายละเอียดย้อนหลัง
-  GuildWarBoard.tsx           สถิติกิลด์วอ: สรุปแพ้ชนะ + ทุกนัด (คลิกดูรายละเอียด) + สรุปรายสมาชิก + กรองฤดูกาล
-  GuildWarForm.tsx            ฟอร์มลง/แก้ 1 นัด: วางรูปไว้ข้างฟอร์ม → แตะชื่อคนที่มา → ไล่พิมพ์ดาเมจ → บันทึก
-  WarImport.tsx               ช่องวางข้อมูลทั้งนัด + จับคู่ชื่อที่หาไม่เจอ (อยู่ใน GuildWarForm)
-  WarCharts.tsx               กราฟกิลด์วอ: รายนัด / เทียบฤดูกาล / รายด่าน (ใช้ ColumnChart)
+  GuildWarBoard.tsx           สถิติกิลด์วอร์: สรุปแพ้ชนะ + ทุกวอร์ (คลิกดูรายละเอียด) + สรุปรายสมาชิก + กรองฤดูกาล
+  GuildWarForm.tsx            ฟอร์มลง/แก้ 1 วอร์: วางรูปไว้ข้างฟอร์ม → แตะชื่อคนที่มา → ไล่พิมพ์ดาเมจ → บันทึก
+  WarImport.tsx               ช่องวางข้อมูลทั้งวอร์ + จับคู่ชื่อที่หาไม่เจอ (อยู่ใน GuildWarForm)
+  WarCharts.tsx               กราฟกิลด์วอร์: รายวอร์ / เทียบฤดูกาล / รายด่าน (ใช้ ColumnChart)
   ColumnChart.tsx             กราฟแท่งกลาง (คู่กัน/ซ้อน) + tooltip + ตารางตัวเลข — ไม่พึ่ง lib กราฟ
   GuildGrid.tsx               การ์ดห้องหน้าแรก + ปุ่มสร้าง + admin จัดลำดับ (◀▶)
   CreateGuildModal.tsx        สร้างห้อง (ชื่อ/เซิฟ/ตรา/username/password/รหัสห้อง) + โชว์รหัสที่ได้
@@ -85,7 +85,7 @@ lib/
   storage.ts   Supabase Storage REST (bucket `party-stats`) — ไม่ใช้ @supabase/supabase-js
   image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() บีบอัดรูปสถิติทุกรูปก่อนส่ง (ด้านยาว ≤2400px, JPEG เป้า ~1MB; รูป ≤500KB ส่งเดิม) (client)
   scheduleImage.ts  วาดรูปตารางลงบอสด้วย Canvas 2D (ไม่พึ่ง lib จับภาพ DOM) จาก buildPartyQueue() · scale สูงสุด 3x แต่จำกัด ≤16M pixel (iOS) · ฟอนต์อ่านจาก CSS var --font-mitr/--font-itim
-  guildWar.ts  ค่าคงที่/type/ตรรกะกิลด์วอที่ใช้ร่วม client+server (หน่วยดาเมจ, เทียบชื่อ, สรุปรายคน)
+  guildWar.ts  ค่าคงที่/type/ตรรกะกิลด์วอร์ที่ใช้ร่วม client+server (หน่วยดาเมจ, เทียบชื่อ, สรุปรายคน)
   warServer.ts validate + serialize + authorizeWarEdit (server) · warKeys.ts กุญแจแก้ไขใน localStorage (`gm.warKeys`)
   theme.ts     useTheme() สลับ light/dark (มี guard กัน double-fire)
 prisma/
@@ -103,7 +103,7 @@ prisma/
 - **PartyImage** → รูปสถิติใต้ปาร์ตี้ (`activityId`,`partyNo`,`boss`,`path`,`url`) — ไฟล์จริงอยู่ Supabase Storage, ≤4 รูป/บอส/ปาร์ตี้ (`MAX_PER_BOSS` ฝั่ง API = `MAX_IMG_PER_BOSS` ฝั่ง UI, ไฟล์ ≤4MB — `MAX_BYTES` ฝั่ง API = `UPLOAD_MAX_BYTES` ใน `lib/image.ts` เพราะ Vercel ตัด body เกิน 4.5MB เป็น 413 · client บีบอัดทุกรูปเป็น JPEG ~1MB ก่อนส่งอัตโนมัติ). **DELETE ลบแค่ระเบียน DB — ไฟล์จริงคงไว้**
 - **Poll / PollOption / PollVote** → โพลนัดหมาย: หัวกิลด์ตั้งคำถาม + ตัวเลือกเอง (2–10 ตัว), unique `(pollId, memberId)` = หนึ่งสมาชิกอยู่ได้ตัวเลือกเดียว (ย้ายด้วย upsert), `closed`/`closedAt` = ปิดรับโหวตแต่ยังดูได้
 - **KickLog** → ประวัติการเตะ: snapshot `ign`/`job` + `reason` (บังคับ) — เห็นเฉพาะหัวกิลด์/admin, ไม่อยู่ใน `GuildDetail`
-- **GuildWar** (1 นัด) → unique `(guildId, warDate, opponentKey)` = นัดเดียวกันลงซ้ำไม่ได้ · `editKey` = กุญแจแก้ไขของคนที่ลง (**ห้าม serialize**) · **GuildWarEntry** → `status` (`joined`/`full`/`absent`) + `damage` (หน่วย B) + snapshot `ign`; เตะสมาชิก = `memberId` เป็น null แต่สถิติเก่ายังอยู่ · **GuildWarImage** ≤6 รูป/นัด
+- **GuildWar** (1 วอร์) → unique `(guildId, warDate, opponentKey)` = วอร์เดียวกันลงซ้ำไม่ได้ · `editKey` = กุญแจแก้ไขของคนที่ลง (**ห้าม serialize**) · **GuildWarEntry** → `status` (`joined`/`full`/`absent`) + `damage` (หน่วย B) + snapshot `ign`; เตะสมาชิก = `memberId` เป็น null แต่สถิติเก่ายังอยู่ · **GuildWarImage** ≤6 รูป/วอร์
 - **DB = Supabase Postgres** — `provider = "postgresql"` + `directUrl` (DIRECT_URL session pooler สำหรับ migration, DATABASE_URL transaction pooler `?pgbouncer=true` สำหรับ runtime)
   - region **ap-southeast-2**, env อยู่ใน `.env` (gitignored) · deploy Vercel region `syd1` (vercel.json)
   - `prisma/dev.db` (SQLite เดิม) ยังอยู่บนดิสก์แต่ไม่ใช้แล้ว · เดิมใช้ String แทน enum เพราะ SQLite — คงไว้เหมือนเดิม
@@ -131,8 +131,8 @@ prisma/
 | PATCH/DELETE | `/api/activities/[id]` | manage — แก้/ลบตารางบอส (PATCH ลด party/slot ลบ signup ที่ตกขอบ) |
 | PUT | `/api/activities/[id]/signups` | **contribute** — บันทึก draft ทั้งการ์ด; **ผู้ชมแก้ได้แค่ `clearedParties` + `absentSlots`** · ส่ง `baseUpdatedAt` → ถ้ามีคนบันทึกก่อนได้ **409** (`PARTY_CONFLICT_MESSAGE`) ไม่เขียนทับ |
 | POST | `/api/activities/[id]/images` · DELETE `/[imageId]` | **contribute** (หัวกิลด์/admin/ผู้ชมที่มีรหัสห้อง) |
-| GET/POST | `/api/guilds/[id]/wars` | **contribute** — GET ทุกนัด / POST ลงนัดใหม่ (คืน `editKey`; นัดซ้ำ = 409) |
-| PATCH/DELETE | `/api/wars/[id]` | manage **หรือคนที่ลงนัดนั้น** (`x-war-key`) — PATCH ต้องส่ง `baseUpdatedAt` (ชนกัน = 409) |
+| GET/POST | `/api/guilds/[id]/wars` | **contribute** — GET ทุกวอร์ / POST ลงวอร์ใหม่ (คืน `editKey`; วอร์ซ้ำ = 409) |
+| PATCH/DELETE | `/api/wars/[id]` | manage **หรือคนที่ลงวอร์นั้น** (`x-war-key`) — PATCH ต้องส่ง `baseUpdatedAt` (ชนกัน = 409) |
 | POST | `/api/wars/[id]/images` · DELETE `/[imageId]` | เหมือน PATCH |
 | POST | `/api/admin/verify` | ตรวจ username + รหัสมาสเตอร์ |
 
@@ -251,18 +251,18 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - ปิดโพล = ยังดูได้แต่โหวตไม่ได้ (`closed`/`closedAt`) · `PollTable` = ตารางรวมทุกโพลย้อนหลัง คลิกแถวดูรายละเอียด
 - หน้าเมนูห้องโชว์เฉพาะโพลที่ยังเปิด (`activeOnly`) และไม่มีปุ่มตั้งโพล (`canCreate` เฉพาะหน้าโพล)
 
-### กิลด์วอ (`/wars`)
-- **โหลดข้อมูลแยก**: `GuildDetail` มีแค่ `warCount` (`_count.wars` ใน `GET /api/guilds/[id]`) · รายละเอียดทุกนัดโหลดจาก `GET /api/guilds/[id]/wars` ตอนเข้าหน้า `/wars` เท่านั้น
+### กิลด์วอร์ (`/wars`)
+- **โหลดข้อมูลแยก**: `GuildDetail` มีแค่ `warCount` (`_count.wars` ใน `GET /api/guilds/[id]`) · รายละเอียดทุกวอร์โหลดจาก `GET /api/guilds/[id]/wars` ตอนเข้าหน้า `/wars` เท่านั้น
   - ⚠️ เพราะ `GET /api/guilds/[id]` นับ `wars` ด้วย → ถ้า DB ไม่มีตาราง `GuildWar` **ทุกห้องขึ้น 500** (เคยเกิดตอน merge PR #4 ก่อน `db:push` → ต้อง revert เป็น PR #5 แล้วเอากลับเป็น PR #6)
-- รูปหลักฐาน ≤6 รูป/นัด (`MAX_WAR_IMAGES` ใน `lib/guildWar.ts` ใช้ทั้ง API และ UI) · ลบรูป = ลบแค่ระเบียน DB เหมือนรูปสถิติปาร์ตี้
+- รูปหลักฐาน ≤6 รูป/วอร์ (`MAX_WAR_IMAGES` ใน `lib/guildWar.ts` ใช้ทั้ง API และ UI) · ลบรูป = ลบแค่ระเบียน DB เหมือนรูปสถิติปาร์ตี้
 - กุญแจแก้ไข (`editKey`) คืนครั้งเดียวตอน POST → เก็บใน localStorage `gm.warKeys` (`lib/warKeys.ts`) → ส่งกลับทาง header `x-war-key` · `authorizeWarEdit` ยังบังคับว่าต้องมีสิทธิ์ contribute ในห้องอยู่ด้วย
 - PATCH ใช้ optimistic lock แบบเดียวกับปาร์ตี้ (`baseUpdatedAt` → 409 `WAR_CONFLICT_MESSAGE`)
-- ใครในห้องก็ลงนัดใหม่ได้ แต่ **ทับของคนอื่นไม่ได้**: นัดเดิม (วัน + ชื่อคู่แข่งแบบ normalize) ลงซ้ำไม่ได้ และแก้/ลบได้เฉพาะเครื่องที่ลง (`editKey`) กับหัวกิลด์/admin — ล้าง browser/เปลี่ยนเครื่องแล้วต้องให้หัวกิลด์แก้
-- สถานะ 3 แบบ: มาวอ / ห้องเต็ม (มาแต่เข้าไม่ได้) / ไม่มา · **ติ๊กแค่ 2 แบบแรก ไม่ติ๊ก = ไม่มา** (server เติมให้ใน `cleanWarInput`; แก้นัดเก่า: คนที่เข้ากิลด์หลังลงนัดไม่นับว่าขาด) · "% มา" นับห้องเต็มด้วย
-- **วางข้อมูลทั้งนัด** (`WarImport` + `parseWarText`): รับข้อความที่แปลงจากรูปนอกเว็บ (`คู่แข่ง: X` · `ด่าน 1: 410 - 590` · `มาวอ:` ตามด้วย `ชื่อ = 17,381.95B` · `ห้องเต็ม:` ตามด้วยชื่อ) แล้วเติมฟอร์มให้ตรวจก่อนบันทึก
+- ใครในห้องก็ลงวอร์ใหม่ได้ แต่ **ทับของคนอื่นไม่ได้**: วอร์เดิม (วัน + ชื่อคู่แข่งแบบ normalize) ลงซ้ำไม่ได้ และแก้/ลบได้เฉพาะเครื่องที่ลง (`editKey`) กับหัวกิลด์/admin — ล้าง browser/เปลี่ยนเครื่องแล้วต้องให้หัวกิลด์แก้
+- สถานะ 3 แบบ: มาวอร์ / ห้องเต็ม (มาแต่เข้าไม่ได้) / ไม่มา · **ติ๊กแค่ 2 แบบแรก ไม่ติ๊ก = ไม่มา** (server เติมให้ใน `cleanWarInput`; แก้วอร์เก่า: คนที่เข้ากิลด์หลังลงวอร์ไม่นับว่าขาด) · "% มา" นับห้องเต็มด้วย
+- **วางข้อมูลวอร์** (`WarImport` + `parseWarText`): รับข้อความที่แปลงจากรูปนอกเว็บ (`คู่แข่ง: X` · `ด่าน 1: 410 - 590` · `มาวอร์:` ตามด้วย `ชื่อ = 17,381.95B` · `ห้องเต็ม:` ตามด้วยชื่อ) แล้วเติมฟอร์มให้ตรวจก่อนบันทึก
   - เทียบชื่อโดยตัดชื่อเล่นในวงเล็บท้ายชื่อ (`baseName`) · ไม่เจอหรือซ้ำ = ให้เลือกเอง ไม่เดา · ยังเลือกไม่ครบบันทึกไม่ได้
-- **กรอกเอง ไม่มี AI อ่านรูป** (เอาออกโดยตั้งใจ): เลือก มาวอ/ห้องเต็ม แล้วแตะชื่อ (แตะซ้ำ = เอาติ๊กออก) · พิมพ์ชื่อ + Enter · "ใช้รายชื่อนัดก่อน" เติมเฉพาะคนที่ยังไม่ได้ติ๊ก
-  - ช่องดาเมจขึ้นเฉพาะคนที่มาวอ เรียงตามลำดับที่แตะ · Enter = คนถัดไป · วางหลายบรรทัด = เติมลงล่าง (`splitDamageLines`) · รับ `17,381.95` / `17.38T` (`parseDamageText`)
-  - กรอกแต้มครบ 3 ด่าน = รวมแต้ม + เลือกผลแพ้ชนะให้เอง · ฤดูกาลตั้งต้นจากนัดล่าสุด
-- **กราฟ**: เลือกฤดูกาล = กราฟรายนัด (12 นัดล่าสุด, คลิกแท่ง = เปิดนัดนั้น) · "ทุกฤดูกาล" ที่มี ≥2 ฤดูกาล = กราฟเทียบฤดูกาล (คลิก = เจาะฤดูกาลนั้น) · ดีฟอลต์ = ฤดูกาลล่าสุด · นัดที่ไม่กรอกดาเมจเลย = ไม่มีข้อมูล ไม่ใช่ 0
+- **กรอกเอง ไม่มี AI อ่านรูป** (เอาออกโดยตั้งใจ): เลือก มาวอร์/ห้องเต็ม แล้วแตะชื่อ (แตะซ้ำ = เอาติ๊กออก) · พิมพ์ชื่อ + Enter · "ใช้รายชื่อวอร์ก่อน" เติมเฉพาะคนที่ยังไม่ได้ติ๊ก
+  - ช่องดาเมจขึ้นเฉพาะคนที่มาวอร์ เรียงตามลำดับที่แตะ · Enter = คนถัดไป · วางหลายบรรทัด = เติมลงล่าง (`splitDamageLines`) · รับ `17,381.95` / `17.38T` (`parseDamageText`)
+  - กรอกแต้มครบ 3 ด่าน = รวมแต้ม + เลือกผลแพ้ชนะให้เอง · ฤดูกาลตั้งต้นจากวอร์ล่าสุด
+- **กราฟ**: เลือกฤดูกาล = กราฟรายวอร์ (12 วอร์ล่าสุด, คลิกแท่ง = เปิดวอร์นั้น) · "ทุกฤดูกาล" ที่มี ≥2 ฤดูกาล = กราฟเทียบฤดูกาล (คลิก = เจาะฤดูกาลนั้น) · ดีฟอลต์ = ฤดูกาลล่าสุด · วอร์ที่ไม่กรอกดาเมจเลย = ไม่มีข้อมูล ไม่ใช่ 0
   - สีใช้ `--chart-*` ใน globals.css (ตรวจตาบอดสี/contrast แล้วทั้ง light/dark)

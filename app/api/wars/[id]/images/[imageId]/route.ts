@@ -13,7 +13,7 @@ export async function DELETE(
     select: { guildId: true, editKey: true },
   });
   if (!war) {
-    return NextResponse.json({ error: "ไม่พบสถิตินัดนี้" }, { status: 404 });
+    return NextResponse.json({ error: "ไม่พบสถิติวอร์นี้" }, { status: 404 });
   }
   const auth = await authorizeWarEdit(war, request.headers);
   if (!auth.ok) {

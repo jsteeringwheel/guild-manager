@@ -44,10 +44,10 @@ export default function GuildMenuPage() {
     },
     {
       href: `/guild/${guild.id}/wars`,
-      title: "กิลด์วอ",
-      desc: "สถิติคนมาวอ ดาเมจ และผลแพ้ชนะ",
+      title: "กิลด์วอร์",
+      desc: "สถิติคนมาวอร์ ดาเมจ และผลแพ้ชนะ",
       count: guild.warCount,
-      unit: "นัด",
+      unit: "วอร์",
       accent: "var(--red)",
       bg: "/war-bg.jpg",
     },

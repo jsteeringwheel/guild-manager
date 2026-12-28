@@ -94,7 +94,7 @@ export type GuildDetail = {
   members: PublicMember[];
   activities: PublicActivity[];
   polls: PublicPoll[];
-  warCount: number; // จำนวนนัดกิลด์วอที่ลงไว้ (รายละเอียดโหลดแยกที่ /wars)
+  warCount: number; // จำนวนกิลด์วอร์ที่ลงไว้ (รายละเอียดโหลดแยกที่ /wars)
 };
 
 type ActivityWithSignups = Activity & {

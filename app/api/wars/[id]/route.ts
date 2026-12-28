@@ -14,7 +14,7 @@ function conflict() {
   return NextResponse.json({ error: WAR_CONFLICT_MESSAGE }, { status: 409 });
 }
 
-// โหลดนัด + ตรวจสิทธิ์แก้ (คนที่ลงเอง หรือหัวกิลด์/admin)
+// โหลดวอร์ + ตรวจสิทธิ์แก้ (คนที่ลงเอง หรือหัวกิลด์/admin)
 async function loadForEdit(id: string, headers: Headers) {
   const war = await prisma.guildWar.findUnique({
     where: { id },
@@ -22,7 +22,7 @@ async function loadForEdit(id: string, headers: Headers) {
   });
   if (!war) {
     return {
-      error: NextResponse.json({ error: "ไม่พบสถิตินัดนี้" }, { status: 404 }),
+      error: NextResponse.json({ error: "ไม่พบสถิติวอร์นี้" }, { status: 404 }),
     };
   }
   const auth = await authorizeWarEdit(war, headers);
@@ -34,7 +34,7 @@ async function loadForEdit(id: string, headers: Headers) {
   return { guildId: war.guildId, createdAt: war.createdAt };
 }
 
-// PATCH /api/wars/[id] — แก้ทั้งนัด (แทนที่รายชื่อทั้งชุด)
+// PATCH /api/wars/[id] — แก้ทั้งวอร์ (แทนที่รายชื่อทั้งชุด)
 // ต้องส่ง baseUpdatedAt · ถ้ามีคนแก้ไปก่อน → 409 ไม่เขียนทับ
 export async function PATCH(
   request: Request,
@@ -79,7 +79,7 @@ export async function PATCH(
   return NextResponse.json({ ok: true });
 }
 
-// DELETE /api/wars/[id] — ลบนัด (รายชื่อ/ระเบียนรูปหายตาม cascade · ไฟล์รูปใน storage คงไว้)
+// DELETE /api/wars/[id] — ลบวอร์ (รายชื่อ/ระเบียนรูปหายตาม cascade · ไฟล์รูปใน storage คงไว้)
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

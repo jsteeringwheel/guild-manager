@@ -11,7 +11,7 @@ import {
 } from "./guildWar";
 import { prisma } from "./prisma";
 
-// ── ฝั่งเซิร์ฟเวอร์ของกิลด์วอ: serialize / validate / สิทธิ์แก้ ──────
+// ── ฝั่งเซิร์ฟเวอร์ของกิลด์วอร์: serialize / validate / สิทธิ์แก้ ──────
 
 type WarRow = GuildWar & { entries: GuildWarEntry[]; images: GuildWarImage[] };
 
@@ -76,7 +76,7 @@ type CleanEntry = {
 };
 
 // ตรวจ body ของ POST/PATCH → ข้อมูลพร้อมเขียน DB หรือข้อความ error
-// สมาชิกที่ไม่ได้ส่งมา = "ไม่มา" · memberSince (ตอนแก้นัดเก่า) = เวลาที่ลงนัดนั้น
+// สมาชิกที่ไม่ได้ส่งมา = "ไม่มา" · memberSince (ตอนแก้วอร์เก่า) = เวลาที่ลงวอร์นั้น
 // คนที่เข้ากิลด์หลังจากนั้นจะไม่ถูกนับว่าขาด
 export async function cleanWarInput(
   guildId: string,
@@ -157,7 +157,7 @@ export async function cleanWarInput(
   };
 }
 
-// แก้/ลบนัด = หัวกิลด์/admin หรือคนที่ลงนัดนั้นเอง (x-war-key) ซึ่งยังต้องมีสิทธิ์ในห้องอยู่
+// แก้/ลบวอร์ = หัวกิลด์/admin หรือคนที่ลงวอร์นั้นเอง (x-war-key) ซึ่งยังต้องมีสิทธิ์ในห้องอยู่
 export async function authorizeWarEdit(
   war: { guildId: string; editKey: string },
   headers: Headers,
@@ -165,9 +165,9 @@ export async function authorizeWarEdit(
   const auth = await authorizeContribute(war.guildId, headers);
   if (!auth.ok || auth.role !== "viewer") return auth;
   if (headers.get("x-war-key") === war.editKey) return auth;
-  return { ok: false, reason: "แก้ได้เฉพาะคนที่ลงสถิตินัดนี้หรือหัวกิลด์" };
+  return { ok: false, reason: "แก้ได้เฉพาะคนที่ลงสถิติวอร์นี้หรือหัวกิลด์" };
 }
 
 export function duplicateWarMessage(warDate: string, opponent: string) {
-  return `มีคนลงสถิตินัดวันที่ ${warDate} เจอ ${opponent} ไว้แล้ว ลงซ้ำไม่ได้`;
+  return `มีคนลงสถิติวอร์วันที่ ${warDate} เจอ ${opponent} ไว้แล้ว ลงซ้ำไม่ได้`;
 }
