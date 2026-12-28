@@ -14,6 +14,7 @@ const REGIONS = [
     title: "❄️ แดนเหนือ",
     leader: "ผู้นำแดนเหนือ",
     color: "var(--north)",
+    paper: "var(--ice)", // ฟ้าอ่อน ให้เห็นหิมะขาวหลังรายชื่อ
     from: 1,
   },
   {
@@ -21,6 +22,7 @@ const REGIONS = [
     title: "🌋 แดนใต้",
     leader: "จ่าฝูงแดนใต้",
     color: "var(--south)",
+    paper: "var(--paper-3)",
     from: REGION_SIZE + 1,
   },
 ] as const;
@@ -58,14 +60,14 @@ export function RegionTable({
             <section
               key={r.key}
               aria-label={r.title}
-              className="overflow-hidden rounded-xl"
+              className="relative isolate overflow-hidden rounded-xl"
               style={{
                 border: `2px solid ${r.color}`,
-                background: "var(--paper-3)",
+                background: r.paper,
               }}
             >
               <div
-                className="flex items-baseline justify-between px-3 py-2 font-display"
+                className="relative z-1 flex items-baseline justify-between px-3 py-2 font-display"
                 style={{ background: r.color, color: "#fff" }}
               >
                 <span>{r.title}</span>
@@ -73,6 +75,7 @@ export function RegionTable({
                   อันดับ {r.from}-{r.from + REGION_SIZE - 1}
                 </span>
               </div>
+              {r.key === "north" && <div className="snowfall" aria-hidden />}
               {podium.length > 0 && (
                 <Podium
                   theme="snow"
@@ -91,7 +94,7 @@ export function RegionTable({
                   return (
                     <li
                       key={nameKey(e)}
-                      className="flex items-center gap-2 rounded-lg px-2 py-1"
+                      className="relative z-1 flex items-center gap-2 rounded-lg px-2 py-1"
                       style={{
                         // แถบยาวตามสัดส่วนดาเมจเทียบกับอันดับ 1
                         background: `linear-gradient(90deg, color-mix(in srgb, ${r.color} 24%, transparent) ${
@@ -146,7 +149,7 @@ function Leader({
       className="inline-block rounded-full px-2 font-display"
       style={{ background: color, color: "#fff", fontSize: 13 }}
     >
-      👑 {children}
+      😭 {children}
     </span>
   );
 }
