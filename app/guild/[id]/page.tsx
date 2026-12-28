@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useGuild } from "@/components/GuildShell";
 import { PollBoard } from "@/components/PollBoard";
+import { SeasonPodium } from "@/components/SeasonPodium";
 import { currentWeekKey } from "@/lib/week";
 
-// หน้าเมนูห้อง — โพลที่เปิดอยู่ (ถ้ามี) + การ์ดใหญ่ พาไปแต่ละส่วน
+// หน้าเมนูห้อง — การ์ดใหญ่พาไปแต่ละส่วน + แท่น Top 3 กิลด์วอร์ + โพลที่เปิดอยู่ (ถ้ามี)
 export default function GuildMenuPage() {
   const { guild, canManage, canContribute, refresh } = useGuild();
 
@@ -113,6 +114,8 @@ export default function GuildMenuPage() {
           </Link>
         ))}
       </div>
+
+      <SeasonPodium guild={guild} />
 
       {/* โพลที่ยังเปิดอยู่ — เห็นแล้วโหวตได้เลยจากหน้าเมนู */}
       <PollBoard
