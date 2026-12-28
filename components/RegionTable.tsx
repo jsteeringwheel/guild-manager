@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import {
   formatDamage,
   REGION_SIZE,
@@ -7,9 +6,7 @@ import {
   type PublicWar,
   type PublicWarEntry,
 } from "@/lib/guildWar";
-import { Crown, Medal, Sparkles } from "./ChampionDecor";
-
-const MEDAL = ["var(--medal-1)", "var(--medal-2)", "var(--medal-3)"];
+import { Podium } from "./Podium";
 
 const REGIONS = [
   {
@@ -77,65 +74,16 @@ export function RegionTable({
                 </span>
               </div>
               {podium.length > 0 && (
-                <ol className="grid grid-cols-2 gap-2 p-2">
-                  {podium.map((e, i) =>
-                    i === 0 ? (
-                      <li key={nameKey(e)} className="champ-card col-span-2">
-                        <div className="champ-rays" aria-hidden />
-                        <div className="champ-card__face">
-                          <Face url={face(e)} ign={e.ign} rank={1} />
-                          <Crown className="champ-card__crown" />
-                        </div>
-                        <div className="champ-card__text">
-                          <div className="champ-ribbon font-display">
-                            {r.leader}
-                          </div>
-                          <div className="champ-card__name font-display">
-                            {e.ign}
-                          </div>
-                          <div className="champ-card__damage font-display">
-                            {dmg(e)}
-                          </div>
-                        </div>
-                        <Sparkles
-                          at={[
-                            [47, 10],
-                            [92, 16],
-                            [88, 76],
-                          ]}
-                        />
-                      </li>
-                    ) : (
-                      <li
-                        key={nameKey(e)}
-                        className="flex min-w-0 items-center overflow-hidden rounded-lg"
-                        style={{
-                          border: `2px solid ${MEDAL[i]}`,
-                          background: `linear-gradient(100deg, color-mix(in srgb, ${MEDAL[i]} 45%, var(--paper-2)), var(--paper-2))`,
-                        }}
-                      >
-                        <div className="w-[36%] shrink-0 sm:w-[42%]">
-                          <Face url={face(e)} ign={e.ign} rank={i + 1} />
-                        </div>
-                        <div className="min-w-0 flex-1 px-1 py-1 sm:px-2">
-                          <div
-                            className="font-display"
-                            style={{
-                              fontSize: "clamp(12px, 3.2vw, 15px)",
-                              lineHeight: 1.25,
-                              overflowWrap: "anywhere",
-                            }}
-                          >
-                            {e.ign}
-                          </div>
-                          <div style={{ fontSize: "clamp(12px, 3.2vw, 15px)" }}>
-                            {dmg(e)}
-                          </div>
-                        </div>
-                      </li>
-                    ),
-                  )}
-                </ol>
+                <Podium
+                  theme="snow"
+                  title={r.leader}
+                  places={podium.map((e) => ({
+                    key: nameKey(e),
+                    ign: e.ign,
+                    damage: e.damage ?? 0,
+                    url: face(e),
+                  }))}
+                />
               )}
               <ol className="flex flex-col gap-1 p-2">
                 {list.slice(podium.length).map((e, i) => {
@@ -200,40 +148,5 @@ function Leader({
     >
       👑 {children}
     </span>
-  );
-}
-
-// รูปตัวละคร + เหรียญอันดับ · ไม่มีรูป = ตัวอักษรแรกของชื่อ
-export function Face({
-  url,
-  ign,
-  rank,
-}: {
-  url: string | undefined;
-  ign: string;
-  rank: number;
-}) {
-  return (
-    <div
-      className="relative flex aspect-square w-full items-center justify-center"
-      style={{ background: "#151c26" }}
-    >
-      {url ? (
-        <img
-          src={url}
-          alt={`ตัวละคร ${ign}`}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <span
-          aria-hidden
-          className="font-display"
-          style={{ fontSize: "2.4rem", color: MEDAL[rank - 1] }}
-        >
-          {[...ign][0]}
-        </span>
-      )}
-      <Medal rank={rank} className="absolute left-1 top-0 w-5 sm:w-8" />
-    </div>
   );
 }

@@ -1,5 +1,4 @@
-// ของตกแต่งแชมป์ (อันดับ 1) — ใช้ร่วมแท่นหน้าเมนูและตารางแดนเหนือ
-// เป็นของประดับล้วน ๆ → aria-hidden · สไตล์/แอนิเมชันอยู่ที่ .champ-* ใน globals.css
+// มงกุฎ/ใบเมเปิ้ล/เหรียญ ของแท่น Top 3 (Podium + SeasonPodium)
 
 export function Crown({ className = "" }: { className?: string }) {
   return (
@@ -55,28 +54,6 @@ export function MapleLeaf({ className = "" }: { className?: string }) {
       />
     </svg>
   );
-}
-
-// ประกายวิบวับ — ตำแหน่งเป็น % ของกล่องแม่ (ต้องเป็น position: relative)
-export function Sparkles({ at }: { at: [left: number, top: number][] }) {
-  return at.map(([left, top], i) => (
-    <svg
-      key={i}
-      viewBox="0 0 20 20"
-      className="champ-sparkle"
-      style={{
-        left: `${left}%`,
-        top: `${top}%`,
-        animationDelay: `${i * 0.5}s`,
-      }}
-      aria-hidden
-    >
-      <path
-        d="M10 0 12.2 7.8 20 10l-7.8 2.2L10 20l-2.2-7.8L0 10l7.8-2.2z"
-        fill="#fff4bd"
-      />
-    </svg>
-  ));
 }
 
 // เหรียญห้อยริบบิ้นแบบหน้าอันดับในเกม (อันดับ 1 ริบบิ้นแดง · 2-3 ริบบิ้นเขียวน้ำทะเล)
