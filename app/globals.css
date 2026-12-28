@@ -555,12 +555,6 @@ a {
   display: block;
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
 }
-.champ-wreath {
-  position: absolute;
-  inset: -20%;
-  width: 140%;
-  height: 140%;
-}
 .champ-rays {
   position: absolute;
   aspect-ratio: 1;
@@ -665,12 +659,6 @@ a {
 }
 
 /* ── แท่น Top 3 ของฤดูกาล (หน้าเมนูห้อง) — วางบน wallpaper ตรง ๆ เรียง 2 · 1 · 3 ── */
-.podium-stage {
-  position: relative;
-  /* ตัดแสงหมุน/ใบไม้ไม่ให้ล้นไปทับการ์ดเมนู · clip ไม่ใช่ hidden: hidden เลื่อนข้างในได้ หัวข้อเคยหาย */
-  overflow: clip;
-  padding-top: 4px;
-}
 /* แถบส้มชื่อหัวข้อ (สีหัวตารางหน้าอันดับของเกม) */
 .maple-sign {
   position: relative;
@@ -695,47 +683,15 @@ a {
   width: 1.2em;
   color: #e02f1f;
 }
-.maple-fall {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.maple-fall span {
-  position: absolute;
-  top: -30px;
-  height: 100%; /* translate % อิงความสูงเวที */
-  animation: maple-fall 12s linear infinite;
-}
-.maple-fall svg {
-  display: block;
-  width: 100%;
-  animation: maple-sway 3s ease-in-out infinite alternate;
-}
-@keyframes maple-fall {
-  to {
-    translate: 0 110%;
-  }
-}
-@keyframes maple-sway {
-  from {
-    transform: translateX(-14px) rotate(-50deg);
-  }
-  to {
-    transform: translateX(14px) rotate(70deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .maple-fall {
-    display: none;
-  }
-}
 .podium {
   display: grid;
   grid-template-columns: 1fr 1.25fr 1fr;
   align-items: end;
   gap: 8px;
+  max-width: 760px;
+  margin: 0 auto;
   text-align: center;
-  color: #33220f; /* พื้นแท่นเป็นสีเหรียญทั้งสองธีม → ตัวหนังสือเข้มเสมอ */
+  color: #33220f; /* ป้ายชื่อสีครีมทั้งสองธีม → ตัวหนังสือเข้มเสมอ */
 }
 .podium > li {
   min-width: 0;
@@ -743,19 +699,19 @@ a {
 }
 .podium__place--1 {
   --medal: var(--medal-1);
-  --rise: 84px;
+  --rise: 60px;
   --face: min(66%, 200px);
   grid-column: 2;
 }
 .podium__place--2 {
   --medal: var(--medal-2);
-  --rise: 58px;
+  --rise: 34px;
   --face: min(70%, 150px);
   grid-column: 1;
 }
 .podium__place--3 {
   --medal: var(--medal-3);
-  --rise: 34px;
+  --rise: 14px;
   --face: min(70%, 150px);
   grid-column: 3;
 }
@@ -763,9 +719,6 @@ a {
   position: relative;
   width: var(--face);
   margin: 0 auto;
-}
-.podium__portrait > .champ-rays {
-  inset: -75%;
 }
 .podium__face {
   position: relative;
@@ -785,7 +738,7 @@ a {
 .podium__place--1 .podium__face {
   box-shadow:
     0 0 0 3px #fff3b0,
-    0 0 28px 6px rgba(255, 201, 60, 0.7);
+    0 6px 14px rgba(0, 0, 0, 0.5);
 }
 .podium__crown {
   position: absolute;
@@ -802,9 +755,7 @@ a {
   border: solid #5b3517;
   border-width: 0 3px;
   border-radius: 10px 10px 0 0;
-  background:
-    repeating-linear-gradient(transparent 0 25px, #7a4a22 25px 28px),
-    repeating-linear-gradient(90deg, #b27a43 0 45px, #8f5c2d 45px 48px);
+  background: linear-gradient(#b27a43, #8f5c2d);
 }
 .podium__step::before {
   content: "";
@@ -820,24 +771,6 @@ a {
   border: 3px solid var(--medal);
   border-radius: 10px;
   background: #fff3d3;
-  box-shadow:
-    0 0 0 2px #5b3517,
-    0 3px 5px rgba(0, 0, 0, 0.4);
-}
-.podium__place--1 .champ-ribbon {
-  position: relative;
-  z-index: 1;
-  margin-bottom: -4px;
-}
-.podium__mushroom {
-  position: absolute;
-  top: -40px;
-}
-.podium__place--2 .podium__mushroom {
-  left: 2px;
-}
-.podium__place--3 .podium__mushroom {
-  right: 2px;
 }
 .medal {
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
@@ -847,23 +780,6 @@ a {
   top: -4%;
   left: -8%;
   width: 27%;
-}
-.podium-wrap {
-  position: relative;
-  max-width: 860px;
-  margin: 0 auto;
-}
-.podium__bush {
-  position: absolute;
-  bottom: 0;
-  width: 116px;
-}
-.podium__bush--left {
-  left: -66px;
-}
-.podium__bush--right {
-  right: -66px;
-  scale: -1 1;
 }
 .podium__name {
   font-size: clamp(13px, 2.4vw, 19px);
@@ -891,9 +807,6 @@ a {
   .podium__place--3 {
     --face: 82%;
   }
-  .podium__mushroom {
-    display: none; /* จอแคบ รูปตัวละครเต็มแท่นแล้ว */
-  }
   .podium__step {
     margin-top: -6px;
     padding-inline: 2px;
@@ -908,14 +821,5 @@ a {
   }
   .podium__place--1 .podium__plate .podium__name {
     font-size: 16px;
-  }
-  .podium__bush {
-    width: 46px;
-  }
-  .podium__bush--left {
-    left: -8px;
-  }
-  .podium__bush--right {
-    right: -8px;
   }
 }

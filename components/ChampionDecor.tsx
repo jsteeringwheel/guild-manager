@@ -36,8 +36,6 @@ export function Crown({ className = "" }: { className?: string }) {
 
 const LEAF =
   "M32 2l5 12 9-4-2 14 16-4-5 10 7 6-16 8 2 6-14-3v15h-4V47l-14 3 2-6-16-8 7-6-5-10 16 4-2-14 9 4z";
-const LEAF_COLORS = ["#ff9a2e", "#f0562d", "#ffc53a"]; // ส้ม แดง ทอง
-
 export function MapleLeaf({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
@@ -56,63 +54,6 @@ export function MapleLeaf({ className = "" }: { className?: string }) {
         strokeWidth="2.5"
       />
     </svg>
-  );
-}
-
-// มุมของใบ (องศาจากด้านล่างขึ้นไปข้างบน) — วาดข้างเดียวแล้วกลับด้าน
-const LEAVES = [22, 44, 66, 88, 110, 130];
-
-// ช่อใบเมเปิ้ลล้อมรูปวงกลม (รูปรัศมี 50 ในกรอบ 140)
-export function MapleWreath() {
-  return (
-    <svg viewBox="0 0 140 140" className="champ-wreath" aria-hidden>
-      {[1, -1].map((side) => (
-        <g key={side} transform={`translate(70 70) scale(${side} 1)`}>
-          {LEAVES.map((a, i) => (
-            <path
-              key={a}
-              d={LEAF}
-              transform={`rotate(${-a}) translate(0 57) rotate(${i % 2 ? 150 : 205}) scale(.36) translate(-32 -32)`}
-              fill={LEAF_COLORS[i % LEAF_COLORS.length]}
-              stroke="#7a2c0c"
-              strokeWidth="3"
-              strokeLinejoin="round"
-            />
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-// ใบเมเปิ้ลร่วง: [ซ้าย %, ขนาด px, วินาทีต่อรอบ, เริ่มที่วินาทีไหนของรอบ]
-const FALLING: [number, number, number, number][] = [
-  [6, 22, 11, 2],
-  [21, 16, 14, 9],
-  [36, 20, 12, 6],
-  [62, 17, 13, 1],
-  [78, 24, 11, 7],
-  [92, 18, 15, 12],
-];
-
-export function FallingLeaves() {
-  return (
-    <div className="maple-fall" aria-hidden>
-      {FALLING.map(([left, size, seconds, at], i) => (
-        <span
-          key={left}
-          style={{
-            left: `${left}%`,
-            width: size,
-            color: LEAF_COLORS[i % LEAF_COLORS.length],
-            animationDuration: `${seconds}s`,
-            animationDelay: `${-at}s`,
-          }}
-        >
-          <MapleLeaf />
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -187,43 +128,6 @@ export function Medal({
       >
         {rank}
       </text>
-    </svg>
-  );
-}
-
-const FLOWERS = [
-  [24, 44],
-  [58, 30],
-  [84, 50],
-  [44, 62],
-];
-
-// พุ่มไม้ + ดอกไม้ข้างแท่น
-export function Bush({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 110 76" className={className} aria-hidden>
-      <path
-        d="M4 76C-4 56 10 46 18 46 16 28 34 20 44 26 52 10 76 12 78 30c16-4 26 10 20 22 10 4 10 18 6 24z"
-        fill="#4d9a27"
-        stroke="#28551a"
-        strokeWidth="3"
-      />
-      <path
-        d="M22 50c-2-14 12-20 22-15 8-13 26-10 27 3M66 50c4-12 20-12 25-1M34 66c4-10 18-10 23-1"
-        fill="none"
-        stroke="#9ddb4c"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-      {FLOWERS.map(([x, y]) => (
-        <g key={x} transform={`translate(${x} ${y})`} fill="#ffd23e">
-          <circle cx="-4" cy="-2" r="4" />
-          <circle cx="4" cy="-2" r="4" />
-          <circle cx="0" cy="4" r="4" />
-          <circle cy="-5" r="4" />
-          <circle r="3" fill="#e8622a" />
-        </g>
-      ))}
     </svg>
   );
 }
