@@ -39,7 +39,7 @@ const SORTS: {
 const byStatus = (w: PublicWar, s: WarStatus) =>
   w.entries.filter((e) => e.status === s);
 
-// หน้ากิลด์วอ: สรุปแพ้ชนะ + สรุปรายคน + รายการทุกนัด
+// หน้ากิลด์วอร์: สรุปแพ้ชนะ + สรุปรายคน + รายการทุกวอร์
 export function GuildWarBoard({
   guild,
   canManage,
@@ -47,7 +47,7 @@ export function GuildWarBoard({
 }: {
   guild: GuildDetail;
   canManage: boolean;
-  onChanged: () => void; // refresh ห้อง (จำนวนนัดบนการ์ดเมนู)
+  onChanged: () => void; // refresh ห้อง (จำนวนวอร์บนการ์ดเมนู)
 }) {
   const [wars, setWars] = useState<PublicWar[] | null>(null);
   const [error, setError] = useState("");
@@ -102,7 +102,7 @@ export function GuildWarBoard({
   const seasons = [...new Set(wars.flatMap((w) => w.season ?? []))].sort(
     (a, b) => b - a,
   );
-  // ฤดูกาลที่เลือกอาจหายไปหลังลบ/แก้นัด → กลับเป็นทั้งหมด
+  // ฤดูกาลที่เลือกอาจหายไปหลังลบ/แก้วอร์ → กลับเป็นทั้งหมด
   const wanted = season === undefined ? seasons[0] : season;
   const activeSeason =
     wanted != null && seasons.includes(wanted) ? wanted : null;
@@ -119,7 +119,7 @@ export function GuildWarBoard({
           className="btn-pixel btn-green"
           onClick={() => setForm({ war: null })}
         >
-          ➕ ลงสถิตินัดใหม่
+          ➕ ลงสถิติวอร์ใหม่
         </button>
         {seasons.length > 0 && (
           <select
@@ -146,7 +146,7 @@ export function GuildWarBoard({
 
       {shown.length === 0 ? (
         <div className="panel p-8 text-center text-ink-soft">
-          ยังไม่มีสถิติกิลด์วอ — กด “ลงสถิตินัดใหม่” เพื่อเริ่มเก็บข้อมูล
+          ยังไม่มีสถิติกิลด์วอร์ — กด “ลงสถิติวอร์ใหม่” เพื่อเริ่มเก็บข้อมูล
         </div>
       ) : (
         <>
@@ -181,7 +181,7 @@ export function GuildWarBoard({
           wars={wars}
           onClose={() => setForm(null)}
           onSaved={(n, savedSeason) => {
-            setSeason(savedSeason); // พาไปฤดูกาลของนัดที่เพิ่งลง จะได้เห็นทันที
+            setSeason(savedSeason); // พาไปฤดูกาลของวอร์ที่เพิ่งลง จะได้เห็นทันที
             setForm(null);
             setNotice(n);
             load();
@@ -192,10 +192,10 @@ export function GuildWarBoard({
 
       <ConfirmModal
         open={!!deleting}
-        title="ลบสถิตินัดนี้?"
+        title="ลบสถิติวอร์นี้?"
         message={
           deleting
-            ? `${formatWarDate(deleting.warDate)} เจอ ${deleting.opponent}\nรายชื่อ ดาเมจ และรูปของนัดนี้จะหายไป เลิกทำไม่ได้`
+            ? `${formatWarDate(deleting.warDate)} เจอ ${deleting.opponent}\nรายชื่อ ดาเมจ และรูปของวอร์นี้จะหายไป เลิกทำไม่ได้`
             : ""
         }
         confirmLabel="ลบ"
@@ -236,7 +236,7 @@ function WarSummary({ wars }: { wars: PublicWar[] }) {
       label: "อัตราชนะ",
       value: `${Math.round((n("win") / wars.length) * 100)}%`,
     },
-    { label: "มาวอเฉลี่ย", value: `${(joined / wars.length).toFixed(1)} คน` },
+    { label: "มาวอร์เฉลี่ย", value: `${(joined / wars.length).toFixed(1)} คน` },
     { label: "แต้มซีซั่นที่ลงไว้", value: points.toLocaleString("en-US") },
   ];
   return (
@@ -264,7 +264,7 @@ function WarList({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-onbg">📜 ทุกนัด</h2>
+      <h2 className="text-onbg">📜 ทุกวอร์</h2>
       {wars.map((w) => (
         <button
           key={w.id}
@@ -490,7 +490,7 @@ function WarDetail({
         )}
 
         <h4 className="mb-2 mt-4 font-display">
-          ⚔️ มาวอ {joined.length} คน
+          ⚔️ มาวอร์ {joined.length} คน
           {total > 0 && ` · ดาเมจรวม ${formatDamage(total)}`}
         </h4>
         <ol className="flex flex-col gap-1">

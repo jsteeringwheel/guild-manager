@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { authorizeContribute } from "@/lib/auth";
 import { cleanWarInput, duplicateWarMessage, toPublicWar } from "@/lib/warServer";
 
-// GET /api/guilds/[id]/wars — สถิติกิลด์วอทุกนัด (contribute — ต้องมีรหัสห้อง)
+// GET /api/guilds/[id]/wars — สถิติกิลด์วอร์ทุกวอร์ (contribute — ต้องมีรหัสห้อง)
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -23,8 +23,8 @@ export async function GET(
   return NextResponse.json({ wars: wars.map(toPublicWar) });
 }
 
-// POST /api/guilds/[id]/wars — ลงสถิตินัดใหม่ (contribute — ผู้ชมก็ลงได้)
-// ตอบ editKey ให้คนที่ลงเก็บไว้แก้ของตัวเอง · นัดเดิม (วัน+คู่แข่ง) มีแล้ว = 409
+// POST /api/guilds/[id]/wars — ลงสถิติวอร์ใหม่ (contribute — ผู้ชมก็ลงได้)
+// ตอบ editKey ให้คนที่ลงเก็บไว้แก้ของตัวเอง · วอร์เดิม (วัน+คู่แข่ง) มีแล้ว = 409
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

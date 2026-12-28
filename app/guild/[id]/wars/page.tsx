@@ -8,7 +8,7 @@ export default function WarsPage() {
   const { guild, canManage, refresh } = useGuild();
   return (
     <>
-      <GuildSubHeader icon="⚔️" title="กิลด์วอ" />
+      <GuildSubHeader icon="⚔️" title="กิลด์วอร์" />
       <GuildWarBoard guild={guild} canManage={canManage} onChanged={refresh} />
     </>
   );

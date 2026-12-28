@@ -10,7 +10,7 @@ import {
 
 const MAYBE = 0.5; // ชื่อต่างกันไม่เกินครึ่ง = ขึ้นปุ่ม "ใช่คนนี้ไหม"
 
-// ช่องวางข้อมูลทั้งนัดที่แปลงมาจากรูป (นอกเว็บ) + จับคู่ชื่อที่เว็บหาไม่เจอ
+// ช่องวางข้อมูลวอร์ที่แปลงมาจากรูป (นอกเว็บ) + จับคู่ชื่อที่เว็บหาไม่เจอ
 export function WarImport({
   roster,
   unmatched,
@@ -59,16 +59,16 @@ export function WarImport({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        📋 วางข้อมูลทั้งนัด
+        📋 วางข้อมูลวอร์
       </button>
       {open && (
         <div className="panel-inset flex flex-col gap-2 p-3">
           <textarea
             className="input-pixel w-full"
             rows={5}
-            aria-label="ข้อมูลทั้งนัด"
+            aria-label="ข้อมูลทั้งวอร์"
             placeholder={
-              "คู่แข่ง: SoFarAway\nแต้มเรา: 1790\nแต้มคู่แข่ง: 2710\nมาวอ:\nHiyosaka = 10,348.26B"
+              "คู่แข่ง: SoFarAway\nแต้มเรา: 1790\nแต้มคู่แข่ง: 2710\nมาวอร์:\nHiyosaka = 10,348.26B"
             }
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -93,7 +93,7 @@ export function WarImport({
             </button>
           </div>
           <p className="text-ink-soft" style={{ fontSize: 14 }}>
-            แทนที่คนที่ติ๊กมาวอไว้ · ยังไม่บันทึกจนกว่าจะกดบันทึก
+            แทนที่คนที่ติ๊กมาวอร์ไว้ · ยังไม่บันทึกจนกว่าจะกดบันทึก
           </p>
         </div>
       )}

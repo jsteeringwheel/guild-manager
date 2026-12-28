@@ -8,7 +8,7 @@ const MAX_BYTES = 4 * 1024 * 1024; // sync กับ UPLOAD_MAX_BYTES ใน lib
 
 class OverLimitError extends Error {}
 
-// POST /api/wars/[id]/images — แนบรูปหลักฐาน 1 รูป (คนที่ลงนัดนี้ หรือหัวกิลด์/admin)
+// POST /api/wars/[id]/images — แนบรูปหลักฐาน 1 รูป (คนที่ลงวอร์นี้ หรือหัวกิลด์/admin)
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -25,7 +25,7 @@ export async function POST(
     select: { guildId: true, editKey: true },
   });
   if (!war) {
-    return NextResponse.json({ error: "ไม่พบสถิตินัดนี้" }, { status: 404 });
+    return NextResponse.json({ error: "ไม่พบสถิติวอร์นี้" }, { status: 404 });
   }
   const auth = await authorizeWarEdit(war, request.headers);
   if (!auth.ok) {
@@ -63,7 +63,7 @@ export async function POST(
     );
   }
 
-  // ล็อกแถวนัดก่อนนับ — แนบพร้อมกันก็ไม่เกินเพดาน
+  // ล็อกแถววอร์ก่อนนับ — แนบพร้อมกันก็ไม่เกินเพดาน
   try {
     const image = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "GuildWar" WHERE id = ${id} FOR UPDATE`;
@@ -79,7 +79,7 @@ export async function POST(
     await deletePartyImages([uploaded.path]); // ไม่ได้บันทึก → ลบไฟล์กำพร้า
     if (e instanceof OverLimitError) {
       return NextResponse.json(
-        { error: `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อนัด` },
+        { error: `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อวอร์` },
         { status: 409 },
       );
     }

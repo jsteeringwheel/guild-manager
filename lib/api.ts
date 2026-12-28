@@ -432,7 +432,7 @@ export async function votePollMany(
   return parseContribute<{ ok: boolean; count: number }>(res, guildId);
 }
 
-// ── กิลด์วอ ────────────────────────────────────────────────
+// ── กิลด์วอร์ ────────────────────────────────────────────────
 
 // header ของคำขอที่แก้นัดเดิม — แนบกุญแจของคนที่ลงนัดนั้น (ถ้าเครื่องนี้เป็นคนลง)
 function warHeaders(guildId: string, warId?: string): Record<string, string> {

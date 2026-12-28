@@ -1,8 +1,8 @@
-// ── ตรรกะกิลด์วอร่วม client/server (pure — ไม่มี DB/DOM) ──────────
+// ── ตรรกะกิลด์วอร์ร่วม client/server (pure — ไม่มี DB/DOM) ──────────
 
-export const WAR_ROOM_SIZE = 20; // ห้องวอเข้าได้ฝั่งละ 20 คน (20v20)
-export const WAR_STAGES = 3; // จำนวนด่านต่อนัด
-export const MAX_WAR_IMAGES = 6; // รูปหลักฐานต่อนัด (ใช้ทั้ง API และ UI)
+export const WAR_ROOM_SIZE = 20; // ห้องวอร์เข้าได้ฝั่งละ 20 คน (20v20)
+export const WAR_STAGES = 3; // จำนวนด่านต่อวอร์
+export const MAX_WAR_IMAGES = 6; // รูปหลักฐานต่อวอร์ (ใช้ทั้ง API และ UI)
 // ชนิดรูปที่รับ (browser เปิดได้ทุกตัว)
 export const WAR_IMAGE_TYPES = [
   "image/jpeg",
@@ -11,7 +11,7 @@ export const WAR_IMAGE_TYPES = [
   "image/gif",
 ] as const;
 
-export const WAR_CONFLICT_MESSAGE = "นัดนี้มีคนแก้ไขไปก่อนแล้ว ให้รีเฟรชแล้วดูอีกที";
+export const WAR_CONFLICT_MESSAGE = "วอร์นี้มีคนแก้ไขไปก่อนแล้ว ให้รีเฟรชแล้วดูอีกที";
 
 export type WarStatus = "joined" | "full" | "absent";
 export type WarResult = "win" | "lose" | "draw";
@@ -22,7 +22,7 @@ export const WAR_STATUS: {
   icon: string;
   color: string;
 }[] = [
-  { value: "joined", label: "มาวอ", icon: "⚔️", color: "var(--green)" },
+  { value: "joined", label: "มาวอร์", icon: "⚔️", color: "var(--green)" },
   { value: "full", label: "ห้องเต็ม", icon: "🚪", color: "var(--orange)" },
   { value: "absent", label: "ไม่มา", icon: "🚫", color: "var(--red)" },
 ];
@@ -204,7 +204,7 @@ export function buildMemberStats(
     );
 }
 
-// ── วางข้อมูลทั้งนัด (จากหน้าอ่านรูป หรือแชต AI) ──────────────
+// ── วางข้อมูลวอร์ (จากหน้าอ่านรูป หรือแชต AI) ──────────────
 
 export type ImportedPlayer = {
   name: string;
@@ -229,7 +229,7 @@ const RESULT_WORD: Record<string, WarResult> = {
   เสมอ: "draw",
 };
 
-// "คู่แข่ง: X" / "ด่าน 1: 410 - 590" / "มาวอ:" ตามด้วย "ชื่อ = 17,381.95B" / "ห้องเต็ม:" ตามด้วยชื่อ
+// "คู่แข่ง: X" / "ด่าน 1: 410 - 590" / "มาวอร์:" ตามด้วย "ชื่อ = 17,381.95B" / "ห้องเต็ม:" ตามด้วยชื่อ
 // ไม่เจอข้อมูลที่รู้จักเลย = null
 export function parseWarText(text: string): ImportedWar | null {
   const out: ImportedWar = {
@@ -245,9 +245,10 @@ export function parseWarText(text: string): ImportedWar | null {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("```")) continue;
-    const head = /^(มาวอ|ห้องเต็ม)\s*[:：]$/.exec(line);
+    // รับ "มาวอ" ด้วย: หน้าอ่านรูปยังส่งหัวข้อแบบเดิม
+    const head = /^(มาวอ(?:ร์)?|ห้องเต็ม)\s*[:：]$/.exec(line);
     if (head) {
-      section = head[1] === "มาวอ" ? "joined" : "full";
+      section = head[1] === "ห้องเต็ม" ? "full" : "joined";
       continue;
     }
     if (section) {
