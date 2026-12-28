@@ -11,7 +11,16 @@ import {
   TOP_N,
   type PublicWar,
 } from "@/lib/guildWar";
-import { Crown, Laurel, Sparkles } from "./ChampionDecor";
+import {
+  Bush,
+  Crown,
+  FallingLeaves,
+  MapleLeaf,
+  MapleWreath,
+  Medal,
+  Sparkles,
+} from "./ChampionDecor";
+import { Mushroom } from "./Mushroom";
 import type { GuildDetail } from "@/lib/serialize";
 
 // แท่น Top 3 ดาเมจรวมของฤดูกาลล่าสุด (หน้าเมนูห้อง) · ยังไม่มีข้อมูล = ไม่แสดง
@@ -44,60 +53,76 @@ export function SeasonPodium({ guild }: { guild: GuildDetail }) {
 
   return (
     <section className="podium-stage">
-      <h2 className="podium-stage__title text-onbg">
-        Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
+      <FallingLeaves />
+      <h2 className="maple-sign">
+        <MapleLeaf />
+        <span>
+          Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
+        </span>
+        <MapleLeaf />
       </h2>
       <Link
         href={`/guild/${guild.id}/wars`}
         className="block no-underline"
         aria-label="ดูสถิติกิลด์วอร์"
       >
-        <ol className="podium">
-          {top.map((s, i) => {
-            const url = faces.get(s.memberId);
-            const champion = i === 0;
-            return (
-              <li key={s.memberId} className={`podium__place--${i + 1}`}>
-                <div className="podium__portrait">
-                  {champion && <div className="champ-rays" aria-hidden />}
-                  {champion && <Laurel />}
-                  {url ? (
-                    <img
-                      className="podium__face"
-                      src={url}
-                      alt={`ตัวละคร ${s.ign}`}
-                    />
-                  ) : (
-                    <div className="podium__face font-display" aria-hidden>
-                      {[...s.ign][0]}
-                    </div>
-                  )}
-                  {champion && <Crown className="podium__crown" />}
-                  {champion && (
-                    <Sparkles
-                      at={[
-                        [-14, 14],
-                        [104, 4],
-                        [112, 58],
-                        [-20, 64],
-                      ]}
-                    />
-                  )}
-                </div>
-                <div className="podium__step">
-                  <span className="podium__rank font-display">{i + 1}</span>
-                  {champion && (
-                    <div className="champ-ribbon font-display">แชมป์ฤดูกาล</div>
-                  )}
-                  <div className="podium__name font-display">{s.ign}</div>
-                  <div className="podium__damage">
-                    {formatDamage(s.totalDamage!)}
+        <div className="podium-wrap">
+          <ol className="podium">
+            {top.map((s, i) => {
+              const url = faces.get(s.memberId);
+              const champion = i === 0;
+              return (
+                <li key={s.memberId} className={`podium__place--${i + 1}`}>
+                  <div className="podium__portrait">
+                    {champion && <div className="champ-rays" aria-hidden />}
+                    {champion && <MapleWreath />}
+                    {url ? (
+                      <img
+                        className="podium__face"
+                        src={url}
+                        alt={`ตัวละคร ${s.ign}`}
+                      />
+                    ) : (
+                      <div className="podium__face font-display" aria-hidden>
+                        {[...s.ign][0]}
+                      </div>
+                    )}
+                    <Medal rank={i + 1} className="podium__medal" />
+                    {champion && <Crown className="podium__crown" />}
+                    {champion && (
+                      <Sparkles
+                        at={[
+                          [-14, 14],
+                          [104, 4],
+                          [112, 58],
+                          [-20, 64],
+                        ]}
+                      />
+                    )}
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                  <div className="podium__step">
+                    {champion && (
+                      <div className="champ-ribbon font-display">แชมป์ฤดูกาล</div>
+                    )}
+                    <div className="podium__plate">
+                      <div className="podium__name font-display">{s.ign}</div>
+                      <div className="podium__damage">
+                        {formatDamage(s.totalDamage!)}
+                      </div>
+                    </div>
+                    {!champion && (
+                      <span className="podium__mushroom" aria-hidden>
+                        <Mushroom size={44} />
+                      </span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <Bush className="podium__bush podium__bush--left" />
+          <Bush className="podium__bush podium__bush--right" />
+        </div>
       </Link>
     </section>
   );

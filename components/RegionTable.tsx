@@ -7,7 +7,7 @@ import {
   type PublicWar,
   type PublicWarEntry,
 } from "@/lib/guildWar";
-import { Crown, Sparkles } from "./ChampionDecor";
+import { Crown, Medal, Sparkles } from "./ChampionDecor";
 
 const MEDAL = ["var(--medal-1)", "var(--medal-2)", "var(--medal-3)"];
 
@@ -233,17 +233,7 @@ export function Face({
           {[...ign][0]}
         </span>
       )}
-      <span
-        aria-label={`อันดับ ${rank}`}
-        className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full font-display text-[12px] sm:h-7 sm:w-7 sm:text-[15px]"
-        style={{
-          background: MEDAL[rank - 1],
-          color: "#3a2a12",
-          boxShadow: "0 0 0 2px #fff, 0 2px 4px rgba(0,0,0,.5)",
-        }}
-      >
-        {rank}
-      </span>
+      <Medal rank={rank} className="absolute left-1 top-0 w-5 sm:w-8" />
     </div>
   );
 }
