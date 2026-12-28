@@ -664,30 +664,15 @@ a {
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
-/* ── แท่น Top 3 ของฤดูกาล (หน้าเมนูห้อง) — เวทีสีเข้มทั้งสองธีม เรียง 2 · 1 · 3 ── */
+/* ── แท่น Top 3 ของฤดูกาล (หน้าเมนูห้อง) — วางบน wallpaper ตรง ๆ เรียง 2 · 1 · 3 ── */
 .podium-stage {
-  overflow: hidden;
-  padding: 18px clamp(8px, 3vw, 28px) 0;
-  border: 3px solid var(--medal-1);
-  border-radius: 20px;
-  background:
-    radial-gradient(
-      ellipse 45% 75% at 50% 45%,
-      rgba(255, 201, 60, 0.38),
-      transparent
-    ),
-    linear-gradient(#1a1f4d, #43246b);
-  box-shadow:
-    inset 0 0 0 3px rgba(255, 255, 255, 0.14),
-    0 8px 20px rgba(0, 0, 0, 0.45);
+  overflow: hidden; /* ตัดแสงหมุนไม่ให้ล้นไปทับการ์ดเมนู */
 }
 .podium-stage__title {
   position: relative;
   z-index: 1;
   margin-bottom: 52px;
   text-align: center;
-  color: #ffe28a;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
 }
 .podium {
   display: grid;

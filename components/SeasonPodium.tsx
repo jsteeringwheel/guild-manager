@@ -44,7 +44,7 @@ export function SeasonPodium({ guild }: { guild: GuildDetail }) {
 
   return (
     <section className="podium-stage">
-      <h2 className="podium-stage__title">
+      <h2 className="podium-stage__title text-onbg">
         Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
       </h2>
       <Link
