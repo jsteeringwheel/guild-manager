@@ -34,14 +34,18 @@ import { ConfirmModal } from "./ConfirmModal";
 
 // คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในนัดนี้แต่ออกจากกิลด์แล้ว (memberId null)
 type Person = { key: string; memberId: string | null; ign: string };
+type Tick = Exclude<WarStatus, "absent">; // ติ๊กแค่คนที่มา/ห้องเต็ม
 type Roster = {
-  status: Record<string, WarStatus | null>; // key → สถานะ (null = ไม่นับในนัดนี้)
+  status: Record<string, Tick | null>; // key → ที่ติ๊กไว้ (null = ไม่ได้ติ๊ก = ไม่มา)
   damage: Record<string, string>; // key → ข้อความในช่องดาเมจ
   order: string[]; // คนที่มาวอ เรียงตามลำดับที่แตะ (= ลำดับในรูป)
 };
 type NewImage = { id: string; file: File; url: string };
 
-const statusOf = (s: WarStatus) => WAR_STATUS.find((x) => x.value === s)!;
+const isTick = (s: WarStatus): s is Tick => s !== "absent";
+const TICKS = WAR_STATUS.flatMap((s) =>
+  isTick(s.value) ? [{ ...s, value: s.value }] : [],
+);
 
 function listPeople(guild: GuildDetail, war: PublicWar | null): Person[] {
   const ids = new Set(guild.members.map((m) => m.id));
@@ -58,14 +62,12 @@ const byDamage = (a: PublicWarEntry, b: PublicWarEntry) =>
 
 function initRoster(people: Person[], war: PublicWar | null): Roster {
   const roster: Roster = { status: {}, damage: {}, order: [] };
-  // นัดใหม่: ทุกคน "ไม่มา" ไว้ก่อน แล้วแตะคนที่มา
-  // แก้นัดเก่า: คนที่เข้ากิลด์ทีหลังไม่มีข้อมูล = ไม่นับ
-  for (const p of people) roster.status[p.key] = war ? null : "absent";
+  for (const p of people) roster.status[p.key] = null;
   for (const e of [...(war?.entries ?? [])].sort(byDamage)) {
     const p = people.find((x) =>
       e.memberId ? x.memberId === e.memberId : x.key === `x:${e.ign}`,
     );
-    if (!p) continue;
+    if (!p || !isTick(e.status)) continue;
     roster.status[p.key] = e.status;
     if (e.damage !== null) roster.damage[p.key] = String(e.damage);
     if (e.status === "joined") roster.order.push(p.key);
@@ -74,7 +76,7 @@ function initRoster(people: Person[], war: PublicWar | null): Roster {
 }
 
 // เปลี่ยนสถานะ 1 คน + ดูแลลำดับคนที่มา (ค่าดาเมจที่พิมพ์ไว้ไม่หาย เผื่อแตะพลาด)
-function setStatus(r: Roster, key: string, status: WarStatus | null): Roster {
+function setStatus(r: Roster, key: string, status: Tick | null): Roster {
   const rest = r.order.filter((k) => k !== key);
   return {
     ...r,
@@ -122,7 +124,7 @@ export function GuildWarForm({
   const [note, setNote] = useState(war?.note ?? "");
   const [recordedBy, setRecordedBy] = useState(war?.recordedBy ?? "");
   const [roster, setRoster] = useState(() => initRoster(people, war));
-  const [pen, setPen] = useState<WarStatus>("joined"); // แตะชื่อแล้วได้สถานะไหน
+  const [pen, setPen] = useState<Tick>("joined"); // แตะชื่อแล้วได้สถานะไหน
   const [images, setImages] = useState<NewImage[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -223,11 +225,9 @@ export function GuildWarForm({
     }
   }
 
-  // แตะชื่อ = ใส่สถานะที่เลือกไว้ · แตะซ้ำ = กลับเป็น "ไม่มา" (ถ้าไม่มาอยู่แล้ว = ไม่นับในนัดนี้)
+  // แตะชื่อ = ใส่สถานะที่เลือกไว้ · แตะซ้ำ = เอาติ๊กออก (ไม่มา)
   function tap(key: string) {
-    const next =
-      roster.status[key] !== pen ? pen : pen === "absent" ? null : "absent";
-    setRoster(setStatus(roster, key, next));
+    setRoster(setStatus(roster, key, roster.status[key] === pen ? null : pen));
   }
 
   // นัดก่อนหน้า (ไว้ก๊อปรายชื่อคนที่มา)
@@ -236,8 +236,8 @@ export function GuildWarForm({
     let next = roster;
     for (const e of [...(previous?.entries ?? [])].sort(byDamage)) {
       if (e.status !== "joined" || !e.memberId) continue;
-      // เติมเฉพาะคนที่ยัง "ไม่มา" — ไม่ทับคนที่ตั้งสถานะไว้แล้ว
-      if (roster.status[e.memberId] !== "absent") continue;
+      // เติมเฉพาะคนที่ยังไม่ได้ติ๊ก (undefined = ออกจากกิลด์แล้ว)
+      if (roster.status[e.memberId] !== null) continue;
       next = setStatus(next, e.memberId, "joined");
     }
     setRoster(next);
@@ -264,7 +264,7 @@ export function GuildWarForm({
   const duplicate = sameDay.find(
     (w) => normalizeName(w.opponent) === normalizeName(opponent),
   );
-  const count = (s: WarStatus) =>
+  const count = (s: Tick | null) =>
     people.filter((p) => roster.status[p.key] === s).length;
   const joined = roster.order.map((k) => people.find((p) => p.key === k)!);
   const parsed = joined.map((p) => parseDamageText(roster.damage[p.key] ?? ""));
@@ -288,9 +288,13 @@ export function GuildWarForm({
       return setError(`ดาเมจของ ${joined[bad].ign} ไม่ถูกต้อง (เช่น 17381.95)`);
     }
 
+    const recorded = new Set(war?.entries.map((e) => e.memberId));
     const entries: PublicWarEntry[] = people.flatMap((p) => {
-      const status = roster.status[p.key];
-      if (!status) return [];
+      const status = roster.status[p.key] ?? "absent";
+      // แก้นัดเก่า: คนที่ไม่เคยมีข้อมูลในนัดนี้และไม่ได้ติ๊ก ให้ server ตัดสิน
+      // (อยู่ในกิลด์ตอนลงนัด = ไม่มา · เข้ากิลด์ทีหลัง = ไม่นับ)
+      const known = !war || !p.memberId || recorded.has(p.memberId);
+      if (status === "absent" && !known) return [];
       const damage =
         status === "joined"
           ? (parseDamageText(roster.damage[p.key] ?? "") ?? null)
@@ -548,11 +552,12 @@ export function GuildWarForm({
             <section>
               <div className="font-display">👥 ใครมาบ้าง</div>
               <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
-                เลือกสถานะแล้วแตะชื่อได้เลย · แตะคนมาวอไล่ตามอันดับในรูป
-                จะกรอกดาเมจต่อได้ง่าย
+                ติ๊กเฉพาะคนที่มาวอกับคนที่ห้องเต็ม · <b>ไม่ติ๊ก = ไม่มา</b>
+                {!war && ` (ตอนนี้ ${count(null)} คน)`} ·
+                แตะไล่ตามอันดับในรูปจะกรอกดาเมจต่อได้ง่าย
               </p>
               <div className="mb-2 flex flex-wrap items-center gap-2">
-                {WAR_STATUS.map((s) => (
+                {TICKS.map((s) => (
                   <Toggle
                     key={s.value}
                     on={pen === s.value}
@@ -596,13 +601,13 @@ export function GuildWarForm({
               >
                 {shown.map((p) => {
                   const st = roster.status[p.key];
-                  const s = st ? statusOf(st) : null;
-                  const strong = st === "joined" || st === "full";
+                  const s = TICKS.find((t) => t.value === st);
                   return (
                     <button
                       key={p.key}
                       type="button"
-                      aria-label={`${p.ign} ${s?.label ?? "ไม่นับ"}`}
+                      aria-pressed={!!s}
+                      aria-label={`${p.ign} ${s?.label ?? "ไม่มา"}`}
                       onClick={() => tap(p.key)}
                       className="flex items-center gap-1 text-left"
                       style={{
@@ -611,15 +616,15 @@ export function GuildWarForm({
                         borderRadius: 10,
                         fontSize: 15,
                         cursor: "pointer",
-                        border: `2px ${st ? "solid" : "dashed"} ${strong ? s!.color : "var(--wood-soft)"}`,
-                        background: strong
-                          ? `color-mix(in srgb, ${s!.color} 28%, var(--paper-3))`
+                        border: `2px solid ${s?.color ?? "var(--wood-soft)"}`,
+                        background: s
+                          ? `color-mix(in srgb, ${s.color} 28%, var(--paper-3))`
                           : "var(--paper-3)",
-                        color: strong ? "var(--ink)" : "var(--ink-soft)",
+                        color: s ? "var(--ink)" : "var(--ink-soft)",
                       }}
                     >
                       <span aria-hidden style={{ fontSize: 13 }}>
-                        {s?.icon ?? "–"}
+                        {s?.icon ?? "☐"}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{p.ign}</span>
                     </button>

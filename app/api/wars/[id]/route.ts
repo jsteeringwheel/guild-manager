@@ -18,7 +18,7 @@ function conflict() {
 async function loadForEdit(id: string, headers: Headers) {
   const war = await prisma.guildWar.findUnique({
     where: { id },
-    select: { guildId: true, editKey: true },
+    select: { guildId: true, editKey: true, createdAt: true },
   });
   if (!war) {
     return {
@@ -31,7 +31,7 @@ async function loadForEdit(id: string, headers: Headers) {
       error: NextResponse.json({ error: auth.reason }, { status: 403 }),
     };
   }
-  return { guildId: war.guildId };
+  return { guildId: war.guildId, createdAt: war.createdAt };
 }
 
 // PATCH /api/wars/[id] — แก้ทั้งนัด (แทนที่รายชื่อทั้งชุด)
@@ -49,7 +49,7 @@ export async function PATCH(
   if (Number.isNaN(base.getTime())) {
     return NextResponse.json({ error: "baseUpdatedAt ไม่ถูกต้อง" }, { status: 400 });
   }
-  const input = await cleanWarInput(war.guildId, body);
+  const input = await cleanWarInput(war.guildId, body, war.createdAt);
   if ("error" in input) {
     return NextResponse.json({ error: input.error }, { status: 400 });
   }

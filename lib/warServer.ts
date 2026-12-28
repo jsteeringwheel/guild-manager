@@ -1,8 +1,4 @@
-import type {
-  GuildWar,
-  GuildWarEntry,
-  GuildWarImage,
-} from "@prisma/client";
+import type { GuildWar, GuildWarEntry, GuildWarImage } from "@prisma/client";
 import { authorizeContribute, type ContributeAuth } from "./auth";
 import {
   isDateKey,
@@ -80,7 +76,13 @@ type CleanEntry = {
 };
 
 // ตรวจ body ของ POST/PATCH → ข้อมูลพร้อมเขียน DB หรือข้อความ error
-export async function cleanWarInput(guildId: string, body: unknown) {
+// สมาชิกที่ไม่ได้ส่งมา = "ไม่มา" · memberSince (ตอนแก้นัดเก่า) = เวลาที่ลงนัดนั้น
+// คนที่เข้ากิลด์หลังจากนั้นจะไม่ถูกนับว่าขาด
+export async function cleanWarInput(
+  guildId: string,
+  body: unknown,
+  memberSince?: Date,
+) {
   const b = (body && typeof body === "object" ? body : {}) as Record<
     string,
     unknown
@@ -97,7 +99,7 @@ export async function cleanWarInput(guildId: string, body: unknown) {
 
   const members = await prisma.member.findMany({
     where: { guildId },
-    select: { id: true, ign: true },
+    select: { id: true, ign: true, createdAt: true },
   });
   const ignById = new Map(members.map((m) => [m.id, m.ign]));
 
@@ -124,6 +126,15 @@ export async function cleanWarInput(guildId: string, body: unknown) {
         ? Math.round(dmg * 100) / 100
         : null;
     entries.push({ memberId, ign, status, damage });
+  }
+  for (const m of members) {
+    if (seen.has(m.id) || (memberSince && m.createdAt > memberSince)) continue;
+    entries.push({
+      memberId: m.id,
+      ign: m.ign,
+      status: "absent",
+      damage: null,
+    });
   }
 
   const stages = cleanStages(b.stages);
