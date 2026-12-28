@@ -203,3 +203,109 @@ export function buildMemberStats(
         (b.avgDamage ?? -1) - (a.avgDamage ?? -1),
     );
 }
+
+// ── วางข้อมูลทั้งนัด (จากหน้าอ่านรูป หรือแชต AI) ──────────────
+
+export type ImportedPlayer = {
+  name: string;
+  status: "joined" | "full";
+  damage: string;
+};
+export type ImportedWar = {
+  warDate?: string;
+  opponent?: string;
+  result?: WarResult;
+  our?: string;
+  enemy?: string;
+  stages: ({ our: string; enemy: string } | null)[];
+  seasonPoints?: string;
+  season?: string;
+  players: ImportedPlayer[];
+};
+
+const RESULT_WORD: Record<string, WarResult> = {
+  ชนะ: "win",
+  แพ้: "lose",
+  เสมอ: "draw",
+};
+
+// "คู่แข่ง: X" / "ด่าน 1: 410 - 590" / "มาวอ:" ตามด้วย "ชื่อ = 17,381.95B" / "ห้องเต็ม:" ตามด้วยชื่อ
+// ไม่เจอข้อมูลที่รู้จักเลย = null
+export function parseWarText(text: string): ImportedWar | null {
+  const out: ImportedWar = {
+    stages: Array.from({ length: WAR_STAGES }, () => null),
+    players: [],
+  };
+  let section: ImportedPlayer["status"] | null = null;
+  let found = false;
+  const int = (v: string) => {
+    const n = v.replace(/[,\s]/g, "");
+    return /^-?\d{1,9}$/.test(n) ? n : undefined;
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("```")) continue;
+    const head = /^(มาวอ|ห้องเต็ม)\s*[:：]$/.exec(line);
+    if (head) {
+      section = head[1] === "มาวอ" ? "joined" : "full";
+      continue;
+    }
+    if (section) {
+      // ชื่อในเกมมี "=" ได้ → ตัดที่ตัวสุดท้าย
+      const at = section === "joined" ? line.lastIndexOf("=") : -1;
+      const name = (at < 0 ? line : line.slice(0, at)).trim();
+      if (!name) continue;
+      out.players.push({
+        name,
+        status: section,
+        damage: at < 0 ? "" : line.slice(at + 1).trim(),
+      });
+      found = true;
+      continue;
+    }
+    const m = /^([^:：]+)[:：]\s*(.+)$/.exec(line);
+    if (!m) continue;
+    const key = m[1].trim();
+    const value = m[2].trim();
+    const stage = /^ด่าน\s*(\d)$/.exec(key);
+    if (stage) {
+      const s = /^([\d,]+)\s*[-–:]\s*([\d,]+)$/.exec(value);
+      const i = Number(stage[1]) - 1;
+      if (!s || i < 0 || i >= WAR_STAGES) continue;
+      out.stages[i] = { our: int(s[1]) ?? "", enemy: int(s[2]) ?? "" };
+    } else if (key === "วันที่" && isDateKey(value)) out.warDate = value;
+    else if (key === "คู่แข่ง") out.opponent = value.slice(0, 60);
+    else if (key === "ผล") out.result = RESULT_WORD[value];
+    else if (key === "แต้มเรา") out.our = int(value);
+    else if (key === "แต้มคู่แข่ง") out.enemy = int(value);
+    else if (key === "แต้มซีซั่น") out.seasonPoints = int(value);
+    else if (key === "ฤดูกาล") out.season = int(value);
+    else continue;
+    found = true;
+  }
+  return found ? out : null;
+}
+
+// ชื่อในเว็บมักมีชื่อเล่นต่อท้าย "Murasakijang (เจ้า)" → เทียบเฉพาะส่วนหน้า
+export function baseName(name: string): string {
+  const cut = name.replace(/\s*[(（][^()（）]*[)）]\s*$/, "");
+  return normalizeName(cut || name);
+}
+
+// ความต่างของชื่อ 0 (เหมือน) – 1 (คนละชื่อ) ใช้เรียงชื่อที่น่าจะใช่
+export function nameDistance(a: string, b: string): number {
+  const s = [...baseName(a)];
+  const t = [...baseName(b)];
+  let row = t.map((_, j) => j + 1);
+  s.forEach((c, i) => {
+    let diag = i;
+    let left = i + 1;
+    row = row.map((up, j) => {
+      const v = Math.min(up + 1, left + 1, diag + (c === t[j] ? 0 : 1));
+      diag = up;
+      left = v;
+      return v;
+    });
+  });
+  return (row[t.length - 1] ?? s.length) / Math.max(s.length, t.length, 1);
+}
