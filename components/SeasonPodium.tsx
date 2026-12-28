@@ -1,16 +1,16 @@
 "use client";
-/* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fetchWars } from "@/lib/api";
 import {
   buildMemberStats,
-  formatDamage,
   latestFaces,
   TOP_N,
   type PublicWar,
 } from "@/lib/guildWar";
+import { MapleLeaf } from "./ChampionDecor";
+import { Podium } from "./Podium";
 import type { GuildDetail } from "@/lib/serialize";
 
 // แท่น Top 3 ดาเมจรวมของฤดูกาลล่าสุด (หน้าเมนูห้อง) · ยังไม่มีข้อมูล = ไม่แสดง
@@ -43,39 +43,27 @@ export function SeasonPodium({ guild }: { guild: GuildDetail }) {
 
   return (
     <section>
-      <h2 className="text-onbg mb-3 text-center">
-        🏆 Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
+      <h2 className="maple-sign">
+        <MapleLeaf />
+        <span>
+          Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
+        </span>
+        <MapleLeaf />
       </h2>
       <Link
         href={`/guild/${guild.id}/wars`}
         className="block no-underline"
         aria-label="ดูสถิติกิลด์วอร์"
       >
-        <ol className="podium">
-          {top.map((s, i) => {
-            const url = faces.get(s.memberId);
-            return (
-              <li key={s.memberId} className={`podium__place--${i + 1}`}>
-                {url ? (
-                  <img
-                    className="podium__face"
-                    src={url}
-                    alt={`ตัวละคร ${s.ign}`}
-                  />
-                ) : (
-                  <div className="podium__face font-display" aria-hidden>
-                    {[...s.ign][0]}
-                  </div>
-                )}
-                <div className="podium__step">
-                  <span className="podium__rank font-display">{i + 1}</span>
-                  <div className="podium__name font-display">{s.ign}</div>
-                  {formatDamage(s.totalDamage!)}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <Podium
+          theme="grass"
+          places={top.map((s) => ({
+            key: s.memberId,
+            ign: s.ign,
+            damage: s.totalDamage!,
+            url: faces.get(s.memberId),
+          }))}
+        />
       </Link>
     </section>
   );

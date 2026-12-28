@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import {
   formatDamage,
   REGION_SIZE,
@@ -7,8 +6,7 @@ import {
   type PublicWar,
   type PublicWarEntry,
 } from "@/lib/guildWar";
-
-const MEDAL = ["var(--medal-1)", "var(--medal-2)", "var(--medal-3)"];
+import { Podium } from "./Podium";
 
 const REGIONS = [
   {
@@ -76,33 +74,16 @@ export function RegionTable({
                 </span>
               </div>
               {podium.length > 0 && (
-                <ol className="grid grid-cols-3 gap-2 p-2">
-                  {podium.map((e, i) => (
-                    <li
-                      key={nameKey(e)}
-                      className="min-w-0 overflow-hidden rounded-lg text-center"
-                      style={{
-                        border: `2px solid ${MEDAL[i]}`,
-                        background: "var(--paper-2)",
-                      }}
-                    >
-                      <Face url={face(e)} ign={e.ign} rank={i + 1} />
-                      <div className="px-1 py-1">
-                        <div
-                          className="font-display"
-                          style={{
-                            fontSize: "clamp(12px, 3.2vw, 14px)",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {e.ign}
-                        </div>
-                        <div style={{ fontSize: 14 }}>{dmg(e)}</div>
-                        {i === 0 && <Leader color={r.color}>{r.leader}</Leader>}
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                <Podium
+                  theme="snow"
+                  title={r.leader}
+                  places={podium.map((e) => ({
+                    key: nameKey(e),
+                    ign: e.ign,
+                    damage: e.damage ?? 0,
+                    url: face(e),
+                  }))}
+                />
               )}
               <ol className="flex flex-col gap-1 p-2">
                 {list.slice(podium.length).map((e, i) => {
@@ -167,51 +148,5 @@ function Leader({
     >
       👑 {children}
     </span>
-  );
-}
-
-// รูปตัวละคร + เหรียญอันดับ · ไม่มีรูป = ตัวอักษรแรกของชื่อ
-export function Face({
-  url,
-  ign,
-  rank,
-}: {
-  url: string | undefined;
-  ign: string;
-  rank: number;
-}) {
-  return (
-    <div
-      className="relative flex aspect-square w-full items-center justify-center"
-      style={{ background: "#151c26" }}
-    >
-      {url ? (
-        <img
-          src={url}
-          alt={`ตัวละคร ${ign}`}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <span
-          aria-hidden
-          className="font-display"
-          style={{ fontSize: "2.4rem", color: MEDAL[rank - 1] }}
-        >
-          {[...ign][0]}
-        </span>
-      )}
-      <span
-        aria-label={`อันดับ ${rank}`}
-        className="absolute left-1 top-1 flex h-7 w-7 items-center justify-center rounded-full font-display"
-        style={{
-          background: MEDAL[rank - 1],
-          color: "#3a2a12",
-          fontSize: 15,
-          boxShadow: "0 0 0 2px #fff, 0 2px 4px rgba(0,0,0,.5)",
-        }}
-      >
-        {rank}
-      </span>
-    </div>
   );
 }
