@@ -27,32 +27,55 @@ const REGIONS = [
   },
 ] as const;
 
-// อีโมจิแซวแดนใต้อันดับ 12-20 (อันดับ 11 มี 😭 ในป้ายแล้ว) — ต้องมี ≥ 9 ตัวและห้ามซ้ำ
-const NOOB_EMOJI = [
-  "🐌",
-  "🥔",
-  "🗑️",
-  "🐔",
-  "🤡",
-  "💩",
-  "🧻",
-  "🐢",
-  "🥬",
-  "🦥",
-  "👶",
+// 💩 ประจำอันดับ 12-20 คนละสี (อันดับ 11 มี 😭 ในป้ายแล้ว)
+const POOP_COLORS = [
+  "#9a5b32", // น้ำตาล
+  "#ff7eb6", // ชมพู
+  "#5aa9ff", // ฟ้า
+  "#ffcf33", // เหลือง
+  "#5cc24a", // เขียว
+  "#a56bea", // ม่วง
+  "#ff8a2b", // ส้ม
+  "#e8483f", // แดง
+  "#a9b0ba", // เทา
 ];
 
-// สุ่มลำดับจาก id ของวอร์: วอร์เดิมได้ชุดเดิมเสมอ วอร์ใหม่ได้ชุดใหม่ ไม่ซ้ำในตาราง
-function shuffledNoobs(warId: string) {
-  let seed = 0;
-  for (const c of warId) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
-  const list = [...NOOB_EMOJI];
-  for (let i = list.length - 1; i > 0; i--) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const j = Math.floor((seed / 2 ** 32) * (i + 1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
+// วาดเองแทนอีโมจิ เพราะอีโมจิเปลี่ยนสีไม่ได้และหน้าตาต่างกันทุกเครื่อง
+function Poop({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 40 38" width="26" className="shrink-0" aria-hidden>
+      <path
+        d="M19 2c6 2 9 6 7 10 5 1 7 6 4 10 6 1 9 13-1 14H11C1 35 4 23 10 22 7 17 9 13 14 12c4-1 6-5 5-10z"
+        fill={color}
+        stroke="#3a2412"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14 12.5c3 1.5 7 1.5 11 0M10.5 22.5c5 2 13 2 18.5 0"
+        fill="none"
+        stroke="#3a2412"
+        strokeOpacity=".35"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <g fill="#fff" stroke="#3a2412" strokeWidth="1.2">
+        <circle cx="15" cy="20" r="3.6" />
+        <circle cx="25" cy="20" r="3.6" />
+      </g>
+      <g fill="#3a2412">
+        <circle cx="15.5" cy="20.5" r="1.6" />
+        <circle cx="24.5" cy="20.5" r="1.6" />
+      </g>
+      <path
+        d="M14 27.5h12c-1 5-11 5-12 0z"
+        fill="#fff"
+        stroke="#3a2412"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 const nameKey = (e: PublicWarEntry) => e.memberId ?? e.ign;
@@ -67,7 +90,6 @@ export function RegionTable({
   faces: Map<string, string>; // รูปล่าสุดของแต่ละคน ใช้เมื่อวอร์นี้ไม่มีรูป
 }) {
   const split = splitRegions(war);
-  const noobs = shuffledNoobs(war.id);
   const top = split.north[0]?.damage || 1;
   const own = new Map(war.faces.map((f) => [f.memberId, f.url]));
   const face = (e: PublicWarEntry) =>
@@ -140,7 +162,7 @@ export function RegionTable({
                           <Leader color={r.color}>{r.leader}</Leader>
                         )}
                         {r.key === "south" && i > 0 && (
-                          <span aria-hidden>{noobs[i - 1]}</span>
+                          <Poop color={POOP_COLORS[i - 1]} />
                         )}
                       </span>
                       <span style={{ fontVariantNumeric: "tabular-nums" }}>
