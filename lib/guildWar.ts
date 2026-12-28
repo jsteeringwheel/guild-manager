@@ -58,9 +58,12 @@ export type PublicWar = {
   updatedAt: string; // ISO — ใช้เป็น baseUpdatedAt ตอนแก้
   entries: PublicWarEntry[];
   images: { id: string; url: string }[];
+  faces: WarFace[]; // รูปตัวละคร Top 3 (ไม่ปนใน images)
 };
 
-export type WarInput = Omit<PublicWar, "id" | "updatedAt" | "images">;
+export type WarFace = { id: string; memberId: string; url: string };
+
+export type WarInput = Omit<PublicWar, "id" | "updatedAt" | "images" | "faces">;
 
 // ชื่อสำหรับเทียบ: ตัดช่องว่าง + ไม่สนตัวพิมพ์
 export function normalizeName(name: string): string {
@@ -157,6 +160,7 @@ export type MemberWarStat = {
   full: number;
   absent: number;
   rate: number | null; // % ที่มา (นับคนที่มาแต่ห้องเต็มด้วย) · null = ยังไม่มีข้อมูล
+  totalDamage: number | null;
   avgDamage: number | null;
   bestDamage: number | null;
 };
@@ -182,6 +186,7 @@ export function buildMemberStats(
       const joined = n("joined");
       const full = n("full");
       const dmg = list.flatMap((e) => (e.damage === null ? [] : [e.damage]));
+      const sum = dmg.reduce((a, b) => a + b, 0);
       return {
         memberId: m.id,
         ign: m.ign,
@@ -191,9 +196,8 @@ export function buildMemberStats(
         rate: list.length
           ? Math.round(((joined + full) / list.length) * 100)
           : null,
-        avgDamage: dmg.length
-          ? dmg.reduce((a, b) => a + b, 0) / dmg.length
-          : null,
+        totalDamage: dmg.length ? sum : null,
+        avgDamage: dmg.length ? sum / dmg.length : null,
         bestDamage: dmg.length ? Math.max(...dmg) : null,
       };
     })
@@ -309,4 +313,39 @@ export function nameDistance(a: string, b: string): number {
     });
   });
   return (row[t.length - 1] ?? s.length) / Math.max(s.length, t.length, 1);
+}
+
+// ── ตารางแดนเหนือ & ใต้ ──────────────────────────────────────
+
+export const TOP_N = 3; // จำนวนอันดับที่ขึ้นรูปตัวละคร
+export const REGION_SIZE = 10; // แดนละ 10 คน: เหนือ 1-10 · ใต้ 11-20
+
+const byDamageDesc = (
+  a: { damage: number | null },
+  b: { damage: number | null },
+) => (b.damage ?? 0) - (a.damage ?? 0);
+
+// แบ่งคนมาวอร์ตามอันดับดาเมจ · rest = เกินอันดับ 20 หรือยังไม่กรอกดาเมจ
+export function splitRegions(war: PublicWar) {
+  const joined = war.entries.filter((e) => e.status === "joined");
+  const ranked = joined.filter((e) => e.damage !== null).sort(byDamageDesc);
+  return {
+    north: ranked.slice(0, REGION_SIZE),
+    south: ranked.slice(REGION_SIZE, REGION_SIZE * 2),
+    rest: [
+      ...ranked.slice(REGION_SIZE * 2),
+      ...joined.filter((e) => e.damage === null),
+    ],
+  };
+}
+
+// รูปตัวละครล่าสุดของแต่ละคน (wars เรียงใหม่ → เก่า ตามที่ API ส่งมา)
+export function latestFaces(wars: PublicWar[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const w of wars) {
+    for (const f of w.faces) {
+      if (!map.has(f.memberId)) map.set(f.memberId, f.url);
+    }
+  }
+  return map;
 }

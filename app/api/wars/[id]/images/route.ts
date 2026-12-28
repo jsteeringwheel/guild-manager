@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { MAX_WAR_IMAGES, WAR_IMAGE_TYPES } from "@/lib/guildWar";
 import { deletePartyImages, storageReady, uploadPartyImage } from "@/lib/storage";
-import { authorizeWarEdit } from "@/lib/warServer";
+import { authorizeWarEdit, FACE_MARK, facePrefix } from "@/lib/warServer";
 
 const MAX_BYTES = 4 * 1024 * 1024; // sync กับ UPLOAD_MAX_BYTES ใน lib/image.ts
 
 class OverLimitError extends Error {}
 
 // POST /api/wars/[id]/images — แนบรูปหลักฐาน 1 รูป (คนที่ลงวอร์นี้ หรือหัวกิลด์/admin)
+// ส่ง memberId มาด้วย = รูปตัวละครของคนนั้น (คนละ 1 รูปต่อวอร์ แทนที่ของเดิม ไม่นับเพดาน)
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -47,8 +48,21 @@ export async function POST(
     return NextResponse.json({ error: "รูปใหญ่เกิน 4MB" }, { status: 400 });
   }
 
+  const rawMember = form?.get("memberId");
+  const memberId = typeof rawMember === "string" ? rawMember : null;
+  if (
+    memberId !== null &&
+    !(await prisma.member.findFirst({
+      where: { id: memberId, guildId: war.guildId },
+      select: { id: true },
+    }))
+  ) {
+    return NextResponse.json({ error: "ไม่พบสมาชิกคนนี้" }, { status: 400 });
+  }
+
   const ext = file.type.split("/")[1].replace("jpeg", "jpg");
-  const path = `${war.guildId}/war/${id}/${crypto.randomUUID()}.${ext}`;
+  const mark = memberId ? facePrefix(memberId) : "/";
+  const path = `${war.guildId}/war/${id}${mark}${crypto.randomUUID()}.${ext}`;
   let uploaded;
   try {
     uploaded = await uploadPartyImage(
@@ -67,8 +81,16 @@ export async function POST(
   try {
     const image = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "GuildWar" WHERE id = ${id} FOR UPDATE`;
-      const n = await tx.guildWarImage.count({ where: { warId: id } });
-      if (n >= MAX_WAR_IMAGES) throw new OverLimitError();
+      if (memberId) {
+        await tx.guildWarImage.deleteMany({
+          where: { warId: id, path: { contains: mark } },
+        });
+      } else {
+        const n = await tx.guildWarImage.count({
+          where: { warId: id, NOT: { path: { contains: FACE_MARK } } },
+        });
+        if (n >= MAX_WAR_IMAGES) throw new OverLimitError();
+      }
       return tx.guildWarImage.create({ data: { warId: id, ...uploaded } });
     });
     return NextResponse.json(

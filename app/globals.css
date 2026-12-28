@@ -30,6 +30,13 @@
   --chart-orange: #eb6834; /* ห้องเต็ม */
   --chart-muted: #a3978a; /* ไม่มา / เสมอ */
 
+  /* กิลด์วอร์: หัวตารางแดน (ตัวหนังสือขาวบนสีนี้) + เหรียญ Top 3 — ใช้ทั้งสองธีม */
+  --north: #2b6cb0;
+  --south: #b8442c;
+  --medal-1: #ffc93c;
+  --medal-2: #c9d1dc;
+  --medal-3: #e59a5c;
+
   /* ตัวแปรที่ธีมมืดต้อง override (เลี่ยง hardcode) */
   --heading: #6b4422;
   --badge-ink: var(--wood);
