@@ -14,6 +14,7 @@ const REGIONS = [
     title: "❄️ แดนเหนือ",
     leader: "ผู้นำแดนเหนือ",
     color: "var(--north)",
+    paper: "var(--ice)", // ฟ้าอ่อน ให้เห็นหิมะขาวหลังรายชื่อ
     from: 1,
   },
   {
@@ -21,9 +22,61 @@ const REGIONS = [
     title: "🌋 แดนใต้",
     leader: "จ่าฝูงแดนใต้",
     color: "var(--south)",
+    paper: "var(--paper-3)",
     from: REGION_SIZE + 1,
   },
 ] as const;
+
+// 💩 ประจำอันดับ 12-20 คนละสี (อันดับ 11 มี 😭 ในป้ายแล้ว)
+const POOP_COLORS = [
+  "#9a5b32", // น้ำตาล
+  "#ff7eb6", // ชมพู
+  "#5aa9ff", // ฟ้า
+  "#ffcf33", // เหลือง
+  "#5cc24a", // เขียว
+  "#a56bea", // ม่วง
+  "#ff8a2b", // ส้ม
+  "#e8483f", // แดง
+  "#a9b0ba", // เทา
+];
+
+// วาดเองแทนอีโมจิ เพราะอีโมจิเปลี่ยนสีไม่ได้และหน้าตาต่างกันทุกเครื่อง
+function Poop({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 40 38" width="26" className="shrink-0" aria-hidden>
+      <path
+        d="M19 2c6 2 9 6 7 10 5 1 7 6 4 10 6 1 9 13-1 14H11C1 35 4 23 10 22 7 17 9 13 14 12c4-1 6-5 5-10z"
+        fill={color}
+        stroke="#3a2412"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M14 12.5c3 1.5 7 1.5 11 0M10.5 22.5c5 2 13 2 18.5 0"
+        fill="none"
+        stroke="#3a2412"
+        strokeOpacity=".35"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <g fill="#fff" stroke="#3a2412" strokeWidth="1.2">
+        <circle cx="15" cy="20" r="3.6" />
+        <circle cx="25" cy="20" r="3.6" />
+      </g>
+      <g fill="#3a2412">
+        <circle cx="15.5" cy="20.5" r="1.6" />
+        <circle cx="24.5" cy="20.5" r="1.6" />
+      </g>
+      <path
+        d="M14 27.5h12c-1 5-11 5-12 0z"
+        fill="#fff"
+        stroke="#3a2412"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 const nameKey = (e: PublicWarEntry) => e.memberId ?? e.ign;
 const dmg = (e: PublicWarEntry) => formatDamage(e.damage ?? 0);
@@ -58,14 +111,14 @@ export function RegionTable({
             <section
               key={r.key}
               aria-label={r.title}
-              className="overflow-hidden rounded-xl"
+              className="relative isolate overflow-hidden rounded-xl"
               style={{
                 border: `2px solid ${r.color}`,
-                background: "var(--paper-3)",
+                background: r.paper,
               }}
             >
               <div
-                className="flex items-baseline justify-between px-3 py-2 font-display"
+                className="relative z-1 flex items-baseline justify-between px-3 py-2 font-display"
                 style={{ background: r.color, color: "#fff" }}
               >
                 <span>{r.title}</span>
@@ -73,6 +126,7 @@ export function RegionTable({
                   อันดับ {r.from}-{r.from + REGION_SIZE - 1}
                 </span>
               </div>
+              {r.key === "north" && <div className="snowfall" aria-hidden />}
               {podium.length > 0 && (
                 <Podium
                   theme="snow"
@@ -91,7 +145,7 @@ export function RegionTable({
                   return (
                     <li
                       key={nameKey(e)}
-                      className="flex items-center gap-2 rounded-lg px-2 py-1"
+                      className="relative z-1 flex items-center gap-2 rounded-lg px-2 py-1"
                       style={{
                         // แถบยาวตามสัดส่วนดาเมจเทียบกับอันดับ 1
                         background: `linear-gradient(90deg, color-mix(in srgb, ${r.color} 24%, transparent) ${
@@ -106,6 +160,9 @@ export function RegionTable({
                         <span className="min-w-0 truncate">{e.ign}</span>
                         {rank === r.from && (
                           <Leader color={r.color}>{r.leader}</Leader>
+                        )}
+                        {r.key === "south" && i > 0 && (
+                          <Poop color={POOP_COLORS[i - 1]} />
                         )}
                       </span>
                       <span style={{ fontVariantNumeric: "tabular-nums" }}>
@@ -146,7 +203,7 @@ function Leader({
       className="inline-block rounded-full px-2 font-display"
       style={{ background: color, color: "#fff", fontSize: 13 }}
     >
-      👑 {children}
+      😭 {children}
     </span>
   );
 }

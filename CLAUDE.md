@@ -58,7 +58,7 @@ components/                     ทุกตัว interactive เป็น clie
   GuildWarForm.tsx            ฟอร์มลง/แก้ 1 วอร์: วางรูปไว้ข้างฟอร์ม → แตะชื่อคนที่มา → ไล่พิมพ์ดาเมจ → บันทึก
   SeasonPodium.tsx            แท่น Top 3 ดาเมจรวมของฤดูกาลล่าสุด (หน้าเมนูห้อง)
   Podium.tsx                  แท่น Top 3 กลาง (หญ้า = หน้าเมนู · หิมะ = ตารางแดนเหนือ ฉากหลัง `public/snow-bg.svg`)
-  ChampionDecor.tsx           มงกุฎ/เหรียญ/ใบเมเปิ้ล ของแท่น Top 3
+  ChampionDecor.tsx           มงกุฎ/ออร่า/เหรียญ/ใบเมเปิ้ล ของแท่น Top 3
   RegionTable.tsx             ตารางแดนเหนือ (1-10) & ใต้ (11-20) ของ 1 วอร์ + รูปตัวละคร Top 3
   FaceCropper.tsx             ตัดรูปตัวละคร Top 3 จากแคปหน้าสรุปผล (อยู่ใน GuildWarForm)
   WarImport.tsx               ช่องวางข้อมูลทั้งวอร์ + จับคู่ชื่อที่หาไม่เจอ (อยู่ใน GuildWarForm)
