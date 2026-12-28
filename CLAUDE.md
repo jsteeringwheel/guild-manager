@@ -165,6 +165,9 @@ yarn seed           # ใส่ข้อมูลตัวอย่าง (3 ห
 yarn db:push        # sync schema → Supabase Postgres (แล้ว restart dev เพื่อโหลด Prisma client ใหม่)
 yarn db:reset       # ล้าง + push + seed ใหม่
 ```
+> ⚠️ **PR ที่แก้ schema: ต้อง `yarn db:push` ขึ้น DB จริงก่อน merge** — merge main = Vercel deploy production ทันที ถ้าโค้ดอ้างตาราง/field ที่ DB ยังไม่มีจะ 500 ทั้งเว็บ
+> เช็คก่อน push ว่าเพิ่มอย่างเดียว ไม่มี DROP: `npx prisma migrate diff --from-url "$DIRECT_URL" --to-schema-datamodel prisma/schema.prisma --script` (โหลด `.env` ก่อน) · schema เพิ่มตาราง/field ใหม่ push ก่อนโค้ดได้เลย โค้ดเดิมไม่กระทบ
+>
 > ⚠️ เพิ่ม/แก้ field ใน schema → `yarn db:push` แล้ว **restart dev server** (ตัวที่รันอยู่ถือ Prisma client เก่า field ใหม่จะ undefined). ถ้า migration กระทบข้อมูลเดิม (เช่นเปลี่ยน weekStart) ต้องอัปเดตข้อมูลใน DB ให้ตรงด้วย
 
 รหัสตัวอย่างหลัง seed: ห้อง Mushroom Knights = รหัสห้อง `MUSH01`, หัวกิลด์ `mushroom` / `mush1234` · admin ดูใน `.env`
@@ -248,6 +251,11 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - หน้าเมนูห้องโชว์เฉพาะโพลที่ยังเปิด (`activeOnly`) และไม่มีปุ่มตั้งโพล (`canCreate` เฉพาะหน้าโพล)
 
 ### กิลด์วอ (`/wars`)
+- **โหลดข้อมูลแยก**: `GuildDetail` มีแค่ `warCount` (`_count.wars` ใน `GET /api/guilds/[id]`) · รายละเอียดทุกนัดโหลดจาก `GET /api/guilds/[id]/wars` ตอนเข้าหน้า `/wars` เท่านั้น
+  - ⚠️ เพราะ `GET /api/guilds/[id]` นับ `wars` ด้วย → ถ้า DB ไม่มีตาราง `GuildWar` **ทุกห้องขึ้น 500** (เคยเกิดตอน merge PR #4 ก่อน `db:push` → ต้อง revert เป็น PR #5 แล้วเอากลับเป็น PR #6)
+- รูปหลักฐาน ≤6 รูป/นัด (`MAX_WAR_IMAGES` ใน `lib/guildWar.ts` ใช้ทั้ง API และ UI) · ลบรูป = ลบแค่ระเบียน DB เหมือนรูปสถิติปาร์ตี้
+- กุญแจแก้ไข (`editKey`) คืนครั้งเดียวตอน POST → เก็บใน localStorage `gm.warKeys` (`lib/warKeys.ts`) → ส่งกลับทาง header `x-war-key` · `authorizeWarEdit` ยังบังคับว่าต้องมีสิทธิ์ contribute ในห้องอยู่ด้วย
+- PATCH ใช้ optimistic lock แบบเดียวกับปาร์ตี้ (`baseUpdatedAt` → 409 `WAR_CONFLICT_MESSAGE`)
 - ใครในห้องก็ลงนัดใหม่ได้ แต่ **ทับของคนอื่นไม่ได้**: นัดเดิม (วัน + ชื่อคู่แข่งแบบ normalize) ลงซ้ำไม่ได้ และแก้/ลบได้เฉพาะเครื่องที่ลง (`editKey`) กับหัวกิลด์/admin — ล้าง browser/เปลี่ยนเครื่องแล้วต้องให้หัวกิลด์แก้
 - สถานะ 3 แบบ: มาวอ / ห้องเต็ม (มาแต่เข้าไม่ได้) / ไม่มา · นัดใหม่ตั้งต้นทุกคน "ไม่มา" · กดสถานะเดิมซ้ำ = ไม่นับคนนั้น · "% มา" นับห้องเต็มด้วย
 - **กรอกเอง ไม่มี AI อ่านรูป** (เอาออกโดยตั้งใจ): เลือกสถานะแล้วแตะชื่อ (แตะซ้ำ = กลับเป็น "ไม่มา") · พิมพ์ชื่อ + Enter · "ใช้รายชื่อนัดก่อน" เติมเฉพาะคนที่ยัง "ไม่มา"
