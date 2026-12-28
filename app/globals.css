@@ -706,10 +706,13 @@ a {
 .podium--snow {
   max-width: none;
   padding: 44px 10px 0;
-  background: linear-gradient(#9fd0f5, #e4f4ff);
+  background: #cdeaff url("/snow-bg.svg") center bottom / cover;
 }
 :root[data-theme="dark"] .podium--snow {
-  background: linear-gradient(#16294a, #2f5580);
+  /* แผนที่เดิมตอนกลางคืน */
+  background:
+    linear-gradient(rgba(12, 22, 58, 0.72), rgba(24, 48, 96, 0.5)),
+    url("/snow-bg.svg") center bottom / cover;
 }
 .podium--snow .podium__step {
   border-color: #3f6d98;
