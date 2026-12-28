@@ -34,7 +34,7 @@ app/
   layout.tsx                   ฟอนต์ Mitr/Itim + inline theme script + <LoadingOverlay/>
   guild/[id]/
     layout.tsx                 (server) โหลด header สาธารณะ → ครอบด้วย <GuildShell> (อยู่ข้าม navigation ภายใน)
-    page.tsx                   หน้าเมนูห้อง — 5 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/กิลด์วอร์/โพล/สมาชิก) + โพลที่เปิดอยู่
+    page.tsx                   หน้าเมนูห้อง — 5 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/กิลด์วอร์/โพล/สมาชิก) + แท่น Top 3 กิลด์วอร์ + โพลที่เปิดอยู่
     polls/page.tsx             โพลเต็มรูปแบบ (PollBoard + PollTable ย้อนหลัง)
     activities/page.tsx        ตารางบอส (ActivityBoard)
     queue/page.tsx             "ลำดับคิวปาร์ตี้บอส" (PartyQueue) — คิวรวมทุกบอส
@@ -56,6 +56,9 @@ components/                     ทุกตัว interactive เป็น clie
   PollTable.tsx               ตารางรวมทุกโพล (เปิด+ปิด) คลิกแถวดูรายละเอียดย้อนหลัง
   GuildWarBoard.tsx           สถิติกิลด์วอร์: สรุปแพ้ชนะ + ทุกวอร์ (คลิกดูรายละเอียด) + สรุปรายสมาชิก + กรองฤดูกาล
   GuildWarForm.tsx            ฟอร์มลง/แก้ 1 วอร์: วางรูปไว้ข้างฟอร์ม → แตะชื่อคนที่มา → ไล่พิมพ์ดาเมจ → บันทึก
+  SeasonPodium.tsx            แท่น Top 3 ดาเมจรวมของฤดูกาลล่าสุด (หน้าเมนูห้อง)
+  RegionTable.tsx             ตารางแดนเหนือ (1-10) & ใต้ (11-20) ของ 1 วอร์ + รูปตัวละคร Top 3
+  FaceCropper.tsx             ตัดรูปตัวละคร Top 3 จากแคปหน้าสรุปผล (อยู่ใน GuildWarForm)
   WarImport.tsx               ช่องวางข้อมูลทั้งวอร์ + จับคู่ชื่อที่หาไม่เจอ (อยู่ใน GuildWarForm)
   WarCharts.tsx               กราฟกิลด์วอร์: รายวอร์ / เทียบฤดูกาล / รายด่าน (ใช้ ColumnChart)
   ColumnChart.tsx             กราฟแท่งกลาง (คู่กัน/ซ้อน) + tooltip + ตารางตัวเลข — ไม่พึ่ง lib กราฟ
@@ -252,9 +255,12 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - หน้าเมนูห้องโชว์เฉพาะโพลที่ยังเปิด (`activeOnly`) และไม่มีปุ่มตั้งโพล (`canCreate` เฉพาะหน้าโพล)
 
 ### กิลด์วอร์ (`/wars`)
-- **โหลดข้อมูลแยก**: `GuildDetail` มีแค่ `warCount` (`_count.wars` ใน `GET /api/guilds/[id]`) · รายละเอียดทุกวอร์โหลดจาก `GET /api/guilds/[id]/wars` ตอนเข้าหน้า `/wars` เท่านั้น
+- **โหลดข้อมูลแยก**: `GuildDetail` มีแค่ `warCount` (`_count.wars` ใน `GET /api/guilds/[id]`) · รายละเอียดทุกวอร์โหลดจาก `GET /api/guilds/[id]/wars` ตอนเข้าหน้า `/wars` และหน้าเมนูห้อง (แท่น Top 3 — ข้ามถ้า `warCount` = 0)
   - ⚠️ เพราะ `GET /api/guilds/[id]` นับ `wars` ด้วย → ถ้า DB ไม่มีตาราง `GuildWar` **ทุกห้องขึ้น 500** (เคยเกิดตอน merge PR #4 ก่อน `db:push` → ต้อง revert เป็น PR #5 แล้วเอากลับเป็น PR #6)
 - รูปหลักฐาน ≤6 รูป/วอร์ (`MAX_WAR_IMAGES` ใน `lib/guildWar.ts` ใช้ทั้ง API และ UI) · ลบรูป = ลบแค่ระเบียน DB เหมือนรูปสถิติปาร์ตี้
+- **รูปตัวละคร Top 3** อยู่ในตาราง `GuildWarImage` เดียวกัน แยกด้วยชื่อไฟล์ `/face-{memberId}-` (ไม่ต้องแก้ schema) → API ส่งแยกเป็น `faces` ไม่ปนใน `images` · คนละ 1 รูปต่อวอร์ ใส่ใหม่ = แทนที่ · ไม่นับเพดาน 6 รูป · วอร์ที่ไม่มีรูปใช้รูปล่าสุดของคนนั้นแทน (`latestFaces`)
+  - ตำแหน่งกรอบเริ่มต้นอยู่ที่ `guessBoxes()` ใน `FaceCropper` (วัดจากแคป 1920×1080 ทั้งจอ หรือแคปเฉพาะแถบอันดับ) ลากปรับได้
+- **ตารางแดนเหนือ & ใต้** (`splitRegions`): เรียงดาเมจ 1-10 / 11-20 · อันดับ 1 = ผู้นำแดนเหนือ, อันดับ 11 = จ่าฝูงแดนใต้ · คนที่ไม่กรอกดาเมจไม่ติดอันดับ
 - กุญแจแก้ไข (`editKey`) คืนครั้งเดียวตอน POST → เก็บใน localStorage `gm.warKeys` (`lib/warKeys.ts`) → ส่งกลับทาง header `x-war-key` · `authorizeWarEdit` ยังบังคับว่าต้องมีสิทธิ์ contribute ในห้องอยู่ด้วย
 - PATCH ใช้ optimistic lock แบบเดียวกับปาร์ตี้ (`baseUpdatedAt` → 409 `WAR_CONFLICT_MESSAGE`)
 - ใครในห้องก็ลงวอร์ใหม่ได้ แต่ **ทับของคนอื่นไม่ได้**: วอร์เดิม (วัน + ชื่อคู่แข่งแบบ normalize) ลงซ้ำไม่ได้ และแก้/ลบได้เฉพาะเครื่องที่ลง (`editKey`) กับหัวกิลด์/admin — ล้าง browser/เปลี่ยนเครื่องแล้วต้องให้หัวกิลด์แก้

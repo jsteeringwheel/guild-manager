@@ -434,7 +434,7 @@ export async function votePollMany(
 
 // ── กิลด์วอร์ ────────────────────────────────────────────────
 
-// header ของคำขอที่แก้นัดเดิม — แนบกุญแจของคนที่ลงนัดนั้น (ถ้าเครื่องนี้เป็นคนลง)
+// header ของคำขอที่แก้วอร์เดิม — แนบกุญแจของคนที่ลงวอร์นั้น (ถ้าเครื่องนี้เป็นคนลง)
 function warHeaders(guildId: string, warId?: string): Record<string, string> {
   const headers = { ...(manageHeaders(guildId) as Record<string, string>) };
   const key = warId ? readWarKey(warId) : undefined;
@@ -459,7 +459,7 @@ export async function createWar(guildId: string, input: WarInput) {
   return parseContribute<{ id: string; editKey: string }>(res, guildId);
 }
 
-// 403 ของการแก้/ลบนัด มักแปลว่าไม่ใช่คนลง (ไม่ใช่รหัสห้องผิด) → ใช้ parse ธรรมดา ไม่ล็อกห้อง
+// 403 ของการแก้/ลบวอร์ มักแปลว่าไม่ใช่คนลง (ไม่ใช่รหัสห้องผิด) → ใช้ parse ธรรมดา ไม่ล็อกห้อง
 export async function updateWar(
   guildId: string,
   warId: string,
@@ -489,11 +489,16 @@ function fileForm(file: File, headers: Record<string, string>) {
   return { method: "POST", headers, body };
 }
 
-export async function uploadWarImage(guildId: string, warId: string, file: File) {
-  const res = await apiFetch(
-    `/api/wars/${warId}/images`,
-    fileForm(file, warHeaders(guildId, warId)),
-  );
+// memberId = รูปตัวละครของคนนั้น · ไม่ส่ง = รูปหลักฐาน
+export async function uploadWarImage(
+  guildId: string,
+  warId: string,
+  file: File,
+  memberId?: string,
+) {
+  const init = fileForm(file, warHeaders(guildId, warId));
+  if (memberId) init.body.append("memberId", memberId);
+  const res = await apiFetch(`/api/wars/${warId}/images`, init);
   return parse<{ image: { id: string; url: string } }>(res);
 }
 

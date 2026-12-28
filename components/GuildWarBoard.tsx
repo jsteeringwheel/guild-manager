@@ -9,6 +9,7 @@ import {
   formatDamage,
   countStatus,
   formatWarDate,
+  latestFaces,
   totalDamage,
   WAR_RESULT,
   WAR_STATUS,
@@ -22,6 +23,7 @@ import type { GuildDetail } from "@/lib/serialize";
 import { readWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
 import { GuildWarForm } from "./GuildWarForm";
+import { RegionTable } from "./RegionTable";
 import { SeasonCharts, StageChart, WarTrendCharts } from "./WarCharts";
 
 const STAT_PREVIEW = 10; // จำนวนแถวสรุปสมาชิกก่อนกด "ดูทั้งหมด"
@@ -32,6 +34,7 @@ const SORTS: {
   by: (s: MemberWarStat) => number;
 }[] = [
   { value: "rate", label: "% มา", by: (s) => s.rate ?? -1 },
+  { value: "total", label: "ดาเมจรวม", by: (s) => s.totalDamage ?? -1 },
   { value: "avg", label: "ดาเมจเฉลี่ย", by: (s) => s.avgDamage ?? -1 },
   { value: "absent", label: "ขาดบ่อย", by: (s) => s.absent },
 ];
@@ -110,6 +113,7 @@ export function GuildWarBoard({
     activeSeason === null
       ? wars
       : wars.filter((w) => w.season === activeSeason);
+  const faces = latestFaces(wars);
   const opened = wars.find((w) => w.id === openId) ?? null;
 
   return (
@@ -156,6 +160,7 @@ export function GuildWarBoard({
           ) : (
             <WarTrendCharts wars={shown} onOpen={setOpenId} />
           )}
+          <RegionSection wars={shown} faces={faces} />
           <WarList wars={shown} onOpen={setOpenId} />
           <MemberStats members={guild.members} wars={shown} />
         </>
@@ -164,6 +169,7 @@ export function GuildWarBoard({
       {opened && !form && (
         <WarDetail
           war={opened}
+          faces={faces}
           canEdit={canManage || Boolean(readWarKey(opened.id))}
           onEdit={() => setForm({ war: opened })}
           onDelete={() => {
@@ -252,6 +258,41 @@ function WarSummary({ wars }: { wars: PublicWar[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+// ตารางแดนเหนือ & ใต้ ของวอร์ที่เลือก (ดีฟอลต์ = วอร์ล่าสุด)
+function RegionSection({
+  wars,
+  faces,
+}: {
+  wars: PublicWar[];
+  faces: Map<string, string>;
+}) {
+  const [warId, setWarId] = useState("");
+  const war = wars.find((w) => w.id === warId) ?? wars[0];
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-onbg">🏔️ ตารางแดนเหนือ & ใต้</h2>
+        <select
+          className="input-pixel ml-auto"
+          style={{ width: "auto", maxWidth: "100%" }}
+          aria-label="เลือกวอร์"
+          value={war.id}
+          onChange={(e) => setWarId(e.target.value)}
+        >
+          {wars.map((w) => (
+            <option key={w.id} value={w.id}>
+              {formatWarDate(w.warDate)} · VS {w.opponent}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="panel p-3 sm:p-4">
+        <RegionTable war={war} faces={faces} />
+      </div>
+    </section>
   );
 }
 
@@ -344,6 +385,7 @@ function MemberStats({
                 <th key={s.value}>{s.label}</th>
               ))}
               <th>% มา</th>
+              <th style={{ textAlign: "right" }}>ดาเมจรวม</th>
               <th style={{ textAlign: "right" }}>ดาเมจเฉลี่ย</th>
               <th style={{ textAlign: "right" }}>ดาเมจสูงสุด</th>
             </tr>
@@ -356,6 +398,7 @@ function MemberStats({
                 <td>{s.full}</td>
                 <td>{s.absent}</td>
                 <td>{s.rate === null ? "—" : `${s.rate}%`}</td>
+                <td style={{ textAlign: "right" }}>{dmg(s.totalDamage)}</td>
                 <td style={{ textAlign: "right" }}>{dmg(s.avgDamage)}</td>
                 <td style={{ textAlign: "right" }}>{dmg(s.bestDamage)}</td>
               </tr>
@@ -380,12 +423,14 @@ function MemberStats({
 
 function WarDetail({
   war,
+  faces,
   canEdit,
   onEdit,
   onDelete,
   onClose,
 }: {
   war: PublicWar;
+  faces: Map<string, string>;
   canEdit: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -403,10 +448,7 @@ function WarDetail({
     return () => window.removeEventListener("keydown", onKey);
   }, [lightbox, onClose]);
 
-  const joined = byStatus(war, "joined").sort(
-    (a, b) => (b.damage ?? -1) - (a.damage ?? -1),
-  );
-  const top = joined[0]?.damage ?? 0;
+  const joined = byStatus(war, "joined");
   const total = totalDamage(war);
   const stages = war.stages.filter((s) => s.our !== null || s.enemy !== null);
   const num = (v: number | null) =>
@@ -493,26 +535,7 @@ function WarDetail({
           ⚔️ มาวอร์ {joined.length} คน
           {total > 0 && ` · ดาเมจรวม ${formatDamage(total)}`}
         </h4>
-        <ol className="flex flex-col gap-1">
-          {joined.map((e, i) => (
-            <li
-              key={e.memberId ?? e.ign}
-              className="flex items-center gap-2 rounded-lg px-2 py-1"
-              style={{
-                // แถบยาวตามสัดส่วนดาเมจเทียบกับอันดับ 1
-                background: `linear-gradient(90deg, color-mix(in srgb, var(--chart-blue) 30%, transparent) ${
-                  top ? ((e.damage ?? 0) / top) * 100 : 0
-                }%, transparent 0)`,
-              }}
-            >
-              <span className="w-7 text-right text-ink-soft">{i + 1}.</span>
-              <span className="min-w-0 flex-1 truncate">{e.ign}</span>
-              <span style={{ fontVariantNumeric: "tabular-nums" }}>
-                {e.damage === null ? "—" : formatDamage(e.damage)}
-              </span>
-            </li>
-          ))}
-        </ol>
+        <RegionTable war={war} faces={faces} />
 
         {WAR_STATUS.filter((s) => s.value !== "joined").map((s) => (
           <NameList

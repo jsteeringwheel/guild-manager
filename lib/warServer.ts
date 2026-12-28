@@ -13,6 +13,13 @@ import { prisma } from "./prisma";
 
 // ── ฝั่งเซิร์ฟเวอร์ของกิลด์วอร์: serialize / validate / สิทธิ์แก้ ──────
 
+// รูปตัวละครเก็บในตาราง GuildWarImage เดียวกัน แยกด้วยชื่อไฟล์ (ไม่ต้องแก้ schema)
+export const FACE_MARK = "/face-";
+export const facePrefix = (memberId: string) => `${FACE_MARK}${memberId}-`;
+function faceMemberId(path: string): string | null {
+  return /\/face-([^/-]+)-/.exec(path)?.[1] ?? null;
+}
+
 type WarRow = GuildWar & { entries: GuildWarEntry[]; images: GuildWarImage[] };
 
 function parseStages(raw: string | null): WarStage[] {
@@ -46,7 +53,13 @@ export function toPublicWar(w: WarRow): PublicWar {
       status: e.status as WarStatus,
       damage: e.damage,
     })),
-    images: w.images.map((im) => ({ id: im.id, url: im.url })),
+    images: w.images
+      .filter((im) => !faceMemberId(im.path))
+      .map((im) => ({ id: im.id, url: im.url })),
+    faces: w.images.flatMap((im) => {
+      const memberId = faceMemberId(im.path);
+      return memberId ? [{ id: im.id, memberId, url: im.url }] : [];
+    }),
   };
 }
 

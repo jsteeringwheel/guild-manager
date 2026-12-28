@@ -34,6 +34,7 @@ import { shrinkForUpload } from "@/lib/image";
 import type { GuildDetail } from "@/lib/serialize";
 import { saveWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
+import { cropFaces, FaceCropper, type FaceCrop } from "./FaceCropper";
 import { WarImport } from "./WarImport";
 
 // คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในวอร์นี้แต่ออกจากกิลด์แล้ว (memberId null)
@@ -61,7 +62,8 @@ function listPeople(guild: GuildDetail, war: PublicWar | null): Person[] {
   ];
 }
 
-const byDamage = (a: PublicWarEntry, b: PublicWarEntry) =>
+type HasDamage = { damage: number | null };
+const byDamage = (a: HasDamage, b: HasDamage) =>
   (b.damage ?? -1) - (a.damage ?? -1);
 
 function initRoster(people: Person[], war: PublicWar | null): Roster {
@@ -136,6 +138,7 @@ export function GuildWarForm({
   const [recordedBy, setRecordedBy] = useState(war?.recordedBy ?? "");
   const [roster, setRoster] = useState(() => initRoster(people, war));
   const [pen, setPen] = useState<Tick>("joined"); // แตะชื่อแล้วได้สถานะไหน
+  const [faceCrop, setFaceCrop] = useState<FaceCrop | null>(null);
   const [images, setImages] = useState<NewImage[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -158,6 +161,7 @@ export function GuildWarForm({
     recordedBy,
     roster,
     images.map((im) => im.id),
+    faceCrop,
     removedIds,
   ]);
   const [initialSig] = useState(sig);
@@ -180,7 +184,9 @@ export function GuildWarForm({
     async (files: File[]) => {
       const pics = files.filter((f) => f.type.startsWith("image/"));
       if (pics.length === 0) return;
-      setError(pics.length > room ? `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อวอร์` : "");
+      setError(
+        pics.length > room ? `แนบได้ไม่เกิน ${MAX_WAR_IMAGES} รูปต่อวอร์` : "",
+      );
       for (const f of pics.slice(0, Math.max(0, room))) {
         try {
           const file = await shrinkForUpload(f);
@@ -329,6 +335,15 @@ export function GuildWarForm({
   const mismatch = (k: "our" | "enemy", v: string) =>
     stageSum(k) !== null && v !== "" && stageSum(k) !== toInt(v);
 
+  // รูปตัวละครที่ i เป็นของใคร: ที่เลือกเอง หรือคนดาเมจอันดับ i
+  const ranked = joined
+    .map((p, i) => ({ ...p, damage: parsed[i] ?? null }))
+    .filter((p) => p.memberId && p.damage !== null)
+    .sort(byDamage);
+  function faceKeys(crop: FaceCrop) {
+    return crop.memberIds.map((id, i) => id ?? ranked[i]?.memberId ?? null);
+  }
+
   async function save() {
     setError("");
     if (!opponent.trim()) return setError("กรอกชื่อกิลด์คู่แข่งก่อน");
@@ -405,6 +420,16 @@ export function GuildWarForm({
     }
     for (const im of images) {
       await attempt(() => uploadWarImage(guild.id, id, im.file));
+    }
+    if (faceCrop) {
+      const people3 = faceKeys(faceCrop);
+      await attempt(async () => {
+        const files = await cropFaces(faceCrop);
+        for (const [i, file] of files.entries()) {
+          const memberId = people3[i];
+          if (memberId) await uploadWarImage(guild.id, id, file, memberId);
+        }
+      });
     }
     onSaved(
       failed
@@ -786,6 +811,20 @@ export function GuildWarForm({
                 </>
               )}
             </section>
+
+            <FaceCropper
+              pictures={pictures}
+              crop={faceCrop}
+              memberIds={faceCrop ? faceKeys(faceCrop) : []}
+              people={joined.flatMap((p) =>
+                p.memberId ? [{ memberId: p.memberId, ign: p.ign }] : [],
+              )}
+              saved={(war?.faces ?? []).filter(
+                (f) => !removedIds.includes(f.id),
+              )}
+              onChange={setFaceCrop}
+              onRemoveSaved={(id) => setRemovedIds((l) => [...l, id])}
+            />
 
             <Field label="หมายเหตุ">
               <textarea

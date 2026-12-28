@@ -30,6 +30,13 @@
   --chart-orange: #eb6834; /* ห้องเต็ม */
   --chart-muted: #a3978a; /* ไม่มา / เสมอ */
 
+  /* กิลด์วอร์: หัวตารางแดน (ตัวหนังสือขาวบนสีนี้) + เหรียญ Top 3 — ใช้ทั้งสองธีม */
+  --north: #2b6cb0;
+  --south: #b8442c;
+  --medal-1: #ffc93c;
+  --medal-2: #c9d1dc;
+  --medal-3: #e59a5c;
+
   /* ตัวแปรที่ธีมมืดต้อง override (เลี่ยง hardcode) */
   --heading: #6b4422;
   --badge-ink: var(--wood);
@@ -540,5 +547,91 @@ a {
 @keyframes gm-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ── แท่น Top 3 ของฤดูกาล (หน้าเมนูห้อง) — เรียง 2 · 1 · 3 ─────────── */
+.podium {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  align-items: end;
+  gap: 8px;
+  max-width: 820px;
+  margin: 0 auto;
+  text-align: center;
+  color: #33220f; /* พื้นแท่นเป็นสีเหรียญทั้งสองธีม → ตัวหนังสือเข้มเสมอ */
+}
+.podium > li {
+  min-width: 0;
+  grid-row: 1;
+}
+.podium__place--1 {
+  --medal: var(--medal-1);
+  --rise: 74px;
+  grid-column: 2;
+}
+.podium__place--2 {
+  --medal: var(--medal-2);
+  --rise: 38px;
+  grid-column: 1;
+}
+.podium__place--3 {
+  --medal: var(--medal-3);
+  --rise: 12px;
+  grid-column: 3;
+}
+.podium__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(78%, 190px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  object-fit: cover;
+  border: 5px solid var(--medal);
+  border-radius: 50%;
+  background: #151c26;
+  color: var(--medal);
+  font-size: clamp(2rem, 7vw, 4rem);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.podium__step {
+  position: relative;
+  margin-top: -14px;
+  padding: 24px 6px var(--rise);
+  border: 3px solid rgba(255, 255, 255, 0.6);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(
+    var(--medal),
+    color-mix(in srgb, var(--medal) 70%, #7a4a21)
+  );
+}
+.podium__rank {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  translate: -50%;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--medal);
+  box-shadow:
+    0 0 0 3px #fff,
+    0 3px 6px rgba(0, 0, 0, 0.45);
+}
+.podium__name {
+  font-size: clamp(13px, 2.4vw, 20px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .podium {
+    gap: 4px;
+  }
+  .podium__step {
+    padding-inline: 2px;
   }
 }
