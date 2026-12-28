@@ -27,6 +27,34 @@ const REGIONS = [
   },
 ] as const;
 
+// อีโมจิแซวแดนใต้อันดับ 12-20 (อันดับ 11 มี 😭 ในป้ายแล้ว) — ต้องมี ≥ 9 ตัวและห้ามซ้ำ
+const NOOB_EMOJI = [
+  "🐌",
+  "🥔",
+  "🗑️",
+  "🐔",
+  "🤡",
+  "💩",
+  "🧻",
+  "🐢",
+  "🥬",
+  "🦥",
+  "👶",
+];
+
+// สุ่มลำดับจาก id ของวอร์: วอร์เดิมได้ชุดเดิมเสมอ วอร์ใหม่ได้ชุดใหม่ ไม่ซ้ำในตาราง
+function shuffledNoobs(warId: string) {
+  let seed = 0;
+  for (const c of warId) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  const list = [...NOOB_EMOJI];
+  for (let i = list.length - 1; i > 0; i--) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((seed / 2 ** 32) * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
 const nameKey = (e: PublicWarEntry) => e.memberId ?? e.ign;
 const dmg = (e: PublicWarEntry) => formatDamage(e.damage ?? 0);
 
@@ -39,6 +67,7 @@ export function RegionTable({
   faces: Map<string, string>; // รูปล่าสุดของแต่ละคน ใช้เมื่อวอร์นี้ไม่มีรูป
 }) {
   const split = splitRegions(war);
+  const noobs = shuffledNoobs(war.id);
   const top = split.north[0]?.damage || 1;
   const own = new Map(war.faces.map((f) => [f.memberId, f.url]));
   const face = (e: PublicWarEntry) =>
@@ -109,6 +138,9 @@ export function RegionTable({
                         <span className="min-w-0 truncate">{e.ign}</span>
                         {rank === r.from && (
                           <Leader color={r.color}>{r.leader}</Leader>
+                        )}
+                        {r.key === "south" && i > 0 && (
+                          <span aria-hidden>{noobs[i - 1]}</span>
                         )}
                       </span>
                       <span style={{ fontVariantNumeric: "tabular-nums" }}>
