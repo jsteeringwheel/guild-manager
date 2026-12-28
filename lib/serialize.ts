@@ -94,7 +94,6 @@ export type GuildDetail = {
   members: PublicMember[];
   activities: PublicActivity[];
   polls: PublicPoll[];
-  warCount: number; // จำนวนนัดกิลด์วอที่ลงไว้ (รายละเอียดโหลดแยกที่ /wars)
 };
 
 type ActivityWithSignups = Activity & {
@@ -180,7 +179,6 @@ export function toGuildDetail(
     members: Member[];
     activities: ActivityWithSignups[];
     polls: PollWithVotes[];
-    _count: { wars: number };
   },
 ): GuildDetail {
   return {
@@ -189,7 +187,6 @@ export function toGuildDetail(
     tag: guild.tag,
     world: guild.world,
     emblem: guild.emblem,
-    warCount: guild._count.wars,
     members: guild.members.map((m) => ({
       id: m.id,
       ign: m.ign,
