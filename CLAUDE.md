@@ -31,7 +31,7 @@
 app/
   page.tsx                     หน้าแรก (server, force-dynamic) — list ห้องจาก Prisma ตรง (เรียง sortOrder)
   masterkey/page.tsx           login admin (ไม่มีลิงก์จากที่ไหน — ต้องรู้ URL)
-  layout.tsx                   ฟอนต์ Mitr/Itim + inline theme script + <LoadingOverlay/>
+  layout.tsx                   ฟอนต์ Maplestory/Kanit + inline theme script + <LoadingOverlay/>
   guild/[id]/
     layout.tsx                 (server) โหลด header สาธารณะ → ครอบด้วย <GuildShell> (อยู่ข้าม navigation ภายใน)
     page.tsx                   หน้าเมนูห้อง — 5 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/กิลด์วอร์/โพล/สมาชิก) + แท่น Top 3 กิลด์วอร์ + โพลที่เปิดอยู่
@@ -89,7 +89,7 @@ lib/
   serialize.ts shape ข้อมูลส่ง client (ตัด leaderKey/accessCode เสมอ, parse JSON field, เรียงบอสด้วย sortBosses)
   storage.ts   Supabase Storage REST (bucket `party-stats`) — ไม่ใช้ @supabase/supabase-js
   image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() บีบอัดรูปสถิติทุกรูปก่อนส่ง (ด้านยาว ≤2400px, JPEG เป้า ~1MB; รูป ≤500KB ส่งเดิม) (client)
-  scheduleImage.ts  วาดรูปตารางลงบอสด้วย Canvas 2D (ไม่พึ่ง lib จับภาพ DOM) จาก buildPartyQueue() · scale สูงสุด 3x แต่จำกัด ≤16M pixel (iOS) · ฟอนต์อ่านจาก CSS var --font-mitr/--font-itim
+  scheduleImage.ts  วาดรูปตารางลงบอสด้วย Canvas 2D (ไม่พึ่ง lib จับภาพ DOM) จาก buildPartyQueue() · scale สูงสุด 3x แต่จำกัด ≤16M pixel (iOS) · ฟอนต์อ่านจาก CSS var --font-maple/--font-kanit
   guildWar.ts  ค่าคงที่/type/ตรรกะกิลด์วอร์ที่ใช้ร่วม client+server (หน่วยดาเมจ, เทียบชื่อ, สรุปรายคน)
   warServer.ts validate + serialize + authorizeWarEdit (server) · warKeys.ts กุญแจแก้ไขใน localStorage (`gm.warKeys`)
   theme.ts     useTheme() สลับ light/dark (มี guard กัน double-fire)
@@ -184,7 +184,7 @@ yarn db:reset       # ล้าง + push + seed ใหม่
   - palette + component classes อยู่ที่ `app/globals.css` (`.panel` `.panel-inset` `.btn-pixel` `.slot` `.badge` `.input-pixel` `.menu-card` `.poll-table` `.votebar-*` `.loading-*`)
   - ข้อความที่ลอยบน wallpaper (ไม่ได้อยู่บนพาเนล) ใช้ `.text-onbg` = ขาว+ขอบดำ อ่านง่ายทุกพื้น
     — ชื่อ class ยังลงท้าย `-pixel` ด้วยเหตุผลทางประวัติศาสตร์ แต่สไตล์เป็น Maple แล้ว (มน/นูน ไม่ใช่ pixel)
-  - ฟอนต์: **Mitr** (หัวเรื่อง/ปุ่ม/badge) + **Itim** (เนื้อหา) — ทั้งคู่รองรับไทย · `html { font-size: 18px }` (มือถือ 15.5px)
+  - ฟอนต์: **Maplestory** (อังกฤษ/ตัวเลข — ไฟล์ต้นฉบับ Nexon ใน `app/fonts/` ห้ามดัดแปลง/ตัด subset, ไม่มีตัวไทย) + **Kanit** (ไทย — ตัวเดียวกับเว็บทางการ) · ต้องเรียง Maplestory ก่อน Kanit เสมอ · `html { font-size: 18px }` (มือถือ 15.5px)
   - สี: ส้ม Maple = primary, ฟ้า/เขียว/แดง = ปุ่มรอง, ตัวหนังสือสีน้ำตาลเข้ม (`--ink`) บนครีม
   - heading ปล่อยให้ CSS `h1/h2/h3` คุมขนาด อย่าใส่ inline `fontSize` เล็ก ๆ (อ่านยาก)
   - token สี: `--ink/--ink-soft/--paper/--paper-2/--paper-3/--wood/--wood-soft/--orange/--blue/--green/--gold/--red/--purple/--teal`

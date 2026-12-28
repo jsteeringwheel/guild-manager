@@ -198,8 +198,10 @@ function fontVar(name: string, fallback: string): string {
 type Fonts = { head: string; body: string };
 
 async function loadFonts(): Promise<Fonts> {
-  const head = fontVar("--font-mitr", "sans-serif");
-  const body = fontVar("--font-itim", "sans-serif");
+  // ลำดับเดียวกับ globals.css: อังกฤษ/ตัวเลข = Maplestory · ไทย = Kanit
+  const family = `${fontVar("--font-maple", "sans-serif")}, ${fontVar("--font-kanit", "sans-serif")}`;
+  const head = family;
+  const body = family;
   const sample = "ตารางลงบอส 0123 Will";
   try {
     await Promise.all([

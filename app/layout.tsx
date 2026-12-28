@@ -1,19 +1,25 @@
 import type { Metadata } from "next";
-import { Mitr, Itim } from "next/font/google";
+import { Kanit } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { LoadingOverlay } from "@/components/LoadingOverlay";
 
-// ฟอนต์หัวเรื่อง/ปุ่ม — กลม หนา สไตล์ Maple, รองรับไทย
-const mitr = Mitr({
-  variable: "--font-mitr",
-  weight: ["400", "500", "600", "700"],
-  subsets: ["thai", "latin"],
+// ฟอนต์ Maplestory ของ Nexon — ใช้กับอังกฤษ/ตัวเลข (ไม่มีตัวอักษรไทย ไทยจะตกไปใช้ Kanit)
+// ใช้ไฟล์ต้นฉบับตามที่ Nexon แจก ห้ามดัดแปลง/ตัด subset
+const maple = localFont({
+  variable: "--font-maple",
+  src: [
+    { path: "./fonts/Maplestory_Light.woff2", weight: "300 400" },
+    { path: "./fonts/Maplestory_Bold.woff2", weight: "500 900" },
+  ],
+  // ปิด fallback อัตโนมัติ (Arial) ไม่งั้นบางเครื่องแสดงไทยด้วย Arial ก่อนถึง Kanit
+  adjustFontFallback: false,
 });
 
-// ฟอนต์เนื้อหา — กลมน่ารัก อ่านง่าย รองรับไทย
-const itim = Itim({
-  variable: "--font-itim",
-  weight: "400",
+// ฟอนต์ไทย — ตัวเดียวกับเว็บทางการ Maplestory M ไทย
+const kanit = Kanit({
+  variable: "--font-kanit",
+  weight: ["400", "500", "600", "700"],
   subsets: ["thai", "latin"],
 });
 
@@ -33,7 +39,7 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${mitr.variable} ${itim.variable}`}
+      className={`${maple.variable} ${kanit.variable}`}
       suppressHydrationWarning
     >
       <head>

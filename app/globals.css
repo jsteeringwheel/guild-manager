@@ -100,8 +100,9 @@
   --color-purple: var(--purple);
   --color-teal: var(--teal);
 
-  --font-display: var(--font-mitr);
-  --font-body: var(--font-itim);
+  /* อังกฤษ/ตัวเลข = Maplestory · ไทย = Kanit (ต้องเรียงลำดับนี้) */
+  --font-display: var(--font-maple), var(--font-kanit);
+  --font-body: var(--font-maple), var(--font-kanit);
 }
 
 * {
@@ -159,6 +160,10 @@ body {
 /* ── typography — ฟอนต์ไทยกลม อ่านง่าย ───────────────────────── */
 .font-display {
   font-family: var(--font-display), system-ui, sans-serif;
+}
+/* ดีฟอลต์ = Maplestory ตัวหนา (ตัวบางใช้กับเนื้อหา) — :where ให้ h1-h3/.btn/.badge ทับได้ */
+:where(.font-display) {
+  font-weight: 500;
 }
 
 /* ตัวหนังสือที่อยู่บนพื้นหลัง wallpaper (ไม่ได้อยู่บนพาเนล) — ขาว+ขอบดำ อ่านง่ายทุกพื้น */
