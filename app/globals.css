@@ -555,6 +555,43 @@ a {
   filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.55));
 }
 
+/* ออร่าอันดับ 1: เปลวทองสองชั้น เต้นช้า ๆ */
+.champ-aura {
+  position: absolute;
+  top: -43%;
+  left: -30.5%;
+  width: 161%;
+  overflow: visible;
+  pointer-events: none;
+}
+.champ-aura path {
+  transform-box: view-box;
+  transform-origin: 50% 95%;
+}
+.champ-aura__outer {
+  filter: blur(5px);
+  animation: champ-aura 1.8s ease-in-out infinite alternate;
+}
+.champ-aura__inner {
+  filter: blur(3px);
+  animation: champ-aura 1.3s ease-in-out infinite alternate-reverse;
+}
+@keyframes champ-aura {
+  from {
+    opacity: 0.75;
+    scale: 1 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1.03 1.05;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .champ-aura path {
+    animation: none;
+  }
+}
+
 /* ── แท่น Top 3 (components/Podium.tsx) — เรียง 2 · 1 · 3 ───────────── */
 /* แถบส้มชื่อหัวข้อ (สีหัวตารางหน้าอันดับของเกม) */
 .maple-sign {

@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { formatDamage } from "@/lib/guildWar";
-import { Crown, Medal } from "./ChampionDecor";
+import { Aura, Crown, Medal } from "./ChampionDecor";
 
 export type PodiumPlace = {
   key: string;
@@ -24,6 +24,7 @@ export function Podium({
       {places.map((p, i) => (
         <li key={p.key} className={`podium__place--${i + 1}`}>
           <div className="podium__portrait">
+            {i === 0 && <Aura />}
             {p.url ? (
               <img
                 className="podium__face"
@@ -36,7 +37,7 @@ export function Podium({
               </div>
             )}
             <Medal rank={i + 1} className="podium__medal" />
-            {i === 0 && <Crown className="podium__crown" />}
+            <Crown rank={i + 1} className="podium__crown" />
           </div>
           <div className="podium__step">
             <div className="podium__plate">
