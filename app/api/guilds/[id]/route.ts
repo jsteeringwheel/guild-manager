@@ -13,7 +13,6 @@ export async function GET(
   const guild = await prisma.guild.findUnique({
     where: { id },
     include: {
-      _count: { select: { wars: true } },
       members: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
       activities: {
         orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],

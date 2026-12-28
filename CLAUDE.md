@@ -34,11 +34,10 @@ app/
   layout.tsx                   ฟอนต์ Mitr/Itim + inline theme script + <LoadingOverlay/>
   guild/[id]/
     layout.tsx                 (server) โหลด header สาธารณะ → ครอบด้วย <GuildShell> (อยู่ข้าม navigation ภายใน)
-    page.tsx                   หน้าเมนูห้อง — 5 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/กิลด์วอ/โพล/สมาชิก) + โพลที่เปิดอยู่
+    page.tsx                   หน้าเมนูห้อง — 4 การ์ด (ลำดับคิวปาร์ตี้บอส/ตารางบอส/โพล/สมาชิก) + โพลที่เปิดอยู่
     polls/page.tsx             โพลเต็มรูปแบบ (PollBoard + PollTable ย้อนหลัง)
     activities/page.tsx        ตารางบอส (ActivityBoard)
     queue/page.tsx             "ลำดับคิวปาร์ตี้บอส" (PartyQueue) — คิวรวมทุกบอส
-    wars/page.tsx              กิลด์วอ (GuildWarBoard)
     members/page.tsx           สมาชิก (RosterPanel)
     loading.tsx                Suspense fallback ตอนเข้าห้อง
   api/                         route handlers (ดูตาราง endpoint ด้านล่าง)
@@ -54,10 +53,6 @@ components/                     ทุกตัว interactive เป็น clie
   WeekPicker.tsx              ตัวเลือกสัปดาห์ 3 ปุ่ม + hook useWeekKeys() — ใช้ทั้งตารางบอสและคิว
   PollBoard.tsx               โพลแบบการ์ด (คอลัมน์ตัวเลือก + ยังไม่โหวต + เลือกหลายชื่อ)
   PollTable.tsx               ตารางรวมทุกโพล (เปิด+ปิด) คลิกแถวดูรายละเอียดย้อนหลัง
-  GuildWarBoard.tsx           สถิติกิลด์วอ: สรุปแพ้ชนะ + ทุกนัด (คลิกดูรายละเอียด) + สรุปรายสมาชิก + กรองฤดูกาล
-  GuildWarForm.tsx            ฟอร์มลง/แก้ 1 นัด: วางรูปไว้ข้างฟอร์ม → แตะชื่อคนที่มา → ไล่พิมพ์ดาเมจ → บันทึก
-  WarCharts.tsx               กราฟกิลด์วอ: รายนัด / เทียบฤดูกาล / รายด่าน (ใช้ ColumnChart)
-  ColumnChart.tsx             กราฟแท่งกลาง (คู่กัน/ซ้อน) + tooltip + ตารางตัวเลข — ไม่พึ่ง lib กราฟ
   GuildGrid.tsx               การ์ดห้องหน้าแรก + ปุ่มสร้าง + admin จัดลำดับ (◀▶)
   CreateGuildModal.tsx        สร้างห้อง (ชื่อ/เซิฟ/ตรา/username/password/รหัสห้อง) + โชว์รหัสที่ได้
   EditGuildModal.tsx          แก้ไขกิลด์ (prefill จาก /settings) + ปุ่มลบ (เฉพาะ admin)
@@ -84,12 +79,9 @@ lib/
   storage.ts   Supabase Storage REST (bucket `party-stats`) — ไม่ใช้ @supabase/supabase-js
   image.ts     resizeToDataUrl() ย่อ/crop รูปตรากิลด์เป็นจัตุรัส · shrinkForUpload() บีบอัดรูปสถิติทุกรูปก่อนส่ง (ด้านยาว ≤2400px, JPEG เป้า ~1MB; รูป ≤500KB ส่งเดิม) (client)
   scheduleImage.ts  วาดรูปตารางลงบอสด้วย Canvas 2D (ไม่พึ่ง lib จับภาพ DOM) จาก buildPartyQueue() · scale สูงสุด 3x แต่จำกัด ≤16M pixel (iOS) · ฟอนต์อ่านจาก CSS var --font-mitr/--font-itim
-  guildWar.ts  ค่าคงที่/type/ตรรกะกิลด์วอที่ใช้ร่วม client+server (หน่วยดาเมจ, เทียบชื่อ, สรุปรายคน)
-  warServer.ts validate + serialize + authorizeWarEdit (server) · warKeys.ts กุญแจแก้ไขใน localStorage (`gm.warKeys`)
   theme.ts     useTheme() สลับ light/dark (มี guard กัน double-fire)
 prisma/
   schema.prisma  Guild / Member / Activity / Signup / PartyImage / Poll / PollOption / PollVote / KickLog
-                 GuildWar / GuildWarEntry / GuildWarImage
   seed.mjs       ข้อมูลตัวอย่าง 3 ห้อง
 ```
 
@@ -102,7 +94,6 @@ prisma/
 - **PartyImage** → รูปสถิติใต้ปาร์ตี้ (`activityId`,`partyNo`,`boss`,`path`,`url`) — ไฟล์จริงอยู่ Supabase Storage, ≤4 รูป/บอส/ปาร์ตี้ (`MAX_PER_BOSS` ฝั่ง API = `MAX_IMG_PER_BOSS` ฝั่ง UI, ไฟล์ ≤4MB — `MAX_BYTES` ฝั่ง API = `UPLOAD_MAX_BYTES` ใน `lib/image.ts` เพราะ Vercel ตัด body เกิน 4.5MB เป็น 413 · client บีบอัดทุกรูปเป็น JPEG ~1MB ก่อนส่งอัตโนมัติ). **DELETE ลบแค่ระเบียน DB — ไฟล์จริงคงไว้**
 - **Poll / PollOption / PollVote** → โพลนัดหมาย: หัวกิลด์ตั้งคำถาม + ตัวเลือกเอง (2–10 ตัว), unique `(pollId, memberId)` = หนึ่งสมาชิกอยู่ได้ตัวเลือกเดียว (ย้ายด้วย upsert), `closed`/`closedAt` = ปิดรับโหวตแต่ยังดูได้
 - **KickLog** → ประวัติการเตะ: snapshot `ign`/`job` + `reason` (บังคับ) — เห็นเฉพาะหัวกิลด์/admin, ไม่อยู่ใน `GuildDetail`
-- **GuildWar** (1 นัด) → unique `(guildId, warDate, opponentKey)` = นัดเดียวกันลงซ้ำไม่ได้ · `editKey` = กุญแจแก้ไขของคนที่ลง (**ห้าม serialize**) · **GuildWarEntry** → `status` (`joined`/`full`/`absent`) + `damage` (หน่วย B) + snapshot `ign`; เตะสมาชิก = `memberId` เป็น null แต่สถิติเก่ายังอยู่ · **GuildWarImage** ≤6 รูป/นัด
 - **DB = Supabase Postgres** — `provider = "postgresql"` + `directUrl` (DIRECT_URL session pooler สำหรับ migration, DATABASE_URL transaction pooler `?pgbouncer=true` สำหรับ runtime)
   - region **ap-southeast-2**, env อยู่ใน `.env` (gitignored) · deploy Vercel region `syd1` (vercel.json)
   - `prisma/dev.db` (SQLite เดิม) ยังอยู่บนดิสก์แต่ไม่ใช้แล้ว · เดิมใช้ String แทน enum เพราะ SQLite — คงไว้เหมือนเดิม
@@ -130,9 +121,6 @@ prisma/
 | PATCH/DELETE | `/api/activities/[id]` | manage — แก้/ลบตารางบอส (PATCH ลด party/slot ลบ signup ที่ตกขอบ) |
 | PUT | `/api/activities/[id]/signups` | **contribute** — บันทึก draft ทั้งการ์ด; **ผู้ชมแก้ได้แค่ `clearedParties` + `absentSlots`** · ส่ง `baseUpdatedAt` → ถ้ามีคนบันทึกก่อนได้ **409** (`PARTY_CONFLICT_MESSAGE`) ไม่เขียนทับ |
 | POST | `/api/activities/[id]/images` · DELETE `/[imageId]` | **contribute** (หัวกิลด์/admin/ผู้ชมที่มีรหัสห้อง) |
-| GET/POST | `/api/guilds/[id]/wars` | **contribute** — GET ทุกนัด / POST ลงนัดใหม่ (คืน `editKey`; นัดซ้ำ = 409) |
-| PATCH/DELETE | `/api/wars/[id]` | manage **หรือคนที่ลงนัดนั้น** (`x-war-key`) — PATCH ต้องส่ง `baseUpdatedAt` (ชนกัน = 409) |
-| POST | `/api/wars/[id]/images` · DELETE `/[imageId]` | เหมือน PATCH |
 | POST | `/api/admin/verify` | ตรวจ username + รหัสมาสเตอร์ |
 
 สิทธิ์ส่งผ่าน header (lib/api.ts แนบให้เอง): `x-leader-key`/`x-admin-code` = manage · `x-access-code` (รหัสห้อง) = ผู้ชม contribute
@@ -246,12 +234,3 @@ yarn db:reset       # ล้าง + push + seed ใหม่
 - มีส่วน "ยังไม่โหวต" ให้เห็นว่าใครยังไม่มีชื่อในตัวเลือกใดเลย · แต่ละคอลัมน์ย่อ 4 ชื่อ + ปุ่มดูทั้งหมด
 - ปิดโพล = ยังดูได้แต่โหวตไม่ได้ (`closed`/`closedAt`) · `PollTable` = ตารางรวมทุกโพลย้อนหลัง คลิกแถวดูรายละเอียด
 - หน้าเมนูห้องโชว์เฉพาะโพลที่ยังเปิด (`activeOnly`) และไม่มีปุ่มตั้งโพล (`canCreate` เฉพาะหน้าโพล)
-
-### กิลด์วอ (`/wars`)
-- ใครในห้องก็ลงนัดใหม่ได้ แต่ **ทับของคนอื่นไม่ได้**: นัดเดิม (วัน + ชื่อคู่แข่งแบบ normalize) ลงซ้ำไม่ได้ และแก้/ลบได้เฉพาะเครื่องที่ลง (`editKey`) กับหัวกิลด์/admin — ล้าง browser/เปลี่ยนเครื่องแล้วต้องให้หัวกิลด์แก้
-- สถานะ 3 แบบ: มาวอ / ห้องเต็ม (มาแต่เข้าไม่ได้) / ไม่มา · นัดใหม่ตั้งต้นทุกคน "ไม่มา" · กดสถานะเดิมซ้ำ = ไม่นับคนนั้น · "% มา" นับห้องเต็มด้วย
-- **กรอกเอง ไม่มี AI อ่านรูป** (เอาออกโดยตั้งใจ): เลือกสถานะแล้วแตะชื่อ (แตะซ้ำ = กลับเป็น "ไม่มา") · พิมพ์ชื่อ + Enter · "ใช้รายชื่อนัดก่อน" เติมเฉพาะคนที่ยัง "ไม่มา"
-  - ช่องดาเมจขึ้นเฉพาะคนที่มาวอ เรียงตามลำดับที่แตะ · Enter = คนถัดไป · วางหลายบรรทัด = เติมลงล่าง (`splitDamageLines`) · รับ `17,381.95` / `17.38T` (`parseDamageText`)
-  - กรอกแต้มครบ 3 ด่าน = รวมแต้ม + เลือกผลแพ้ชนะให้เอง · ฤดูกาลตั้งต้นจากนัดล่าสุด
-- **กราฟ**: เลือกฤดูกาล = กราฟรายนัด (12 นัดล่าสุด, คลิกแท่ง = เปิดนัดนั้น) · "ทุกฤดูกาล" ที่มี ≥2 ฤดูกาล = กราฟเทียบฤดูกาล (คลิก = เจาะฤดูกาลนั้น) · ดีฟอลต์ = ฤดูกาลล่าสุด · นัดที่ไม่กรอกดาเมจเลย = ไม่มีข้อมูล ไม่ใช่ 0
-  - สีใช้ `--chart-*` ใน globals.css (ตรวจตาบอดสี/contrast แล้วทั้ง light/dark)

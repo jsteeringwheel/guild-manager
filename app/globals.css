@@ -24,12 +24,6 @@
   --purple: #9b6dd6;
   --teal: #2bb6c4;
 
-  /* กราฟ — ตรวจตาบอดสี + contrast กับ --paper แล้ว อย่าสลับเป็นสีปุ่ม */
-  --chart-blue: #2a78d6; /* เรา / มาวอ / ชนะ */
-  --chart-red: #e34948; /* คู่แข่ง / แพ้ */
-  --chart-orange: #eb6834; /* ห้องเต็ม */
-  --chart-muted: #a3978a; /* ไม่มา / เสมอ */
-
   /* ตัวแปรที่ธีมมืดต้อง override (เลี่ยง hardcode) */
   --heading: #6b4422;
   --badge-ink: var(--wood);
@@ -62,11 +56,6 @@
   --red-deep: #d2473b;
   --purple: #b083e0;
   --teal: #3cc6d4;
-
-  --chart-blue: #3987e5;
-  --chart-red: #e66767;
-  --chart-orange: #d95926;
-  --chart-muted: #8b84a3;
 
   --heading: #ffe0a8;
   --badge-ink: #211c33;
