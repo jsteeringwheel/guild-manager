@@ -10,6 +10,7 @@ import {
   uploadWarImage,
 } from "@/lib/api";
 import {
+  baseName,
   formatDamage,
   formatWarDate,
   MAX_WAR_IMAGES,
@@ -22,6 +23,8 @@ import {
   WAR_ROOM_SIZE,
   WAR_STAGES,
   WAR_STATUS,
+  type ImportedPlayer,
+  type ImportedWar,
   type PublicWar,
   type PublicWarEntry,
   type WarResult,
@@ -31,6 +34,7 @@ import { shrinkForUpload } from "@/lib/image";
 import type { GuildDetail } from "@/lib/serialize";
 import { saveWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
+import { WarImport } from "./WarImport";
 
 // คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในนัดนี้แต่ออกจากกิลด์แล้ว (memberId null)
 type Person = { key: string; memberId: string | null; ign: string };
@@ -85,6 +89,13 @@ function setStatus(r: Roster, key: string, status: Tick | null): Roster {
   };
 }
 
+function placePlayer(r: Roster, key: string, pl: ImportedPlayer): Roster {
+  const next = setStatus(r, key, pl.status);
+  return pl.damage
+    ? { ...next, damage: { ...next.damage, [key]: pl.damage } }
+    : next;
+}
+
 const intText = (v: number | null | undefined) => (v == null ? "" : String(v));
 const toInt = (s: string) => (/^-?\d+$/.test(s) ? Number(s) : null);
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 9);
@@ -128,6 +139,7 @@ export function GuildWarForm({
   const [images, setImages] = useState<NewImage[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
+  const [unmatched, setUnmatched] = useState<ImportedPlayer[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmClose, setConfirmClose] = useState(false);
@@ -225,6 +237,46 @@ export function GuildWarForm({
     }
   }
 
+  // เติมทั้งนัดจากข้อความที่วาง · ชื่อที่จับคู่ไม่ได้ให้คนเลือกเอง
+  function importWar(data: ImportedWar) {
+    if (data.warDate) setWarDate(data.warDate);
+    if (data.opponent) setOpponent(data.opponent);
+    setStages(stages.map((s, i) => data.stages[i] ?? s));
+    if (data.seasonPoints) setSeasonPoints(data.seasonPoints);
+    if (data.season) setSeason(data.season);
+    if (data.our || data.enemy)
+      changeScore(data.our ?? our, data.enemy ?? enemy);
+    if (data.result) setResult(data.result);
+    if (data.players.length === 0) return;
+
+    // คนที่ติ๊กมาวอไว้ถูกแทนที่ · ห้องเต็มที่ติ๊กเองยังอยู่ (ในรูปไม่มีข้อมูลนี้)
+    let next: Roster = { status: { ...roster.status }, damage: {}, order: [] };
+    for (const k of roster.order) next.status[k] = null;
+    const used = new Set<string>();
+    const missing: ImportedPlayer[] = [];
+    for (const pl of data.players) {
+      const same = people.filter(
+        (p) =>
+          normalizeName(p.ign) === normalizeName(pl.name) ||
+          baseName(p.ign) === baseName(pl.name),
+      );
+      // เจอหลายคน (ชื่อซ้ำ ต่างแค่ชื่อเล่น) = ไม่เดา
+      if (same.length !== 1 || used.has(same[0].key)) {
+        missing.push(pl);
+        continue;
+      }
+      used.add(same[0].key);
+      next = placePlayer(next, same[0].key, pl);
+    }
+    setRoster(next);
+    setUnmatched(missing);
+  }
+
+  function matchPlayer(pl: ImportedPlayer, key: string | null) {
+    if (key) setRoster(placePlayer(roster, key, pl));
+    setUnmatched(unmatched.filter((x) => x !== pl));
+  }
+
   // แตะชื่อ = ใส่สถานะที่เลือกไว้ · แตะซ้ำ = เอาติ๊กออก (ไม่มา)
   function tap(key: string) {
     setRoster(setStatus(roster, key, roster.status[key] === pen ? null : pen));
@@ -282,6 +334,11 @@ export function GuildWarForm({
     if (!opponent.trim()) return setError("กรอกชื่อกิลด์คู่แข่งก่อน");
     if (!result) return setError("เลือกผลแพ้/ชนะก่อน");
     if (duplicate) return setError("นัดนี้มีคนลงไว้แล้ว ลงซ้ำไม่ได้");
+    if (unmatched.length > 0) {
+      return setError(
+        `ยังมี ${unmatched.length} ชื่อที่หาไม่เจอ เลือกว่าเป็นใครหรือกดข้ามก่อน`,
+      );
+    }
     const bad = parsed.indexOf(undefined);
     if (bad >= 0) {
       focusDamage(bad);
@@ -411,6 +468,14 @@ export function GuildWarForm({
                 <FileInput onAdd={addFiles} />
               </label>
             )}
+
+            <WarImport
+              roster={guild.members.map((m) => m.ign)}
+              unmatched={unmatched}
+              candidates={people.filter((p) => !roster.status[p.key])}
+              onImport={importWar}
+              onMatch={matchPlayer}
+            />
 
             {/* 2) เจอใคร แพ้/ชนะ */}
             <section className="flex flex-col gap-3">
