@@ -11,6 +11,7 @@ import {
   TOP_N,
   type PublicWar,
 } from "@/lib/guildWar";
+import { Crown, Laurel, Sparkles } from "./ChampionDecor";
 import type { GuildDetail } from "@/lib/serialize";
 
 // แท่น Top 3 ดาเมจรวมของฤดูกาลล่าสุด (หน้าเมนูห้อง) · ยังไม่มีข้อมูล = ไม่แสดง
@@ -42,9 +43,9 @@ export function SeasonPodium({ guild }: { guild: GuildDetail }) {
   const faces = latestFaces(wars);
 
   return (
-    <section>
-      <h2 className="text-onbg mb-3 text-center">
-        🏆 Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
+    <section className="podium-stage">
+      <h2 className="podium-stage__title">
+        Top {TOP_N} ดาเมจ{season !== null && ` ฤดูกาล ${season}`}
       </h2>
       <Link
         href={`/guild/${guild.id}/wars`}
@@ -54,23 +55,44 @@ export function SeasonPodium({ guild }: { guild: GuildDetail }) {
         <ol className="podium">
           {top.map((s, i) => {
             const url = faces.get(s.memberId);
+            const champion = i === 0;
             return (
               <li key={s.memberId} className={`podium__place--${i + 1}`}>
-                {url ? (
-                  <img
-                    className="podium__face"
-                    src={url}
-                    alt={`ตัวละคร ${s.ign}`}
-                  />
-                ) : (
-                  <div className="podium__face font-display" aria-hidden>
-                    {[...s.ign][0]}
-                  </div>
-                )}
+                <div className="podium__portrait">
+                  {champion && <div className="champ-rays" aria-hidden />}
+                  {champion && <Laurel />}
+                  {url ? (
+                    <img
+                      className="podium__face"
+                      src={url}
+                      alt={`ตัวละคร ${s.ign}`}
+                    />
+                  ) : (
+                    <div className="podium__face font-display" aria-hidden>
+                      {[...s.ign][0]}
+                    </div>
+                  )}
+                  {champion && <Crown className="podium__crown" />}
+                  {champion && (
+                    <Sparkles
+                      at={[
+                        [-14, 14],
+                        [104, 4],
+                        [112, 58],
+                        [-20, 64],
+                      ]}
+                    />
+                  )}
+                </div>
                 <div className="podium__step">
                   <span className="podium__rank font-display">{i + 1}</span>
+                  {champion && (
+                    <div className="champ-ribbon font-display">แชมป์ฤดูกาล</div>
+                  )}
                   <div className="podium__name font-display">{s.ign}</div>
-                  {formatDamage(s.totalDamage!)}
+                  <div className="podium__damage">
+                    {formatDamage(s.totalDamage!)}
+                  </div>
                 </div>
               </li>
             );

@@ -7,6 +7,7 @@ import {
   type PublicWar,
   type PublicWarEntry,
 } from "@/lib/guildWar";
+import { Crown, Sparkles } from "./ChampionDecor";
 
 const MEDAL = ["var(--medal-1)", "var(--medal-2)", "var(--medal-3)"];
 
@@ -76,32 +77,64 @@ export function RegionTable({
                 </span>
               </div>
               {podium.length > 0 && (
-                <ol className="grid grid-cols-3 gap-2 p-2">
-                  {podium.map((e, i) => (
-                    <li
-                      key={nameKey(e)}
-                      className="min-w-0 overflow-hidden rounded-lg text-center"
-                      style={{
-                        border: `2px solid ${MEDAL[i]}`,
-                        background: "var(--paper-2)",
-                      }}
-                    >
-                      <Face url={face(e)} ign={e.ign} rank={i + 1} />
-                      <div className="px-1 py-1">
-                        <div
-                          className="font-display"
-                          style={{
-                            fontSize: "clamp(12px, 3.2vw, 14px)",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {e.ign}
+                <ol className="grid grid-cols-2 gap-2 p-2">
+                  {podium.map((e, i) =>
+                    i === 0 ? (
+                      <li key={nameKey(e)} className="champ-card col-span-2">
+                        <div className="champ-rays" aria-hidden />
+                        <div className="champ-card__face">
+                          <Face url={face(e)} ign={e.ign} rank={1} />
+                          <Crown className="champ-card__crown" />
                         </div>
-                        <div style={{ fontSize: 14 }}>{dmg(e)}</div>
-                        {i === 0 && <Leader color={r.color}>{r.leader}</Leader>}
-                      </div>
-                    </li>
-                  ))}
+                        <div className="champ-card__text">
+                          <div className="champ-ribbon font-display">
+                            {r.leader}
+                          </div>
+                          <div className="champ-card__name font-display">
+                            {e.ign}
+                          </div>
+                          <div className="champ-card__damage font-display">
+                            {dmg(e)}
+                          </div>
+                        </div>
+                        <Sparkles
+                          at={[
+                            [47, 10],
+                            [92, 16],
+                            [88, 76],
+                          ]}
+                        />
+                      </li>
+                    ) : (
+                      <li
+                        key={nameKey(e)}
+                        className="flex min-w-0 items-center overflow-hidden rounded-lg"
+                        style={{
+                          border: `2px solid ${MEDAL[i]}`,
+                          background: `linear-gradient(100deg, color-mix(in srgb, ${MEDAL[i]} 45%, var(--paper-2)), var(--paper-2))`,
+                        }}
+                      >
+                        <div className="w-[36%] shrink-0 sm:w-[42%]">
+                          <Face url={face(e)} ign={e.ign} rank={i + 1} />
+                        </div>
+                        <div className="min-w-0 flex-1 px-1 py-1 sm:px-2">
+                          <div
+                            className="font-display"
+                            style={{
+                              fontSize: "clamp(12px, 3.2vw, 15px)",
+                              lineHeight: 1.25,
+                              overflowWrap: "anywhere",
+                            }}
+                          >
+                            {e.ign}
+                          </div>
+                          <div style={{ fontSize: "clamp(12px, 3.2vw, 15px)" }}>
+                            {dmg(e)}
+                          </div>
+                        </div>
+                      </li>
+                    ),
+                  )}
                 </ol>
               )}
               <ol className="flex flex-col gap-1 p-2">
@@ -202,11 +235,10 @@ export function Face({
       )}
       <span
         aria-label={`อันดับ ${rank}`}
-        className="absolute left-1 top-1 flex h-7 w-7 items-center justify-center rounded-full font-display"
+        className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full font-display text-[12px] sm:h-7 sm:w-7 sm:text-[15px]"
         style={{
           background: MEDAL[rank - 1],
           color: "#3a2a12",
-          fontSize: 15,
           boxShadow: "0 0 0 2px #fff, 0 2px 4px rgba(0,0,0,.5)",
         }}
       >
