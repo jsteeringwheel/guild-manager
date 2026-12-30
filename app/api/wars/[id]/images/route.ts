@@ -2,14 +2,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { MAX_WAR_IMAGES, WAR_IMAGE_TYPES } from "@/lib/guildWar";
 import { deletePartyImages, storageReady, uploadPartyImage } from "@/lib/storage";
-import { authorizeWarEdit, FACE_MARK, facePrefix } from "@/lib/warServer";
+import {
+  authorizeWarEdit,
+  FACE_MARK,
+  LEAVE_MARK,
+  personPrefix,
+} from "@/lib/warServer";
 
 const MAX_BYTES = 4 * 1024 * 1024; // sync กับ UPLOAD_MAX_BYTES ใน lib/image.ts
 
 class OverLimitError extends Error {}
 
 // POST /api/wars/[id]/images — แนบรูปหลักฐาน 1 รูป (คนที่ลงวอร์นี้ หรือหัวกิลด์/admin)
-// ส่ง memberId มาด้วย = รูปตัวละครของคนนั้น (คนละ 1 รูปต่อวอร์ แทนที่ของเดิม ไม่นับเพดาน)
+// ส่ง memberId มาด้วย = รูปตัวละครของคนนั้น หรือหลักฐานการลาถ้า kind = "leave"
+// (อย่างละ 1 รูปต่อคนต่อวอร์ แทนที่ของเดิม ไม่นับเพดาน)
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -61,7 +67,8 @@ export async function POST(
   }
 
   const ext = file.type.split("/")[1].replace("jpeg", "jpg");
-  const mark = memberId ? facePrefix(memberId) : "/";
+  const kind = form?.get("kind") === "leave" ? LEAVE_MARK : FACE_MARK;
+  const mark = memberId ? personPrefix(kind, memberId) : "/";
   const path = `${war.guildId}/war/${id}${mark}${crypto.randomUUID()}.${ext}`;
   let uploaded;
   try {
@@ -87,7 +94,13 @@ export async function POST(
         });
       } else {
         const n = await tx.guildWarImage.count({
-          where: { warId: id, NOT: { path: { contains: FACE_MARK } } },
+          where: {
+            warId: id,
+            NOT: [
+              { path: { contains: FACE_MARK } },
+              { path: { contains: LEAVE_MARK } },
+            ],
+          },
         });
         if (n >= MAX_WAR_IMAGES) throw new OverLimitError();
       }

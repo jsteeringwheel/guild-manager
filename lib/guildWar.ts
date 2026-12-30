@@ -13,7 +13,7 @@ export const WAR_IMAGE_TYPES = [
 
 export const WAR_CONFLICT_MESSAGE = "วอร์นี้มีคนแก้ไขไปก่อนแล้ว ให้รีเฟรชแล้วดูอีกที";
 
-export type WarStatus = "joined" | "full" | "absent";
+export type WarStatus = "joined" | "full" | "leave" | "absent";
 export type WarResult = "win" | "lose" | "draw";
 
 export const WAR_STATUS: {
@@ -24,6 +24,7 @@ export const WAR_STATUS: {
 }[] = [
   { value: "joined", label: "มาวอร์", icon: "⚔️", color: "var(--green)" },
   { value: "full", label: "ห้องเต็ม", icon: "🚪", color: "var(--orange)" },
+  { value: "leave", label: "แจ้งลา", icon: "📝", color: "var(--purple)" },
   { value: "absent", label: "ไม่มา", icon: "🚫", color: "var(--red)" },
 ];
 
@@ -41,6 +42,7 @@ export type PublicWarEntry = {
   ign: string;
   status: WarStatus;
   damage: number | null; // หน่วย B
+  reason: string; // เหตุผลที่ลา — มีเฉพาะ leave
 };
 
 export type PublicWar = {
@@ -59,11 +61,15 @@ export type PublicWar = {
   entries: PublicWarEntry[];
   images: { id: string; url: string }[];
   faces: WarFace[]; // รูปตัวละคร Top 3 (ไม่ปนใน images)
+  leavePhotos: WarFace[]; // รูปหลักฐานการลา คนละ 1 รูป (ไม่ปนใน images)
 };
 
 export type WarFace = { id: string; memberId: string; url: string };
 
-export type WarInput = Omit<PublicWar, "id" | "updatedAt" | "images" | "faces">;
+export type WarInput = Omit<
+  PublicWar,
+  "id" | "updatedAt" | "images" | "faces" | "leavePhotos"
+>;
 
 // ชื่อสำหรับเทียบ: ตัดช่องว่าง + ไม่สนตัวพิมพ์
 export function normalizeName(name: string): string {
@@ -158,8 +164,9 @@ export type MemberWarStat = {
   ign: string;
   joined: number;
   full: number;
+  leave: number;
   absent: number;
-  rate: number | null; // % ที่มา (นับคนที่มาแต่ห้องเต็มด้วย) · null = ยังไม่มีข้อมูล
+  rate: number | null; // % ที่มา (นับห้องเต็มด้วย · ไม่นับวันที่ลา) · null = ยังไม่มีข้อมูล
   totalDamage: number | null;
   avgDamage: number | null;
   bestDamage: number | null;
@@ -185,6 +192,8 @@ export function buildMemberStats(
       const n = (s: WarStatus) => list.filter((e) => e.status === s).length;
       const joined = n("joined");
       const full = n("full");
+      const leave = n("leave");
+      const counted = list.length - leave;
       const dmg = list.flatMap((e) => (e.damage === null ? [] : [e.damage]));
       const sum = dmg.reduce((a, b) => a + b, 0);
       return {
@@ -192,10 +201,9 @@ export function buildMemberStats(
         ign: m.ign,
         joined,
         full,
+        leave,
         absent: n("absent"),
-        rate: list.length
-          ? Math.round(((joined + full) / list.length) * 100)
-          : null,
+        rate: counted ? Math.round(((joined + full) / counted) * 100) : null,
         totalDamage: dmg.length ? sum : null,
         avgDamage: dmg.length ? sum / dmg.length : null,
         bestDamage: dmg.length ? Math.max(...dmg) : null,
@@ -348,4 +356,109 @@ export function latestFaces(wars: PublicWar[]): Map<string, string> {
     }
   }
   return map;
+}
+
+// ── ปฏิทินซีซั่น: วอร์ทุกเสาร์-อาทิตย์ ซีซั่นละ 4 สัปดาห์ ──────────
+
+const DAY_MS = 86_400_000;
+const SEASON_DAYS = 28;
+// จุดอ้างอิงจากในเกม: ฤดูกาล 22 = 28 ธ.ค. 2026 (จันทร์) – 24 ม.ค. 2027 (อาทิตย์)
+// ถ้าเกมเลื่อนรอบ แก้ตรงนี้ที่เดียว · ซีซั่นก่อนหน้านี้ไม่มีปฏิทิน (ยังไม่ได้ใช้ระบบ)
+export const FIRST_SEASON = 22;
+const FIRST_SEASON_START = Date.parse("2026-12-28T00:00:00Z");
+export const WAR_TIME = "20:10 - 20:25"; // เวลาวอร์โดยประมาณ
+export const CHILL_TIME = "21:00"; // เลยเวลานี้ (เวลาไทย) ยังไม่มีผล = หยุดวอร์
+export const CHILL_LABEL = "หนีสงครามไป Chilling";
+
+const dayMs = (key: string) => Date.parse(`${key}T00:00:00Z`);
+const toKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+export function seasonOf(dateKey: string): number {
+  const days = (dayMs(dateKey) - FIRST_SEASON_START) / DAY_MS;
+  return FIRST_SEASON + Math.floor(days / SEASON_DAYS);
+}
+
+export function isWarDay(dateKey: string): boolean {
+  const d = new Date(dayMs(dateKey)).getUTCDay();
+  return d === 6 || d === 0;
+}
+
+// วันวอร์ล่าสุดที่ผ่านมา (รวมวันนี้) — ค่าเริ่มต้นตอนลงสถิติย้อนหลัง
+export function lastWarDay(today: string): string {
+  let ms = dayMs(today);
+  while (!isWarDay(toKey(ms))) ms -= DAY_MS;
+  return toKey(ms);
+}
+
+export type SeasonDay = {
+  date: string;
+  week: number; // 1-4
+  wars: PublicWar[];
+  // played = ลงผลแล้ว · chill = เลย 3 ทุ่มไม่มีผล · today = วันนี้รอผล · upcoming = ยังไม่ถึง
+  state: "played" | "chill" | "today" | "upcoming";
+};
+
+// 8 วันวอร์ของซีซั่น · คำนวณตอนเปิดดู ไม่เก็บลง DB → มาลงผลทีหลังได้ ป้าย Chilling หายเอง
+export function buildSeasonDays(
+  season: number,
+  wars: PublicWar[],
+  now: number,
+): SeasonDay[] {
+  const start =
+    FIRST_SEASON_START + (season - FIRST_SEASON) * SEASON_DAYS * DAY_MS;
+  const today = todayKey(new Date(now));
+  return [5, 6, 12, 13, 19, 20, 26, 27].map((offset) => {
+    const date = toKey(start + offset * DAY_MS);
+    const played = wars.filter((w) => w.warDate === date);
+    const closed = now >= Date.parse(`${date}T${CHILL_TIME}:00+07:00`);
+    return {
+      date,
+      week: Math.floor(offset / 7) + 1,
+      wars: played,
+      state: played.length
+        ? "played"
+        : closed
+          ? "chill"
+          : date === today
+            ? "today"
+            : "upcoming",
+    };
+  });
+}
+
+// ── แจ้งเตือนคนขาด / คนลา ─────────────────────────────────────
+
+export const ABSENT_LIMIT = 2; // ขาดครบ 2 ครั้ง = เข้าคิวจองตั๋ว
+export const LEAVE_LIMIT = 3; // ลาเกิน 2 ครั้ง (= ตั้งแต่ครั้งที่ 3) = อาคารขาออก
+
+export type Passenger = {
+  memberId: string;
+  ign: string;
+  trips: { date: string; reason: string; photo?: string }[]; // เก่า → ใหม่
+};
+
+// สมาชิกปัจจุบันที่มีสถานะนี้ครบ limit ครั้ง เรียงมาก → น้อย
+export function buildPassengers(
+  members: { id: string; ign: string }[],
+  wars: PublicWar[],
+  status: "absent" | "leave",
+  limit: number,
+): Passenger[] {
+  const sorted = [...wars].sort((a, b) => a.warDate.localeCompare(b.warDate));
+  return members
+    .map((m) => ({
+      memberId: m.id,
+      ign: m.ign,
+      trips: sorted.flatMap((w) =>
+        w.entries
+          .filter((e) => e.memberId === m.id && e.status === status)
+          .map((e) => ({
+            date: w.warDate,
+            reason: e.reason,
+            photo: w.leavePhotos.find((f) => f.memberId === m.id)?.url,
+          })),
+      ),
+    }))
+    .filter((p) => p.trips.length >= limit)
+    .sort((a, b) => b.trips.length - a.trips.length);
 }

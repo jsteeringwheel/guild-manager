@@ -19,6 +19,7 @@ const THEM: ChartSeries = { name: "คู่แข่ง", color: "var(--chart-r
 const STATUS_COLOR: Record<WarStatus, string> = {
   joined: "var(--chart-blue)",
   full: "var(--chart-orange)",
+  leave: "var(--chart-purple)",
   absent: "var(--chart-muted)",
 };
 const ATTENDANCE: ChartSeries[] = WAR_STATUS.map((s) => ({

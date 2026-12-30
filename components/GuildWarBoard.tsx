@@ -5,11 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { deleteWar, fetchWars } from "@/lib/api";
 import {
+  ABSENT_LIMIT,
   buildMemberStats,
   formatDamage,
   countStatus,
   formatWarDate,
   latestFaces,
+  LEAVE_LIMIT,
   totalDamage,
   WAR_RESULT,
   WAR_STATUS,
@@ -24,6 +26,8 @@ import { readWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
 import { GuildWarForm } from "./GuildWarForm";
 import { RegionTable } from "./RegionTable";
+import { AirportAlert, AirportSections } from "./WarAirport";
+import { SeasonCalendar } from "./SeasonCalendar";
 import { SeasonCharts, StageChart, WarTrendCharts } from "./WarCharts";
 
 const STAT_PREVIEW = 10; // จำนวนแถวสรุปสมาชิกก่อนกด "ดูทั้งหมด"
@@ -37,7 +41,11 @@ const SORTS: {
   { value: "total", label: "ดาเมจรวม", by: (s) => s.totalDamage ?? -1 },
   { value: "avg", label: "ดาเมจเฉลี่ย", by: (s) => s.avgDamage ?? -1 },
   { value: "absent", label: "ขาดบ่อย", by: (s) => s.absent },
+  { value: "leave", label: "ลาบ่อย", by: (s) => s.leave },
 ];
+
+// ตัวแดง = ขาด/ลาถึงเกณฑ์แจ้งเตือน
+const OVER = { color: "var(--alert)", fontWeight: 700 };
 
 const byStatus = (w: PublicWar, s: WarStatus) =>
   w.entries.filter((e) => e.status === s);
@@ -148,6 +156,13 @@ export function GuildWarBoard({
       {error && <div className="panel p-3 text-red">⚠ {error}</div>}
       {notice && <div className="panel p-3">⚠ {notice}</div>}
 
+      {shown.length > 0 && (
+        <AirportAlert members={guild.members} wars={shown} />
+      )}
+      {wars.length > 0 && (
+        <SeasonCalendar season={activeSeason} wars={wars} onOpen={setOpenId} />
+      )}
+
       {shown.length === 0 ? (
         <div className="panel p-8 text-center text-ink-soft">
           ยังไม่มีสถิติกิลด์วอร์ — กด “ลงสถิติวอร์ใหม่” เพื่อเริ่มเก็บข้อมูล
@@ -161,6 +176,7 @@ export function GuildWarBoard({
             <WarTrendCharts wars={shown} onOpen={setOpenId} />
           )}
           <RegionSection wars={shown} faces={faces} />
+          <AirportSections members={guild.members} wars={shown} />
           <WarList wars={shown} onOpen={setOpenId} />
           <MemberStats members={guild.members} wars={shown} />
         </>
@@ -396,7 +412,12 @@ function MemberStats({
                 <td style={{ textAlign: "left", fontWeight: 600 }}>{s.ign}</td>
                 <td>{s.joined}</td>
                 <td>{s.full}</td>
-                <td>{s.absent}</td>
+                <td style={s.leave >= LEAVE_LIMIT ? OVER : undefined}>
+                  {s.leave}
+                </td>
+                <td style={s.absent >= ABSENT_LIMIT ? OVER : undefined}>
+                  {s.absent}
+                </td>
                 <td>{s.rate === null ? "—" : `${s.rate}%`}</td>
                 <td style={{ textAlign: "right" }}>{dmg(s.totalDamage)}</td>
                 <td style={{ textAlign: "right" }}>{dmg(s.avgDamage)}</td>
@@ -406,7 +427,8 @@ function MemberStats({
           </tbody>
         </table>
         <p className="p-2 text-ink-soft" style={{ fontSize: 13 }}>
-          % มา นับรวมคนที่มาแต่ห้องเต็ม
+          % มา นับรวมคนที่มาแต่ห้องเต็ม และไม่นับวันที่ลา · ตัวแดง = ขาดครบ{" "}
+          {ABSENT_LIMIT} ครั้ง หรือลาตั้งแต่ {LEAVE_LIMIT} ครั้ง
         </p>
       </div>
       {stats.length > STAT_PREVIEW && (
@@ -542,6 +564,8 @@ function WarDetail({
             key={s.value}
             title={`${s.icon} ${s.label}`}
             entries={byStatus(war, s.value)}
+            photos={s.value === "leave" ? war.leavePhotos : []}
+            onPhoto={setLightbox}
           />
         ))}
 
@@ -614,9 +638,13 @@ function WarDetail({
 function NameList({
   title,
   entries,
+  photos,
+  onPhoto,
 }: {
   title: string;
   entries: PublicWarEntry[];
+  photos: PublicWar["leavePhotos"];
+  onPhoto: (url: string) => void;
 }) {
   if (entries.length === 0) return null;
   return (
@@ -625,11 +653,25 @@ function NameList({
         {title} {entries.length} คน
       </h4>
       <div className="flex flex-wrap gap-2">
-        {entries.map((e) => (
-          <span key={e.memberId ?? e.ign} className="badge">
-            {e.ign}
-          </span>
-        ))}
+        {entries.map((e) => {
+          const photo = photos.find((f) => f.memberId === e.memberId);
+          return (
+            <span key={e.memberId ?? e.ign} className="badge">
+              {e.ign}
+              {e.reason && ` · ${e.reason}`}
+              {photo && (
+                <button
+                  className="ml-1"
+                  style={{ cursor: "pointer" }}
+                  aria-label={`ดูรูปการลาของ ${e.ign}`}
+                  onClick={() => onPhoto(photo.url)}
+                >
+                  📷
+                </button>
+              )}
+            </span>
+          );
+        })}
       </div>
     </>
   );

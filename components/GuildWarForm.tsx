@@ -16,7 +16,10 @@ import {
   MAX_WAR_IMAGES,
   normalizeName,
   parseDamageText,
+  isWarDay,
+  lastWarDay,
   resultFromScore,
+  seasonOf,
   splitDamageLines,
   todayKey,
   WAR_RESULT,
@@ -35,14 +38,16 @@ import type { GuildDetail } from "@/lib/serialize";
 import { saveWarKey } from "@/lib/warKeys";
 import { ConfirmModal } from "./ConfirmModal";
 import { cropFaces, FaceCropper, type FaceCrop } from "./FaceCropper";
+import { LeaveList, type LeavePhoto } from "./LeaveList";
 import { WarImport } from "./WarImport";
 
 // คนในฟอร์ม = สมาชิกปัจจุบัน + คนที่เคยอยู่ในวอร์นี้แต่ออกจากกิลด์แล้ว (memberId null)
 type Person = { key: string; memberId: string | null; ign: string };
-type Tick = Exclude<WarStatus, "absent">; // ติ๊กแค่คนที่มา/ห้องเต็ม
+type Tick = Exclude<WarStatus, "absent">; // ติ๊กแค่คนที่มา/ห้องเต็ม/ลา
 type Roster = {
   status: Record<string, Tick | null>; // key → ที่ติ๊กไว้ (null = ไม่ได้ติ๊ก = ไม่มา)
   damage: Record<string, string>; // key → ข้อความในช่องดาเมจ
+  reason: Record<string, string>; // key → เหตุผลที่ลา
   order: string[]; // คนที่มาวอร์ เรียงตามลำดับที่แตะ (= ลำดับในรูป)
 };
 type NewImage = { id: string; file: File; url: string };
@@ -67,7 +72,7 @@ const byDamage = (a: HasDamage, b: HasDamage) =>
   (b.damage ?? -1) - (a.damage ?? -1);
 
 function initRoster(people: Person[], war: PublicWar | null): Roster {
-  const roster: Roster = { status: {}, damage: {}, order: [] };
+  const roster: Roster = { status: {}, damage: {}, reason: {}, order: [] };
   for (const p of people) roster.status[p.key] = null;
   for (const e of [...(war?.entries ?? [])].sort(byDamage)) {
     const p = people.find((x) =>
@@ -75,6 +80,7 @@ function initRoster(people: Person[], war: PublicWar | null): Roster {
     );
     if (!p || !isTick(e.status)) continue;
     roster.status[p.key] = e.status;
+    if (e.reason) roster.reason[p.key] = e.reason;
     if (e.damage !== null) roster.damage[p.key] = String(e.damage);
     if (e.status === "joined") roster.order.push(p.key);
   }
@@ -118,7 +124,9 @@ export function GuildWarForm({
   onSaved: (notice: string, season: number | null) => void;
 }) {
   const [people] = useState(() => listPeople(guild, war));
-  const [warDate, setWarDate] = useState(war?.warDate ?? todayKey());
+  const [warDate, setWarDate] = useState(
+    war?.warDate ?? lastWarDay(todayKey()),
+  );
   const [opponent, setOpponent] = useState(war?.opponent ?? "");
   const [result, setResult] = useState<WarResult | null>(war?.result ?? null);
   const [our, setOur] = useState(intText(war?.ourScore));
@@ -130,9 +138,9 @@ export function GuildWarForm({
     })),
   );
   const [seasonPoints, setSeasonPoints] = useState(intText(war?.seasonPoints));
-  // วอร์ใหม่: ใช้ฤดูกาลเดียวกับวอร์ล่าสุด
+  // วอร์ใหม่: ฤดูกาลมาจากวันที่
   const [season, setSeason] = useState(
-    intText(war ? war.season : wars[0]?.season),
+    intText(war ? war.season : seasonOf(warDate)),
   );
   const [note, setNote] = useState(war?.note ?? "");
   const [recordedBy, setRecordedBy] = useState(war?.recordedBy ?? "");
@@ -141,6 +149,7 @@ export function GuildWarForm({
   const [faceCrop, setFaceCrop] = useState<FaceCrop | null>(null);
   const [images, setImages] = useState<NewImage[]>([]);
   const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [leavePhotos, setLeavePhotos] = useState<Record<string, LeavePhoto>>({});
   const [search, setSearch] = useState("");
   const [unmatched, setUnmatched] = useState<ImportedPlayer[]>([]);
   const [busy, setBusy] = useState(false);
@@ -161,6 +170,7 @@ export function GuildWarForm({
     recordedBy,
     roster,
     images.map((im) => im.id),
+    Object.values(leavePhotos).map((im) => im.url),
     faceCrop,
     removedIds,
   ]);
@@ -216,6 +226,37 @@ export function GuildWarForm({
     return () => window.removeEventListener("paste", onPaste);
   }, [addFiles]);
 
+  function changeDate(value: string) {
+    setWarDate(value);
+    if (!war && value) setSeason(String(seasonOf(value)));
+  }
+
+  // รูปหลักฐานการลาที่บันทึกไว้แล้ว (memberId → รูป)
+  const savedLeave = new Map(
+    (war?.leavePhotos ?? [])
+      .filter((f) => !removedIds.includes(f.id))
+      .map((f) => [f.memberId, f]),
+  );
+  async function addLeavePhoto(key: string, f: File) {
+    if (!f.type.startsWith("image/")) return;
+    setError("");
+    try {
+      const file = await shrinkForUpload(f);
+      const url = URL.createObjectURL(file);
+      urls.current.push(url);
+      setLeavePhotos((m) => ({ ...m, [key]: { file, url } }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "เปิดรูปไม่ได้");
+    }
+  }
+  function removeLeavePhoto(key: string) {
+    const saved = savedLeave.get(key);
+    if (saved) setRemovedIds((l) => [...l, saved.id]);
+    setLeavePhotos((m) =>
+      Object.fromEntries(Object.entries(m).filter(([k]) => k !== key)),
+    );
+  }
+
   function removePicture(id: string) {
     if (images.some((im) => im.id === id)) {
       setImages((l) => l.filter((im) => im.id !== id));
@@ -245,7 +286,7 @@ export function GuildWarForm({
 
   // เติมทั้งวอร์จากข้อความที่วาง · ชื่อที่จับคู่ไม่ได้ให้คนเลือกเอง
   function importWar(data: ImportedWar) {
-    if (data.warDate) setWarDate(data.warDate);
+    if (data.warDate) changeDate(data.warDate);
     if (data.opponent) setOpponent(data.opponent);
     setStages(stages.map((s, i) => data.stages[i] ?? s));
     if (data.seasonPoints) setSeasonPoints(data.seasonPoints);
@@ -255,8 +296,13 @@ export function GuildWarForm({
     if (data.result) setResult(data.result);
     if (data.players.length === 0) return;
 
-    // คนที่ติ๊กมาวอร์ไว้ถูกแทนที่ · ห้องเต็มที่ติ๊กเองยังอยู่ (ในรูปไม่มีข้อมูลนี้)
-    let next: Roster = { status: { ...roster.status }, damage: {}, order: [] };
+    // คนที่ติ๊กมาวอร์ไว้ถูกแทนที่ · ห้องเต็ม/ลาที่ติ๊กเองยังอยู่ (ในรูปไม่มีข้อมูลนี้)
+    let next: Roster = {
+      ...roster,
+      status: { ...roster.status },
+      damage: {},
+      order: [],
+    };
     for (const k of roster.order) next.status[k] = null;
     const used = new Set<string>();
     const missing: ImportedPlayer[] = [];
@@ -324,6 +370,7 @@ export function GuildWarForm({
   );
   const count = (s: Tick | null) =>
     people.filter((p) => roster.status[p.key] === s).length;
+  const onLeave = people.filter((p) => roster.status[p.key] === "leave");
   const joined = roster.order.map((k) => people.find((p) => p.key === k)!);
   const parsed = joined.map((p) => parseDamageText(roster.damage[p.key] ?? ""));
   const filled = parsed.filter((d) => typeof d === "number").length;
@@ -371,7 +418,9 @@ export function GuildWarForm({
         status === "joined"
           ? (parseDamageText(roster.damage[p.key] ?? "") ?? null)
           : null;
-      return [{ memberId: p.memberId, ign: p.ign, status, damage }];
+      const reason =
+        status === "leave" ? (roster.reason[p.key] ?? "").trim() : "";
+      return [{ memberId: p.memberId, ign: p.ign, status, damage, reason }];
     });
     const input = {
       warDate,
@@ -415,11 +464,23 @@ export function GuildWarForm({
         reason = e instanceof Error ? e.message : "";
       }
     };
-    for (const imageId of removedIds) {
+    // คนที่เอาติ๊กลาออก รูปหลักฐานการลาก็ไม่ใช้แล้ว
+    const unused = [...savedLeave]
+      .filter(([key]) => roster.status[key] !== "leave")
+      .map(([, f]) => f.id);
+    for (const imageId of [...removedIds, ...unused]) {
       await attempt(() => deleteWarImage(guild.id, id, imageId));
     }
     for (const im of images) {
       await attempt(() => uploadWarImage(guild.id, id, im.file));
+    }
+    for (const p of onLeave) {
+      const photo = leavePhotos[p.key];
+      if (!photo || !p.memberId) continue;
+      const memberId = p.memberId;
+      await attempt(() =>
+        uploadWarImage(guild.id, id, photo.file, memberId, "leave"),
+      );
     }
     if (faceCrop) {
       const people3 = faceKeys(faceCrop);
@@ -510,7 +571,7 @@ export function GuildWarForm({
                     type="date"
                     className="input-pixel w-full"
                     value={warDate}
-                    onChange={(e) => setWarDate(e.target.value)}
+                    onChange={(e) => changeDate(e.target.value)}
                   />
                 </Field>
                 <Field label="เจอกิลด์">
@@ -523,6 +584,12 @@ export function GuildWarForm({
                   />
                 </Field>
               </div>
+              {warDate && !isWarDay(warDate) && (
+                <p className="text-red" style={{ fontSize: 15 }}>
+                  ⚠ {formatWarDate(warDate)} ไม่ใช่เสาร์/อาทิตย์
+                  จะไม่ขึ้นในปฏิทินซีซั่น
+                </p>
+              )}
               {sameDay.length > 0 && (
                 <p
                   className={duplicate ? "text-red" : "text-ink-soft"}
@@ -642,7 +709,7 @@ export function GuildWarForm({
             <section>
               <div className="font-display">👥 ใครมาบ้าง</div>
               <p className="mb-2 text-ink-soft" style={{ fontSize: 14 }}>
-                ติ๊กเฉพาะคนที่มาวอร์กับคนที่ห้องเต็ม · <b>ไม่ติ๊ก = ไม่มา</b>
+                ติ๊กคนที่มาวอร์ ห้องเต็ม และแจ้งลา · <b>ไม่ติ๊ก = ไม่มา</b>
                 {!war && ` (ตอนนี้ ${count(null)} คน)`} ·
                 แตะไล่ตามอันดับในรูปจะกรอกดาเมจต่อได้ง่าย
               </p>
@@ -727,6 +794,24 @@ export function GuildWarForm({
                 </p>
               )}
             </section>
+
+            {onLeave.length > 0 && (
+              <LeaveList
+                people={onLeave}
+                reasons={roster.reason}
+                photo={(key) =>
+                  leavePhotos[key]?.url ?? savedLeave.get(key)?.url
+                }
+                onReason={(key, v) =>
+                  setRoster({
+                    ...roster,
+                    reason: { ...roster.reason, [key]: v },
+                  })
+                }
+                onPhoto={addLeavePhoto}
+                onRemovePhoto={removeLeavePhoto}
+              />
+            )}
 
             {/* 4) ดาเมจ — เฉพาะคนที่มา */}
             <section>
