@@ -15,9 +15,25 @@ import { prisma } from "./prisma";
 
 // รูปตัวละครเก็บในตาราง GuildWarImage เดียวกัน แยกด้วยชื่อไฟล์ (ไม่ต้องแก้ schema)
 export const FACE_MARK = "/face-";
-export const facePrefix = (memberId: string) => `${FACE_MARK}${memberId}-`;
-function faceMemberId(path: string): string | null {
-  return /\/face-([^/-]+)-/.exec(path)?.[1] ?? null;
+export const LEAVE_MARK = "/leave-"; // รูปหลักฐานการลา
+export const personPrefix = (mark: string, memberId: string) =>
+  `${mark}${memberId}-`;
+function personImages(images: GuildWarImage[], mark: string) {
+  return images.flatMap((im) => {
+    const at = im.path.indexOf(mark);
+    if (at < 0) return [];
+    const memberId = im.path.slice(at + mark.length).split("-")[0];
+    return [{ id: im.id, memberId, url: im.url }];
+  });
+}
+
+// เหตุผลที่ลาเก็บต่อท้ายสถานะ "leave:ติดงาน" (ไม่ต้องแก้ schema)
+const LEAVE_PREFIX = "leave:";
+const MAX_REASON = 200;
+function readStatus(raw: string): { status: WarStatus; reason: string } {
+  return raw.startsWith(LEAVE_PREFIX)
+    ? { status: "leave", reason: raw.slice(LEAVE_PREFIX.length) }
+    : { status: raw as WarStatus, reason: "" };
 }
 
 type WarRow = GuildWar & { entries: GuildWarEntry[]; images: GuildWarImage[] };
@@ -50,16 +66,16 @@ export function toPublicWar(w: WarRow): PublicWar {
     entries: w.entries.map((e) => ({
       memberId: e.memberId,
       ign: e.ign,
-      status: e.status as WarStatus,
+      ...readStatus(e.status),
       damage: e.damage,
     })),
     images: w.images
-      .filter((im) => !faceMemberId(im.path))
+      .filter(
+        (im) => !im.path.includes(FACE_MARK) && !im.path.includes(LEAVE_MARK),
+      )
       .map((im) => ({ id: im.id, url: im.url })),
-    faces: w.images.flatMap((im) => {
-      const memberId = faceMemberId(im.path);
-      return memberId ? [{ id: im.id, memberId, url: im.url }] : [];
-    }),
+    faces: personImages(w.images, FACE_MARK),
+    leavePhotos: personImages(w.images, LEAVE_MARK),
   };
 }
 
@@ -77,14 +93,14 @@ function cleanStages(v: unknown): WarStage[] {
   }));
 }
 
-const STATUSES: WarStatus[] = ["joined", "full", "absent"];
+const STATUSES: WarStatus[] = ["joined", "full", "leave", "absent"];
 const RESULTS: WarResult[] = ["win", "lose", "draw"];
 const MAX_ENTRIES = 300;
 
 type CleanEntry = {
   memberId: string | null;
   ign: string;
-  status: WarStatus;
+  status: string; // ค่าที่เขียนลง DB (ลา = "leave:เหตุผล")
   damage: number | null;
 };
 
@@ -138,7 +154,13 @@ export async function cleanWarInput(
       dmg >= 0
         ? Math.round(dmg * 100) / 100
         : null;
-    entries.push({ memberId, ign, status, damage });
+    entries.push({
+      memberId,
+      ign,
+      status:
+        status === "leave" ? LEAVE_PREFIX + text(e.reason, MAX_REASON) : status,
+      damage,
+    });
   }
   for (const m of members) {
     if (seen.has(m.id) || (memberSince && m.createdAt > memberSince)) continue;

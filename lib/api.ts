@@ -489,15 +489,19 @@ function fileForm(file: File, headers: Record<string, string>) {
   return { method: "POST", headers, body };
 }
 
-// memberId = รูปตัวละครของคนนั้น · ไม่ส่ง = รูปหลักฐาน
+// memberId = รูปของคนนั้น (face = ตัวละคร, leave = หลักฐานการลา) · ไม่ส่ง = รูปหลักฐานของวอร์
 export async function uploadWarImage(
   guildId: string,
   warId: string,
   file: File,
   memberId?: string,
+  kind: "face" | "leave" = "face",
 ) {
   const init = fileForm(file, warHeaders(guildId, warId));
-  if (memberId) init.body.append("memberId", memberId);
+  if (memberId) {
+    init.body.append("memberId", memberId);
+    init.body.append("kind", kind);
+  }
   const res = await apiFetch(`/api/wars/${warId}/images`, init);
   return parse<{ image: { id: string; url: string } }>(res);
 }
